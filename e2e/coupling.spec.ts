@@ -80,3 +80,15 @@ test('the truck couples to the parked trailer, uncouples by key and button, and 
   await expect(page.locator('.hud-legend dt').filter({ hasText: /^C$/ })).toHaveCount(1);
   await expect(uncoupleKey(page)).toHaveCount(0);
 });
+
+for (const id of ['coupling-offcentre', 'coupling-angled'] as const) {
+  test(`${id} starts uncoupled in front of the parked trailer`, async ({ page }) => {
+    await seedStorage(page, { settings: { graphics: 'low' } });
+    await page.goto('./');
+    const entry = exerciseEntry(id);
+    await openSetup(page, en, entry);
+    await startControl(page, en, entry).click();
+    await expect(page.locator('[data-hud="hitch"]')).toHaveText(en.notCoupled);
+    await expect(page.getByRole('button', { name: en.uncouple })).toBeDisabled();
+  });
+}

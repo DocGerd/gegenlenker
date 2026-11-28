@@ -81,11 +81,12 @@ describe.each(['depot', 'logistics'] as const)('ground mask of %s', (id) => {
     }
   });
 
-  it('never lets the exercise show in the decals', () => {
-    for (const exercise of exercises.filter((e) => e.layout === id)) {
+  it.each(exercises.filter((e) => e.layout === id).map((e) => [e.id, e] as const))(
+    'never lets exercise %s show in the decals',
+    (_, exercise) => {
       expect(decals(groundMask(resolveLayout(layouts[id], exercise)))).toEqual(decals(mask));
-    }
-  });
+    },
+  );
 });
 
 describe('parked trailers', () => {

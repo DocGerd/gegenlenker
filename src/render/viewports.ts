@@ -94,6 +94,8 @@ export const MESSAGE_KEYS = {
     'sightFront',
     'sightNone',
     'sightUnclear',
+    'sightCutBack',
+    'sightHalted',
   ],
 } as const satisfies Record<string, readonly MessageKey[]>;
 /** The sight cue's width, `--hud-sight-w` in hud.css. */

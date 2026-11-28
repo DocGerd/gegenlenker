@@ -11,13 +11,14 @@ import type { EinweiserVisual, LampSwitches, LightingMode } from '../contracts/r
 import type { ContactQuery, ControlVector, SimSnapshot } from '../contracts/sim';
 import type { TrailerSpec, TruckSpec } from '../contracts/vehicle';
 import { layoutOccluders, sightGeometry } from '../einweiser/sight';
+import { createPilot } from '../einweiser/driver';
 import { createEinweiserRun, type EinweiserStep } from '../einweiser/track';
 import type { EinweiserHud } from '../hud/hud';
 import { createWalkInput, type WalkInput } from '../input/walk-input';
 import { createEinweiserTracker } from '../scoring/einweiser';
 import { currentSettings } from './settings';
 
-/** How long the sight cue says a sign was unclear, sim seconds (estimate). */
+/** How long the sight cue says a sign was unclear or a wheel cut back, sim seconds (estimate). */
 const UNCLEAR_CUE_SECONDS = 2;
 
 /** What a drive in the Einweiser role adds to the driver's: the AI driver as its control source, and the Einweiser. */
@@ -62,8 +63,10 @@ export function startEinweiserDrive(
   { truck, trailer, layout, contacts, start, lighting, mode }: EinweiserDriveSetup,
 ): EinweiserDrive {
   const g = sightGeometry(truck, trailer);
+  const pilot = createPilot(g.params, mode);
   const run = createEinweiserRun({
     g,
+    pilot,
     occluders: layoutOccluders(layout),
     yard: layout.yard,
     start,
@@ -85,6 +88,8 @@ export function startEinweiserDrive(
   // sim time, so the cue holds while the pause sheet stops the run
   let time = start.time;
   let unclearAt = -Infinity;
+  let cutBackAt = -Infinity;
+  let refusal = pilot.refusal();
   stage.dataset['role'] = 'einweiser';
   return {
     attach: (surface, onLockLost) => input.attach(surface, onLockLost),
@@ -101,6 +106,9 @@ export function startEinweiserDrive(
         // a later reading, or sight lost, ends the cue
         if (step.reading.kind === 'unclear') unclearAt = time;
         else if (step.reading.kind !== 'none') unclearAt = -Infinity;
+        const was = refusal;
+        refusal = pilot.refusal();
+        if (refusal === 'cutBack' && was !== 'cutBack') cutBackAt = time;
       },
       control: () => control,
       lamps: () => lamps,
@@ -122,6 +130,12 @@ export function startEinweiserDrive(
             sign: status.sign,
             sight: status.sight,
             unclear: time - unclearAt < UNCLEAR_CUE_SECONDS,
+            refusal:
+              refusal === 'halted'
+                ? 'halted'
+                : time - cutBackAt < UNCLEAR_CUE_SECONDS
+                  ? 'cutBack'
+                  : null,
           },
     settle(after) {
       if (ticked === null) return;
