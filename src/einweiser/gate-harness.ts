@@ -16,6 +16,7 @@ import {
   type TargetZone,
 } from '../contracts/exercise';
 import type { Obstacle, Rect2 } from '../contracts/layout';
+import type { Role } from '../contracts/exercise';
 import type {
   ContactQuery,
   ControlVector,
@@ -38,6 +39,7 @@ import { wrapAngle } from '../sim/angle';
 import { ACCEL, BRAKE_DECEL, DECEL, DT, V_MAX } from '../sim/constants';
 import { createContactQuery } from '../sim/collision';
 import { bodyFootprints } from '../sim/geometry';
+import { drivenRig, drivenView, jawOffset } from '../sim/hitch';
 import { createSimulation } from '../sim/simulation';
 import { trailers, trucks } from '../vehicles/registry';
 import {
@@ -55,6 +57,7 @@ import { rejoin, type Segment, straighten } from './gate-recovery';
 
 import { clearance } from './faults';
 import {
+  bodyOccluders,
   bodyPoints,
   layoutOccluders,
   type Occluder,
@@ -1410,6 +1413,8 @@ function scripted(world: World, planned: readonly Leg[]) {
 
   return {
     phase: () => `${phase}:${leg} ${note}`,
+    /** Every leg is driven and the vehicle stands at Halt. */
+    done: () => leg >= legs.length,
     step({ s, walker, held, reading, step }: View): Act {
       if (s.speed !== 0) movedAt = step;
       if (reading.kind !== 'none') fruitless = false;
@@ -1608,6 +1613,8 @@ type Outcome = {
   angle: number;
   time: number;
   phase: string;
+  /** A coupling run: the fastest approach the jaw closed at (m/s), null if it never did. */
+  couplingSpeed?: number | null;
 };
 
 type Setup = {
@@ -1619,7 +1626,10 @@ type Setup = {
 
 /** What the gate needs from scoring, which einweiser must not import: the tests pass it in. */
 export type GateScoring = {
-  readonly createRunTracker: (exercise: ExerciseDefinition) => {
+  readonly createRunTracker: (
+    exercise: ExerciseDefinition,
+    role: Role,
+  ) => {
     update(s: SimSnapshot): boolean;
   };
   /** `src/scoring/einweiser.ts`, which the live run and its replay score with. */
@@ -1655,7 +1665,8 @@ export function runGate(
   mode: SignallingMode = 'tail',
 ): Outcome {
   const legsFor = LEGS[exerciseId];
-  if (!legsFor) throw new Error(`no gate legs for ${exerciseId}`);
+  const coupling = COUPLINGS[exerciseId];
+  if (!legsFor && !coupling) throw new Error(`no gate legs for ${exerciseId}`);
   const exercise = exerciseById(exerciseId);
   const run = resolveRun({
     layoutId: exercise.layout,
@@ -1667,30 +1678,50 @@ export function runGate(
   const g = sightGeometry(run.truck, run.trailer);
   const occluders = layoutOccluders(run.layout);
   const sim = createSimulation(run.params, run.start, run.contacts);
-  const tracker = createRunTracker(exercise);
+  const tracker = createRunTracker(exercise, 'einweiser');
   const pilot = createPilot(run.params, mode);
   let s = sim.snapshot();
-  const legs = legsFor({
+  const setup = (from: SimSnapshot): Setup => ({
     params: run.params,
-    start: s,
+    start: from,
     contacts: run.contacts,
     startState: run.start,
   });
-  const policy = scripted(
-    {
-      g,
-      occluders,
-      pilot,
-      yard: run.layout.yard,
-      contacts: run.contacts,
-      obstacles: run.layout.obstacles,
-      recover: (now) => recovery(run.params, now, exercise.target.pose, RECOVER[exerciseId] ?? 0),
-      policy: POLICY[exerciseId] ?? 'search',
-      reverseHorizon: REVERSE_HORIZON[exerciseId] ?? SEARCH_HORIZON,
-      mode,
-    },
-    legs,
-  );
+  const world: World = {
+    g,
+    occluders,
+    pilot,
+    yard: run.layout.yard,
+    contacts: run.contacts,
+    obstacles: run.layout.obstacles,
+    recover: (now) => recovery(run.params, now, exercise.target.pose, RECOVER[exerciseId] ?? 0),
+    policy: POLICY[exerciseId] ?? 'search',
+    reverseHorizon: REVERSE_HORIZON[exerciseId] ?? SEARCH_HORIZON,
+    mode,
+  };
+  /**
+   * A coupling run in stages: uncoupled, he guides the truck solo (`drivenView`) to `STAND_OFF` short of
+   * the eye with the parked trailer among the occluders and contacts, then calls Abstandsverringerung
+   * until the jaw closes and Halt; coupled, the tow into the target is an ordinary leg.
+   */
+  let stage: 'approach' | 'couple' | 'coupled' | 'tow' =
+    coupling === undefined ? 'tow' : 'approach';
+  const solo = (): ReturnType<typeof scripted> => {
+    const view = drivenView(run.params, s);
+    const parked = bodyOccluders(g, s)
+      .filter((b) => b.body !== 'truck')
+      .map(({ obb, height }) => ({ obb, height }));
+    const soloWorld: World = {
+      ...world,
+      g: { ...g, params: view.params, heights: { truck: g.heights.truck ?? 0 } },
+      occluders: [...occluders, ...parked],
+      contacts: drivenRig(run.params, s, run.contacts).contacts,
+      recover: null,
+    };
+    return scripted(soloWorld, coupling?.approach({ ...setup(view.s), params: view.params }) ?? []);
+  };
+  let policy = coupling === undefined ? scripted(world, legsFor?.(setup(s)) ?? []) : solo();
+  let lastHeading = 0;
   const einweiser = createEinweiserRun({
     g,
     occluders,
@@ -1704,13 +1735,25 @@ export function runGate(
   let reached = false;
   let lastEvent = 0;
   for (let step = 0; step < 60 * 600 && !reached && step - lastEvent < 60 * 60; step++) {
-    const act = policy.step({
-      s,
-      walker: einweiser.walker(),
-      held: einweiser.held(),
-      reading,
-      step,
-    });
+    if (stage === 'coupled' && reading.kind === 'recognised' && reading.sign === 'halt') {
+      stage = 'tow';
+      policy = scripted(world, coupling?.tow(setup(s)) ?? []);
+    }
+    let act: Act =
+      stage === 'approach' || stage === 'tow'
+        ? policy.step({
+            s: stage === 'approach' ? drivenView(run.params, s).s : s,
+            walker: einweiser.walker(),
+            held: einweiser.held(),
+            reading,
+            step,
+          })
+        : { keys: NO_KEYS, heading: lastHeading, sign: stage === 'couple' ? 'abstand' : 'halt' };
+    if (stage === 'approach' && policy.done()) {
+      stage = 'couple';
+      act = { ...act, keys: NO_KEYS, sign: 'abstand' };
+    }
+    lastHeading = act.heading;
     const d = einweiser.step(s, { keys: act.keys, heading: act.heading, pitch: 0, sign: act.sign });
     reading = d.reading;
     if (reading.kind !== 'none') lastEvent = step;
@@ -1726,6 +1769,8 @@ export function runGate(
       reading,
     });
     reached = tracker.update(s) && scored.halted();
+    if ((stage === 'approach' || stage === 'couple') && s.hitch?.coupled === true)
+      stage = 'coupled';
     if (s.contacts > 0 || s.jackknifes > 0) break;
   }
   const result = scored.result();
@@ -1743,10 +1788,12 @@ export function runGate(
     angle: Math.round(err.angle * 100) / 100,
     time: Math.round(s.time),
     phase:
+      (coupling === undefined ? '' : `${stage} `) +
       policy.phase() +
       (s.contact
         ? ` hit ${s.contact.body}@${s.contact.point.x.toFixed(1)},${s.contact.point.y.toFixed(1)}`
         : ''),
+    ...(s.hitch === undefined ? {} : { couplingSpeed: s.hitch.couplingSpeed }),
   };
 }
 
@@ -2009,6 +2056,43 @@ const LEGS: Partial<Record<ExerciseId, (setup: Setup) => Leg[]>> = {
         ],
       },
     ];
+  },
+};
+
+/** The jaw stops this far (m) short of the eye before Abstandsverringerung closes it. */
+const STAND_OFF = 1.5;
+
+/** A coupling exercise's legs: onto the eye with the truck solo (`drivenView`), then the tow from the coupled snapshot. */
+type Coupling = {
+  readonly approach: (setup: Setup) => Leg[];
+  readonly tow: (setup: Setup) => Leg[];
+};
+const COUPLINGS: Partial<Record<ExerciseId, Coupling>> = {
+  coupling: {
+    approach: ({ start }) => {
+      const eye = start.hitch?.eye;
+      if (eye === undefined) throw new Error('a coupling run starts uncoupled');
+      const h = start.truck.heading;
+      const { along } = jawOffset(start.coupling, eye, h);
+      const path = straight(start.trailerRear, h + Math.PI, along - STAND_OFF);
+      // beside the eye on the driver's side, well clear of the gap between the vehicles
+      const at = (ahead: number, out: number): Vec2 =>
+        toWorld({ ...eye, heading: h }, { x: ahead, y: out });
+      return [
+        {
+          gear: 'R',
+          path,
+          anchors: () => [at(1, 3.5), at(2, 3.5), at(0, 4), at(3, 4), at(1, 5)],
+        },
+      ];
+    },
+    tow: ({ params, start }) => {
+      const target = exerciseById('coupling').target.pose;
+      const u = { x: Math.cos(target.heading), y: Math.sin(target.heading) };
+      const left = (target.x - start.trailerRear.x) * u.x + (target.y - start.trailerRear.y) * u.y;
+      const forward = straight(frontOf(params, start), target.heading, left);
+      return [{ gear: 'D', path: forward, anchors: (i) => forwardAnchors(forward, i) }];
+    },
   },
 };
 

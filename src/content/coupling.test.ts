@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ControlVector, SimSnapshot, Vec2 } from '../contracts/sim';
+import type { Role } from '../contracts/exercise';
 import { TRAILER_IDS, TRUCK_IDS } from '../contracts/vehicle';
 import { COUPLING_SPEED, createRunTracker, DRIVE_AWAY, runResult } from '../scoring/score';
 import { BRAKE_DECEL } from '../sim/constants';
@@ -49,7 +50,7 @@ type Phase = 'couple' | 'tow' | 'drop' | 'leave' | 'halt';
  * Couples, tows the trailer's rear to `dropAt` m along x, uncouples there and drives away; stops at the
  * first reach. Without `uncouple` it ends standing coupled at the drop.
  */
-function drive(ids: (typeof runs)[number], dropAt: number, uncouple = true) {
+function drive(ids: (typeof runs)[number], dropAt: number, uncouple = true, role: Role = 'driver') {
   const run = resolveRun(ids);
   const { exercise } = run;
   if (exercise === null) throw new Error('exercise expected');
@@ -57,7 +58,7 @@ function drive(ids: (typeof runs)[number], dropAt: number, uncouple = true) {
   const parked = exercise.parkedTrailer;
   if (parked === undefined) throw new Error('coupling exercise expected');
   const maxRoad = run.params.maxRoadWheelAngle;
-  const tracker = createRunTracker(exercise);
+  const tracker = createRunTracker(exercise, role);
   let s: SimSnapshot = sim.snapshot();
   let phase: Phase = 'couple';
   let reached = false;
@@ -127,6 +128,15 @@ describe.each(runs)('$truckId + $trailerId', (ids) => {
     expect(result.coupling).toEqual({ speed: expect.any(Number) as number, left: false });
   });
 
+  it('guided by the Einweiser, reaches it standing coupled in the target, and only there', () => {
+    const target = resolveRun(ids).exercise?.target.pose.x ?? NaN;
+    const { result, goal, s } = drive(ids, target, false, 'einweiser');
+    expect(s.hitch?.coupled).toBe(true);
+    expect(goal).toBe('inside');
+    expect(result).toMatchObject({ reached: true, contacts: 0, jackknifes: 0 });
+    expect(drive(ids, target - 2, false, 'einweiser').result.reached).toBe(false);
+  });
+
   it('does not reach it with the trailer left short of the target', () => {
     const target = resolveRun(ids).exercise?.target.pose.x ?? NaN;
     const { result, phase, goal } = drive(ids, target - 2);
@@ -155,9 +165,9 @@ describe.each(['coupling-offcentre', 'coupling-angled'] as const)('%s', (exercis
   });
 });
 
-it('is refused solo and as an Einweiser run', () => {
+it('is refused solo', () => {
   const [ids] = runs;
   if (ids === undefined) throw new Error('no run');
   expect(() => resolveRun({ ...ids, trailerId: null })).toThrow();
-  expect(() => resolveRun({ ...ids, role: 'einweiser' })).toThrow();
+  expect(resolveRun({ ...ids, role: 'einweiser' }).start.parked).toBeDefined();
 });

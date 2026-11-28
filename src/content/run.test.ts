@@ -170,11 +170,54 @@ const FIXED_TRACK = {
   signs: readonly { step: number; sign: SignId | null }[];
 };
 
+// Reverses onto the eye, stands coupled, then tows the trailer into the target. He guides from beside the
+// eye, stands next to the drawbar as the jaw nears the eye, and walks out ahead of the cab while it stands.
+const COUPLING_EINWEISER_LOG = {
+  version: 4,
+  lighting: 'day',
+  mirrorsOnly: false,
+  steps: 4200,
+  changes: [
+    { step: 0, control: ctl({ lever: 0.2, gear: 'R' }) },
+    { step: 1585, control: ctl({ gear: 'R', brake: true }) },
+    { step: 2400, control: ctl({ lever: 0.5 }) },
+    { step: 4100, control: ctl({ brake: true }) },
+  ],
+} as const;
+const COUPLING_TRACK = {
+  samples: [
+    { step: 0, dx: 0, dy: 0, dh: 0, pitch: 0 },
+    { step: 120, dx: -3.4, dy: 1.25, dh: -0.2, pitch: 0 },
+    { step: 400, dx: -4.8, dy: -1.25, dh: -0.3, pitch: 0 },
+    { step: 1650, dx: -3.4, dy: 1.25, dh: -0.2, pitch: 0 },
+    { step: 1800, dx: 25.6, dy: -2.25, dh: Math.PI, pitch: 0 },
+  ],
+  signs: [
+    { step: 60, sign: 'achtung' },
+    { step: 180, sign: 'herkommen' },
+    { step: 1200, sign: 'abstand' },
+    { step: 1600, sign: 'halt' },
+    { step: 2250, sign: 'herkommen' },
+    { step: 3900, sign: 'halt' },
+  ],
+} as const;
+
 /** What the driver reads of him along a fixed Einweiser log: sight and readings, as a replay derives them. */
 function pinnedEinweiser(
   layoutId: 'depot' | 'logistics',
-  exerciseId: 'slalom' | 'reverse-bay',
+  exerciseId: 'slalom' | 'reverse-bay' | 'coupling',
   trailerId: TrailerId | null = 'krone-azw-18',
+  fixed: object = FIXED_LOG,
+  track: {
+    readonly samples: readonly {
+      step: number;
+      dx: number;
+      dy: number;
+      dh: number;
+      pitch: number;
+    }[];
+    readonly signs: readonly { step: number; sign: SignId | null }[];
+  } = FIXED_TRACK,
 ) {
   const ids = { layoutId, exerciseId, truckId: 'man-le-18-280', trailerId } as const;
   const driver = resolveRun({ ...ids, role: 'driver' });
@@ -182,17 +225,17 @@ function pinnedEinweiser(
   const base = startWalker(driver.params, first);
   const round = (v: number, scale: number): number => Math.round(v * scale) / scale;
   const einweiser = {
-    samples: FIXED_TRACK.samples.map(({ step, dx, dy, dh, pitch }) => ({
+    samples: track.samples.map(({ step, dx, dy, dh, pitch }) => ({
       step,
       x: round(base.x + dx, 100),
       y: round(base.y + dy, 100),
       heading: round(base.heading + dh, 1000),
       pitch,
     })),
-    signs: FIXED_TRACK.signs,
+    signs: track.signs,
   };
   const fingerprint = (i: RunIds): string => resolveRun(i).fingerprint;
-  const stored = { ...FIXED_LOG, version: 4, role: 'einweiser', einweiser, ...ids };
+  const stored = { ...fixed, version: 4, role: 'einweiser', einweiser, ...ids };
   const log = parseInputLog(
     JSON.stringify({ ...stored, fingerprint: fingerprint({ ...ids, role: 'einweiser' }) }),
     fingerprint,
@@ -239,7 +282,7 @@ describe('Einweiser run pin', () => {
   // A change here without an EINWEISER_REVISION bump keeps stored Einweiser runs that would replay with other faults.
   it('depot', () => {
     expect(pinnedEinweiser('depot', 'slalom')).toEqual({
-      EINWEISER_REVISION: 3,
+      EINWEISER_REVISION: 4,
       digest: '4d55ab0a',
       result: {
         runOver: false,
@@ -259,7 +302,7 @@ describe('Einweiser run pin', () => {
 
   it('logistics', () => {
     expect(pinnedEinweiser('logistics', 'reverse-bay')).toEqual({
-      EINWEISER_REVISION: 3,
+      EINWEISER_REVISION: 4,
       digest: 'a29c260e',
       result: {
         runOver: false,
@@ -277,9 +320,32 @@ describe('Einweiser run pin', () => {
     });
   });
 
+  // uncoupled, only the truck sweeps and the parked trailer stands among his occluders
+  it('depot coupling', () => {
+    expect(
+      pinnedEinweiser('depot', 'coupling', 'krone-azw-18', COUPLING_EINWEISER_LOG, COUPLING_TRACK),
+    ).toEqual({
+      EINWEISER_REVISION: 4,
+      digest: 'd83f2daa',
+      result: {
+        runOver: false,
+        faults: {
+          inPath: 0,
+          tooClose: 1,
+          outOfSight: 1,
+          signOutOfSight: 2,
+          unclear: 0,
+          lateHalt: 0,
+          noAchtung: 0,
+        },
+        walkedBackwards: true,
+      },
+    });
+  });
+
   it('logistics solo', () => {
     expect(pinnedEinweiser('logistics', 'reverse-bay', null)).toEqual({
-      EINWEISER_REVISION: 3,
+      EINWEISER_REVISION: 4,
       digest: 'f5a56a86',
       result: {
         runOver: false,
