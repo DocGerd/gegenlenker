@@ -72,6 +72,7 @@ import {
   recognitionTime,
   station,
   type Station,
+  STEERING_SIGNS,
 } from './signs';
 import { overlaps, STEP_HEIGHT, WALKER_RADIUS, type WalkKeys, type Walker } from './walk';
 
@@ -85,12 +86,7 @@ const STEER_DWELL = 5 * 60;
 const STEER_REFUSED = 10 * 60;
 
 /** The steering signs to a side, the ones that ask for a sided wheel. */
-const STEER_SIGNS: readonly SignId[] = [
-  'lenkenLinks',
-  'lenkenLinksVoll',
-  'lenkenRechts',
-  'lenkenRechtsVoll',
-];
+const STEER_SIGNS: readonly SignId[] = [...STEERING_SIGNS].filter((x) => x !== 'lenkenGerade');
 
 /**
  * The driver cannot tell the side of `sign` from him at `pose`: a steering sign while he faces across
