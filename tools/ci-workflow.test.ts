@@ -314,13 +314,32 @@ describe('the UAT pages step', () => {
   });
 });
 
-it('a UAT deploy uploads the assembled tree right after assembling it, then deploys', () => {
-  const steps = workflow().jobs['deploy-uat']?.steps ?? [];
+// `deploy-pages` can list artifacts before the upload is visible, and a same-run rerun finds two
+// `github-pages` artifacts (#636).
+it('a UAT deploy clears the run, uploads the assembled tree, waits for it, then deploys', () => {
+  const job = workflow().jobs['deploy-uat'];
+  const steps = job?.steps ?? [];
   const assemble = steps.findIndex((step) => step.name === 'Assemble production and UAT');
+  const clear = steps.findIndex((step) => step.run?.includes('-X DELETE') === true);
+  expect(clear).toBeGreaterThanOrEqual(0);
+  expect(clear).toBeLessThan(assemble);
+  expect(job?.permissions).toMatchObject({ actions: 'write' });
   expect(steps[assemble + 1]?.uses).toMatch(/^actions\/upload-pages-artifact@/);
   expect(steps[assemble + 1]?.with?.['path']).toBe('${{ runner.temp }}/pages/dist');
-  expect(steps[assemble + 2]?.uses).toMatch(/^actions\/deploy-pages@/);
-  expect(steps.slice(assemble + 3)).toEqual([]);
+  expect(steps[assemble + 2]?.run).toContain('?name=github-pages');
+  expect(steps[assemble + 3]?.uses).toMatch(/^actions\/deploy-pages@/);
+  expect(steps.slice(assemble + 4)).toEqual([]);
+});
+
+it('a production deploy waits for the Pages artifact before deploying', () => {
+  const job = workflow().jobs['deploy'];
+  const steps = job?.steps ?? [];
+  const wait = steps.findIndex((step) => step.run?.includes('?name=github-pages') === true);
+  const deploy = steps.findIndex((step) => step.uses?.startsWith('actions/deploy-pages@') === true);
+  expect(wait).toBeGreaterThanOrEqual(0);
+  expect(deploy).toBe(wait + 1);
+  expect(steps.slice(deploy + 1)).toEqual([]);
+  expect(job?.permissions).toMatchObject({ actions: 'read' });
 });
 
 it('the UAT build uses the UAT channel and base, and uploads it for the deploy', () => {
