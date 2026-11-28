@@ -1,5 +1,41 @@
 [
   {
+    "version": "1.5.0",
+    "date": "2026-11-28",
+    "entries": [
+      {
+        "id": "621.changed",
+        "category": "changed",
+        "prs": [621],
+        "en": "While the truck is uncoupled in \"Couple and uncouple\", the chase view keeps both the truck and the parked trailer in frame, so the drawbar stays visible as you approach and drive away."
+      },
+      {
+        "id": "623.fixed",
+        "category": "fixed",
+        "prs": [623],
+        "en": "In portrait, the divider between the top view and the cockpit keeps the same range wherever it is dragged, also where the key legend switches to the drive keys only."
+      },
+      {
+        "id": "624.changed",
+        "category": "changed",
+        "prs": [624],
+        "en": "On Balanced and High, the first row of buildings behind the yard shows cladding, doors and offices like the yard's own halls."
+      },
+      {
+        "id": "625.added",
+        "category": "added",
+        "prs": [625],
+        "en": "As Einweiser, you can now choose in the setup to signal steering instead of the tail direction: steer a little or to full lock to your own side, or straight."
+      },
+      {
+        "id": "632.fixed",
+        "category": "fixed",
+        "prs": [632],
+        "en": "The Einweiser's Achtung signal now raises the arm straight up in his first-person view instead of forward at an angle, and Move off bends the elbow instead of holding the arm out."
+      }
+    ]
+  },
+  {
     "version": "1.4.0",
     "date": "2026-11-28",
     "entries": [
