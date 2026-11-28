@@ -67,6 +67,7 @@ import {
   crosswise,
   inPath,
   judge,
+  motionHeading,
   MOVEMENT_SIGNS,
   type Reading,
   recognitionTime,
@@ -95,8 +96,7 @@ const STEER_SIGNS: readonly SignId[] = [...STEERING_SIGNS].filter((x) => x !== '
  */
 function sideless(s: SimSnapshot, at: Station, pose: Pose2, sign: SignId | null): boolean {
   if (sign === 'links' || sign === 'rechts') {
-    const reversing = s.speed === 0 ? at === 'behind' : s.speed < 0;
-    return crosswise(reversing ? s.trailer.heading : s.truck.heading, pose.heading);
+    return crosswise(motionHeading(s, at), pose.heading);
   }
   return sign !== null && STEER_SIGNS.includes(sign) && crosswise(s.truck.heading, pose.heading);
 }
