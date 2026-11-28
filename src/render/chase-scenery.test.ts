@@ -21,7 +21,7 @@ import { sceneryBuildings } from './skyline-layout';
 
 /*
  * Issue #526: the chase view at its farthest, every yaw and pitch it allows, from every exercise's
- * start. Rays through the frame (the vehicle masked out) are cast at boxes standing for what a preset
+ * start and from anywhere on the driveable ground. Rays through the frame (the vehicle masked out) are cast at boxes standing for what a preset
  * draws around the yard, and at the ground plane.
  */
 
@@ -114,7 +114,7 @@ const SWEEP_TIMEOUT_MS = 30_000;
 const GRID = 20;
 /** Degrees between the grid's yaws: the orbit's yaw counts from the truck's heading, so this samples every heading as finely. */
 const GRID_YAW_STEP = 5;
-/** Most of a steep frame without scenery that may be bare verge: the open yard's edge, 0.24 at most on a 2 m grid. */
+/** Most of a steep frame without scenery that may be bare verge: the open yard's edge, far below a plot left empty. */
 const MAX_STEEP_BARE = 0.3;
 
 /** Both ends of [`lo`, `hi`] and points `GRID` apart between them. */
