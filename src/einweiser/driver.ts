@@ -70,7 +70,6 @@ export type DriverStep = {
   readonly control: ControlVector;
   readonly perception: Perception;
   readonly reading: Reading;
-  readonly refusal: Refusal;
 };
 export type Driver = {
   /** One fixed step: what it makes of the held pose and the shown sign, and the controls for the next sim step. */
@@ -432,8 +431,7 @@ export function createDriver(
     step(s, sign, pose) {
       const perception = perceive(g, s, pose, sign, occluders);
       const reading = reader.read(sign, perception, s.speed === 0);
-      const control = pilot.step(s, reading, pose);
-      return { control, perception, reading, refusal: pilot.refusal() };
+      return { control: pilot.step(s, reading, pose), perception, reading };
     },
   };
 }

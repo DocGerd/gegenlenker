@@ -319,7 +319,6 @@ describe('steering signs', () => {
       'steering',
     );
     expect(steps.map((d) => d.reading.kind)).not.toContain('unclear');
-    expect(steps.every((d) => d.refusal === 'none')).toBe(true);
     expect(s.control.gear).toBe('D');
     expect(s.speed).toBeGreaterThan(0);
     // facing the cab, his right is the driver's left

@@ -130,7 +130,7 @@ export type EinweiserHud = {
   /** The driver just met a sign it could not read. */
   readonly unclear: boolean;
   /** The driver halted, or cut a steering sign's wheel back (a moment after it did). */
-  readonly refusal?: 'halted' | 'cutBack' | null;
+  readonly refusal: 'halted' | 'cutBack' | null;
 };
 
 export type HudOffers = {
@@ -1245,8 +1245,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
       if (signName === null) return;
       const sign = state?.sign ?? null;
       if (sign !== shownSign) showSign(sign);
-      const cue =
-        state === null ? null : sightCue(state.sight, state.unclear, state.refusal ?? null);
+      const cue = state === null ? null : sightCue(state.sight, state.unclear, state.refusal);
       if (cue === shownCue || sightBox === null || sightText === null) return;
       shownCue = cue;
       setHidden(sightBox, cue === null);

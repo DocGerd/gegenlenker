@@ -302,7 +302,7 @@ export const en = {
   sightNone: 'No sight contact',
   sightUnclear: 'Signal unclear',
   sightCutBack: 'Driver cut the wheel back',
-  sightHalted: 'Driver halted: countersteer, move off or move away',
+  sightHalted: 'Driver halted: countersteer, Move off or Move away',
   // Einweiser input (#495)
   walk: 'Walk',
   jog: 'Jog',
