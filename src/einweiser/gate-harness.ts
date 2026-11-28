@@ -86,6 +86,19 @@ const STEER_SIGNS: readonly SignId[] = [
   'lenkenRechtsVoll',
 ];
 
+/**
+ * The driver cannot tell the side of `sign` from him at `pose`: a steering sign while he faces across
+ * the cab, or Links/Rechts fahren while he faces across the line the leading end moves along (the
+ * trailer's in reverse; from standstill Herkommen's gear from his side of the cab axis).
+ */
+function sideless(s: SimSnapshot, at: Station, pose: Pose2, sign: SignId | null): boolean {
+  if (sign === 'links' || sign === 'rechts') {
+    const reversing = s.speed === 0 ? at === 'behind' : s.speed < 0;
+    return crosswise(reversing ? s.trailer.heading : s.truck.heading, pose.heading);
+  }
+  return sign !== null && STEER_SIGNS.includes(sign) && crosswise(s.truck.heading, pose.heading);
+}
+
 const approach = (current: number, target: number, maxDelta: number): number => {
   const next =
     Math.abs(target - current) <= maxDelta
@@ -184,8 +197,12 @@ function rollout(
       next++;
     }
     let reading: Reading = { kind: 'none' };
-    if (due[0]?.step === k) {
-      reading = { kind: 'recognised', sign: due[0].sign, station };
+    const read = due[0];
+    if (read?.step === k) {
+      reading =
+        read.sign !== null && sideless(m.s, station, pose, read.sign)
+          ? { kind: 'unclear', sign: read.sign }
+          : { kind: 'recognised', sign: read.sign, station };
       due.length = 0;
     }
     stepModel(p, m, reading, pose);
@@ -631,9 +648,12 @@ function scripted(world: World, planned: readonly Leg[]) {
     !blocking.some((o) => overlaps(o.obb, at, WALKER_RADIUS + 0.1));
   /** Every sign he may give from `c` on this leg is readable there (facing where he is seen). */
   const readableAll = (s: SimSnapshot, c: Vec2, gear: 'D' | 'R'): boolean => {
-    const straightHere = straightSign(gear, station(g, s.truck, c));
+    const at = station(g, s.truck, c);
+    const straightHere = straightSign(gear, at);
     if (straightHere === null) return false;
     const pose = { ...c, heading: facing(s, c) };
+    // he must be able to steer the leg from here too
+    if (!steering && sideless(s, at, pose, 'links')) return false;
     const occ = local(s, c);
     const signs: SignId[] = [straightHere, 'halt'];
     if (!achtung) signs.push('achtung');
@@ -700,6 +720,7 @@ function scripted(world: World, planned: readonly Leg[]) {
           const cos = Math.cos(pose.heading - mu);
           const left: SignId = cos > 0 ? 'links' : 'rechts';
           const right: SignId = cos > 0 ? 'rechts' : 'links';
+          const sided = !sideless(m.s, at, pose, 'links');
           let next: SignId | null;
           if (steering && !tracked(l)) {
             const err = wrapAngle(mu - q.h) + 0.3 * pathError(here, leadingEnd(m.s, l.gear), mu).e;
@@ -715,15 +736,19 @@ function scripted(world: World, planned: readonly Leg[]) {
                 ? wheelOptions(m.s, pose)
                 : [
                     { sign: S0, kappa: 0 },
-                    { sign: left, kappa: turn },
-                    { sign: right, kappa: -turn },
+                    ...(sided
+                      ? [
+                          { sign: left, kappa: turn },
+                          { sign: right, kappa: -turn },
+                        ]
+                      : []),
                   ],
               read,
             );
           } else {
             const { e } = pathError(here, leadingEnd(m.s, l.gear), mu);
             const err = wrapAngle(mu - q.h) + 0.3 * e;
-            const want = err > 0.04 ? -1 : err < -0.04 ? 1 : 0;
+            const want = err > 0.04 && sided ? -1 : err < -0.04 && sided ? 1 : 0;
             next = want === 0 ? S0 : want > 0 ? left : right;
           }
           if (next !== read) reading = { kind: 'recognised', sign: next, station: at };
@@ -845,14 +870,16 @@ function scripted(world: World, planned: readonly Leg[]) {
     const right: SignId = cos > 0 ? 'rechts' : 'links';
     const showable = (x: SignId): boolean => {
       if (x === sign) return true;
-      if (!canShow(s, held, x)) return false;
+      if (!canShow(s, held, x) || sideless(s, at, held, x)) return false;
       const m = modelFrom(s, pilot);
       rollout(p, m, [], Math.round(recognitionTime(x) / DT), at, held, null, () => undefined);
-      return canShow(m.s, { ...held, heading: facing(m.s, held) }, x);
+      // the driver judges a sign once it has shown long enough
+      const then = { ...held, heading: facing(m.s, held) };
+      return canShow(m.s, then, x) && !sideless(m.s, at, then, x);
     };
     // from standstill a turn sign takes Herkommen's gear from his side of the cab axis
     const turnGear = at === 'ahead' ? 'D' : at === 'behind' ? 'R' : null;
-    const turnable = Math.abs(cos) > 0.35 && (s.speed !== 0 || turnGear === l.gear);
+    const turnable = !sideless(s, at, held, 'links') && (s.speed !== 0 || turnGear === l.gear);
     const wheels =
       !crosswise(s.truck.heading, held.heading) && (s.speed !== 0 || turnGear === l.gear)
         ? STEER_SIGNS
