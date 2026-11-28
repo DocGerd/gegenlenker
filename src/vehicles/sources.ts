@@ -6,6 +6,11 @@ export const SOURCES = {
   D: 'https://www.codeready.org/trucks/man-trucks/man-le-18-280-off-road-truck',
   K: 'https://www.krone-trailer.com/fileadmin/media/downloads/DE/Wechselsysteme/Datenblaetter/Box_Carrier/AZW_18_eL3B9_DE.pdf',
   H: 'https://www.thw-hamburg-nord.de/kfz/90793.htm',
+  R55: 'https://www.boe.es/doue/2006/181/L00053-00110.pdf',
+  RF4040:
+    'https://www.ringfeder-rf.com/globalassets/inriver/resources/ringfeder-coupling-4040-g150-a---info-drawing-14996314.pdf',
+  RO50: 'https://www.traficom.fi/sites/default/files/20808-RO_50_MuB_ZDE19988252_04-2014_GB.pdf',
+  STVZO43: 'https://www.gesetze-im-internet.de/stvzo_2012/__43.html',
 } as const;
 
 export const sourced = (value: number, src: (typeof SOURCES)[keyof typeof SOURCES]): Param => ({

@@ -78,6 +78,15 @@ export function jawOffset(
   return { along: dx * c + dy * s, lateral: -dx * s + dy * c };
 }
 
+/** The catch window shared by the coupling and the reach: `lateral` m off the drawbar axis, headings within the angle. */
+export const linedUp = (
+  jaw: JawCatch,
+  lateral: number,
+  truckHeading: number,
+  drawbarHeading: number,
+): boolean =>
+  Math.abs(lateral) <= jaw.width && Math.abs(wrapAngle(truckHeading - drawbarHeading)) <= jaw.angle;
+
 /**
  * The parked drawbar and body as obstacles to the truck standing as `from`; a touch names the trailer's
  * part, against `self`. Uncoupled at an angle, the frame end stands over the drawbar and drives off: the
@@ -142,10 +151,7 @@ export function drivenView(
 export function couplingReach(s: SimSnapshot, jaw?: JawCatch): number {
   if (s.hitch?.coupled !== false || jaw === undefined || s.control.gear !== 'R') return Infinity;
   const { along, lateral } = jawOffset(s.coupling, s.hitch.eye, s.dolly.heading);
-  const lined =
-    along >= 0 &&
-    Math.abs(lateral) <= jaw.width &&
-    Math.abs(wrapAngle(s.truck.heading - s.dolly.heading)) <= jaw.angle;
+  const lined = along >= 0 && linedUp(jaw, lateral, s.truck.heading, s.dolly.heading);
   return lined ? along : Infinity;
 }
 

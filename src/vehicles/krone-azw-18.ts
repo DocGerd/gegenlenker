@@ -2,6 +2,8 @@ import type { TrailerSpec } from '../contracts/vehicle';
 import { SOURCES, estimate, sourced } from './sources';
 
 const typical = 'typical for the vehicle class, no source found';
+const eyeBasis =
+  'typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source';
 const limitBasis = 'mechanical stop near 90°: drawbar meets frame or truck rear corner';
 
 export const kroneAzw18: TrailerSpec = {
@@ -9,6 +11,13 @@ export const kroneAzw18: TrailerSpec = {
   name: 'Krone AZW 18',
   body: 'box',
   drawbar: sourced(2200, SOURCES.K),
+  eye: {
+    bore: sourced(40, SOURCES.K),
+    thickness: estimate(30, eyeBasis),
+    width: estimate(90, eyeBasis),
+    heightRange: sourced(300, SOURCES.R55),
+    shank: estimate(500, eyeBasis),
+  },
   wheelbase: sourced(5170, SOURCES.K),
   rearAxleCount: sourced(1, SOURCES.K),
   frontOverhang: estimate(600, 'fits a 7.45 m swap body'),

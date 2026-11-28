@@ -14,7 +14,15 @@ import { wrapAngle } from './angle';
 import { ACCEL, BRAKE_DECEL, DECEL, DT, EVENT_CLEAR_DISTANCE, V_MAX } from './constants';
 import { SELF_OBSTACLE_ID } from './collision';
 import { bodyFootprints } from './geometry';
-import { eyeOf, jawOffset, parkedContacts, parkedDolly, parkedJoints, truckOnly } from './hitch';
+import {
+  eyeOf,
+  jawOffset,
+  linedUp,
+  parkedContacts,
+  parkedDolly,
+  parkedJoints,
+  truckOnly,
+} from './hitch';
 import {
   couplingAngle,
   joints,
@@ -154,8 +162,9 @@ export function createSimulation(
     const { dolly } = parked;
     const j = parkedJoints(hitch.params, next, dolly);
     const { along, lateral } = jawOffset(j.coupling, eyeOf(hitch.params, j.dolly), next.th1);
-    if (along > 0 || along < -V_MAX * DT || Math.abs(lateral) > hitch.jaw.width) return null;
-    if (Math.abs(wrapAngle(next.th0 - next.th1)) > hitch.jaw.angle) return null;
+    if (along > 0 || along < -V_MAX * DT || !linedUp(hitch.jaw, lateral, next.th0, next.th1)) {
+      return null;
+    }
     const joined = { ...next, th1: Math.atan2(j.coupling.y - dolly.y, j.coupling.x - dolly.x) };
     return rejection(joined, true) === null ? joined : null;
   };

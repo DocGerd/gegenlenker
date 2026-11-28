@@ -2,6 +2,8 @@ import type { TrailerSpec } from '../contracts/vehicle';
 import { SOURCES, estimate, sourced } from './sources';
 
 const typical = 'typical for the vehicle class, no source found';
+const eyeBasis =
+  'typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source';
 const limitBasis = 'mechanical stop near 90°: drawbar meets frame or truck rear corner';
 
 export const hueffermannHpa2481L: TrailerSpec = {
@@ -9,6 +11,13 @@ export const hueffermannHpa2481L: TrailerSpec = {
   name: 'Hüffermann HPA 24.81 L',
   body: 'low-loader',
   drawbar: estimate(2600, 'from comparable model HPA 20.67 LT'),
+  eye: {
+    bore: estimate(40, 'standard drawbar eye of ISO 8755 / DIN 74054; no datasheet found'),
+    thickness: estimate(30, eyeBasis),
+    width: estimate(90, eyeBasis),
+    heightRange: sourced(300, SOURCES.R55),
+    shank: estimate(500, eyeBasis),
+  },
   wheelbase: estimate(5600, 'from platform length and typical axle positions'),
   rearAxleCount: estimate(2, 'inferred from 24 t gross weight and model family'),
   rearAxleSpacing: estimate(1310, typical),
