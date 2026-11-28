@@ -6,6 +6,7 @@ import {
   HOLD_STEPS,
   type EinweiserFault,
   type EinweiserResult,
+  type SignallingMode,
   type SignId,
 } from '../contracts/einweiser';
 import {
@@ -42,7 +43,7 @@ import {
   type KinematicState,
 } from '../sim/kinematics';
 
-import { createPilot, CURVE_RADIUS, type Pilot } from './driver';
+import { createPilot, CURVE_RADIUS, type Pilot, signalledWheel } from './driver';
 import { createEinweiserRun } from './track';
 import { rejoin, type Segment, straighten } from './gate-recovery';
 
@@ -57,6 +58,7 @@ import {
   sightOf,
 } from './sight';
 import {
+  crosswise,
   inPath,
   judge,
   MOVEMENT_SIGNS,
@@ -68,6 +70,21 @@ import {
 import { overlaps, STEP_HEIGHT, WALKER_RADIUS, type WalkKeys, type Walker } from './walk';
 
 const DS = 0.05;
+
+/** Steering mode: what a check at which the driver stands, refusing the wheel, costs a plan. */
+const STEER_STALL = 4;
+/** Steering mode: how long (steps) a sign is left to turn the wheel and move off before another is chosen. */
+const STEER_DWELL = 5 * 60;
+/** Steering mode: a movement sign the vehicle has stood at this long (steps) was refused. */
+const STEER_REFUSED = 10 * 60;
+
+/** The steering signs to a side, the ones that ask for a sided wheel. */
+const STEER_SIGNS: readonly SignId[] = [
+  'lenkenLinks',
+  'lenkenLinksVoll',
+  'lenkenRechts',
+  'lenkenRechtsVoll',
+];
 
 const approach = (current: number, target: number, maxDelta: number): number => {
   const next =
@@ -454,6 +471,8 @@ type World = {
   readonly policy: SignPolicy;
   /** How far (s) the search looks ahead on reverse legs. */
   readonly reverseHorizon: number;
+  /** How he signals a turn: the tail's direction (Links/Rechts) or the driver's wheel (`lenken*`). */
+  readonly mode: SignallingMode;
 };
 
 const toWorld = (pose: Pose2, p: Vec2): Vec2 => {
@@ -571,9 +590,34 @@ function scripted(world: World, planned: readonly Leg[]) {
     const from = seenFrom(s, at);
     return Math.atan2(from.y - at.y, from.x - at.x);
   };
+  const steering = world.mode === 'steering';
   const straightSign = (gear: 'D' | 'R', at: Station): SignId | null => {
     if (at === 'abeam') return null;
-    return gear === (at === 'ahead' ? 'D' : 'R') ? 'herkommen' : 'entfernen';
+    if (gear === (at === 'ahead' ? 'D' : 'R')) return steering ? 'lenkenGerade' : 'herkommen';
+    return 'entfernen';
+  };
+  /** A reverse the tracking LQR steers: the policy's, and with a trailer every one in steering mode, which has no LQR of its own. */
+  const tracked = (l: Leg): boolean =>
+    l.gear === 'R' && (steering ? hasTrailer(p) : world.policy === 'lqr');
+  /** The rear curvature each steering sign settles at, for him at `pose`; none where he is crosswise. */
+  const wheelOptions = (
+    s: SimSnapshot,
+    pose: Pose2,
+  ): { readonly sign: SignId; readonly kappa: number }[] => [
+    { sign: 'lenkenGerade', kappa: 0 },
+    ...(crosswise(s.truck.heading, pose.heading) ? [] : STEER_SIGNS).map((sign) => {
+      const wheel = (signalledWheel(sign, s.truck.heading, pose) ?? 0) * p.maxRoadWheelAngle;
+      return { sign, kappa: -Math.tan(wheel) / p.wheelbase };
+    }),
+  ];
+  /** The steering sign that sets `wheel` (signed, driver's left positive) for him at `pose`; null where it is unclear. */
+  const wheelSign = (s: SimSnapshot, pose: Pose2, wheel: number): SignId | null => {
+    if (crosswise(s.truck.heading, pose.heading)) return null;
+    return (
+      STEER_SIGNS.find(
+        (x) => Math.abs((signalledWheel(x, s.truck.heading, pose) ?? 9) - wheel) < 1e-9,
+      ) ?? null
+    );
   };
   const seen = (s: SimSnapshot, at: Vec2): boolean => {
     const sight = sightOf(g, s, bodyPoints(at), local(s, at));
@@ -657,15 +701,23 @@ function scripted(world: World, planned: readonly Leg[]) {
           const left: SignId = cos > 0 ? 'links' : 'rechts';
           const right: SignId = cos > 0 ? 'rechts' : 'links';
           let next: SignId | null;
-          if (world.policy === 'lqr' && l.gear === 'R') {
+          if (steering && !tracked(l)) {
+            const err = wrapAngle(mu - q.h) + 0.3 * pathError(here, leadingEnd(m.s, l.gear), mu).e;
+            const turn = err > 0.04 ? -1 : err < -0.04 ? 1 : 0;
+            // reversing, the wheel to the left swings the rear to the right of its motion
+            const wheel = (l.gear === 'D' ? 1 : -1) * turn * (Math.abs(err) > 0.15 ? 1 : 0.5);
+            next = turn === 0 ? 'lenkenGerade' : (wheelSign(m.s, pose, wheel) ?? read);
+          } else if (tracked(l)) {
             const turn = 1 / CURVE_RADIUS.R;
             next = nearestSign(
               wantedCurvature(p, m.s, l.path, j),
-              [
-                { sign: S0, kappa: 0 },
-                { sign: left, kappa: turn },
-                { sign: right, kappa: -turn },
-              ],
+              steering
+                ? wheelOptions(m.s, pose)
+                : [
+                    { sign: S0, kappa: 0 },
+                    { sign: left, kappa: turn },
+                    { sign: right, kappa: -turn },
+                  ],
               read,
             );
           } else {
@@ -801,23 +853,32 @@ function scripted(world: World, planned: readonly Leg[]) {
     // from standstill a turn sign takes Herkommen's gear from his side of the cab axis
     const turnGear = at === 'ahead' ? 'D' : at === 'behind' ? 'R' : null;
     const turnable = Math.abs(cos) > 0.35 && (s.speed !== 0 || turnGear === l.gear);
-    const turns = (turnable ? [left, right] : []).filter(showable);
+    const wheels =
+      !crosswise(s.truck.heading, held.heading) && (s.speed !== 0 || turnGear === l.gear)
+        ? STEER_SIGNS
+        : [];
+    const turns = (steering ? wheels : turnable ? [left, right] : []).filter(showable);
     if (!showable(S0)) return null;
-    if (world.policy === 'lqr' && l.gear === 'R') {
+    // moving, the straight wheel is Gerade whichever side he stands on
+    const base = steering && s.speed !== 0 ? 'lenkenGerade' : S0;
+    if (steering && base !== S0 && !showable(base)) return null;
+    if (tracked(l)) {
       // the LQR's cost-to-go once each sign has acted, on the exact model, plus clearance to obstacles
       let best: SignId | null = null;
       let bestCost = Infinity;
       let bestHit = Infinity;
-      for (const x of [S0, ...turns]) {
+      for (const x of [base, ...turns]) {
         const m = modelFrom(s, pilot);
         let cost = 0;
         let j = idx;
         let hit = Infinity;
         let last = 0;
+        let stalled = 0;
         const steps = Math.round((recognitionTime(x) + TRACK_HORIZON) / DT);
         rollout(p, m, x === sign ? [] : [{ at: 0, sign: x }], steps, at, held, null, (mm, k) => {
           last = k;
           if (k % 15 !== 0) return undefined;
+          if (steering && mm.s.speed === 0 && k > 90) stalled += 1;
           j = nearest(l.path, leadingEnd(mm.s, l.gear), j);
           if (contacts(bodyFootprints(p, mm.s)) !== null) {
             cost += 1e5;
@@ -829,18 +890,19 @@ function scripted(world: World, planned: readonly Leg[]) {
           cost += 1e6;
           hit = Math.min(hit, last);
         }
-        cost += trackCost(p, m.s, l.path, nearest(l.path, m.s.trailerRear, j));
+        cost +=
+          trackCost(p, m.s, l.path, nearest(l.path, m.s.trailerRear, j)) + STEER_STALL * stalled;
         if (x === sign) cost *= 1 - TRACK_KEEP;
         if (cost < bestCost) [best, bestCost, bestHit] = [x, cost, hit];
       }
       doomed = bestCost >= 1e5 && bestHit <= DOOM_WITHIN / DT;
       return best;
     }
-    const candidates: Plan[] = [[{ at: 0, sign: S0 }]];
+    const candidates: Plan[] = [[{ at: 0, sign: base }]];
     for (const x of turns) {
       for (const tau of [1.2, 2, 3, 5, Infinity]) {
         const plan: { at: number; sign: SignId | null }[] = [{ at: 0, sign: x }];
-        if (tau !== Infinity) plan.push({ at: Math.round(tau / DT), sign: S0 });
+        if (tau !== Infinity) plan.push({ at: Math.round(tau / DT), sign: base });
         candidates.push(plan);
       }
     }
@@ -855,9 +917,12 @@ function scripted(world: World, planned: readonly Leg[]) {
       let last = 0;
       const keep = plan[0]?.sign === sign;
       const horizon = Math.round((l.gear === 'R' ? world.reverseHorizon : SEARCH_HORIZON) / DT);
+      let stalled = 0;
       rollout(p, m, keep ? plan.slice(1) : plan, horizon, at, held, null, (mm, k) => {
         last = k;
         if (k % 15 !== 0) return undefined;
+        // the driver may refuse a wheel and halt, which the path error alone would not count against it
+        if (steering && mm.s.speed === 0 && k > 90) stalled += 1;
         j = nearest(l.path, leadingEnd(mm.s, l.gear), j);
         const q = l.path[j];
         if (!q) return true;
@@ -877,6 +942,7 @@ function scripted(world: World, planned: readonly Leg[]) {
         cost += 1e6;
         first = Math.min(first, last);
       }
+      cost += STEER_STALL * stalled;
       const bonus = keep ? 0.05 * cost + 0.05 : 0;
       if (cost - bonus < bestCost) {
         bestCost = cost;
@@ -1117,7 +1183,29 @@ function scripted(world: World, planned: readonly Leg[]) {
         phase = 'stopping';
         return { keys: NO_KEYS, heading, sign };
       }
-      if (S0 !== null && !pending && inSight && step % 15 === 0) {
+      // at a standstill the wheel is still turning to the sign's: a new sign would restart that
+      const turning =
+        steering &&
+        s.speed === 0 &&
+        sign !== null &&
+        STEER_SIGNS.includes(sign) &&
+        step - shownAt < STEER_DWELL;
+      // the driver halts for a wheel that cannot unfold the combination in this gear: pull forward and rejoin
+      const refused =
+        steering &&
+        s.speed === 0 &&
+        sign !== null &&
+        MOVEMENT_SIGNS.has(sign) &&
+        !pending &&
+        step - shownAt > STEER_REFUSED;
+      if (refused && rescues < MAX_RESCUES && inSight && canShow(s, held, 'halt')) {
+        note = `refused@${(step / 60).toFixed(1)}`;
+        replan = true;
+        show('halt', step);
+        phase = 'stopping';
+        return { keys: NO_KEYS, heading, sign };
+      }
+      if (S0 !== null && !pending && !turning && inSight && step % 15 === 0) {
         const next = choose(s, l, at, held, S0);
         // forward, a path whose end the combination cannot follow is cut short rather than hit
         if (doomed && l.gear === 'D' && togo < CUT_SHORT && canShow(s, held, 'halt')) {
@@ -1194,6 +1282,7 @@ export function runGate(
   /** Null: the truck solo. */
   trailerId: TrailerId | null,
   { createRunTracker, createEinweiserTracker, targetError }: GateScoring,
+  mode: SignallingMode = 'tail',
 ): Outcome {
   const legsFor = LEGS[exerciseId];
   if (!legsFor) throw new Error(`no gate legs for ${exerciseId}`);
@@ -1209,7 +1298,7 @@ export function runGate(
   const occluders = layoutOccluders(run.layout);
   const sim = createSimulation(run.params, run.start, run.contacts);
   const tracker = createRunTracker(exercise);
-  const pilot = createPilot(run.params);
+  const pilot = createPilot(run.params, mode);
   let s = sim.snapshot();
   const legs = legsFor({
     params: run.params,
@@ -1228,10 +1317,18 @@ export function runGate(
       recover: (now) => recovery(run.params, now, exercise.target.pose, RECOVER[exerciseId] ?? 0),
       policy: POLICY[exerciseId] ?? 'search',
       reverseHorizon: REVERSE_HORIZON[exerciseId] ?? SEARCH_HORIZON,
+      mode,
     },
     legs,
   );
-  const einweiser = createEinweiserRun({ g, occluders, yard: run.layout.yard, start: s, pilot });
+  const einweiser = createEinweiserRun({
+    g,
+    occluders,
+    yard: run.layout.yard,
+    start: s,
+    mode,
+    pilot,
+  });
   const scored = createEinweiserTracker(g, run.contacts);
   let reading: Reading = { kind: 'none' };
   let reached = false;

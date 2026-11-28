@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { SIGNALLING_MODES } from '../contracts/einweiser';
 import { createEinweiserTracker } from '../scoring/einweiser';
 import * as score from '../scoring/score';
 import { GATE_HINT, GATE_PAIRS, GATE_PASS, GATE_TIMEOUT, runGate } from './gate-harness';
 
-describe('slalom gate', () => {
+describe.each(SIGNALLING_MODES)('slalom gate (%s)', (mode) => {
   it.each(GATE_PAIRS)(
     '$truck with $trailer',
     ({ truck, trailer }) => {
-      const outcome = runGate('slalom', truck, trailer, { ...score, createEinweiserTracker });
+      const outcome = runGate('slalom', truck, trailer, { ...score, createEinweiserTracker }, mode);
       expect(outcome, GATE_HINT).toEqual({ ...outcome, ...GATE_PASS });
     },
     GATE_TIMEOUT,
