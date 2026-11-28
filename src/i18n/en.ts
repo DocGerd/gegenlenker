@@ -39,7 +39,7 @@ export const en = {
   guideBriefReverseCorner:
     "Guide around the corner into the marked bay in the side street. Stay out of the vehicle's path.",
   guideBriefCoupling:
-    'Guide the truck back onto the drawbar eye, the last stretch with Closing distance. Coupled, guide the trailer into the marked bay and give Halt. Never stand between the vehicles.',
+    'Guide onto the drawbar eye, the last stretch with Closing distance, then into the marked bay.',
   guideBriefDockRamp: 'Guide square up to the ramp. Give Halt early: the truck needs room to stop.',
   guideBriefSlalom:
     'Guide the slalom forward to the marked circle, then from behind back into the marked bay.',

@@ -45,7 +45,7 @@ export const de: Record<MessageKey, string> = {
   guideBriefReverseCorner:
     'Um die Ecke in die markierte Bucht in der Seitenstraße einweisen. Nicht in den Fahrweg treten.',
   guideBriefCoupling:
-    'Den Lkw rückwärts an die Zugöse einweisen, das letzte Stück mit Abstandsverringerung. Gekuppelt den Anhänger in die markierte Bucht einweisen und Halt geben. Nie zwischen den Fahrzeugen stehen.',
+    'An die Zugöse einweisen, das letzte Stück mit Abstandsverringerung, dann in die markierte Bucht.',
   guideBriefDockRamp:
     'Rechtwinklig an die Rampe einweisen. Früh Halt geben: Der Lkw braucht Platz zum Anhalten.',
   guideBriefSlalom:
