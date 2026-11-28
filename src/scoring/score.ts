@@ -1,4 +1,10 @@
-import type { ExerciseDefinition, RunResult, TargetZone, Tolerances } from '../contracts/exercise';
+import type {
+  ExerciseDefinition,
+  Role,
+  RunResult,
+  TargetZone,
+  Tolerances,
+} from '../contracts/exercise';
 import type { LightingMode } from '../contracts/render';
 import type { ControlVector, SimSnapshot } from '../contracts/sim';
 import type { TrailerId, TruckId } from '../contracts/vehicle';
@@ -49,7 +55,8 @@ function stoppedInTarget(s: SimSnapshot, exercise: ExerciseDefinition): boolean 
 /**
  * `away`: no cue (turn point pending or far from the target); `outside`: near the target but beyond a tolerance;
  * `inside`: stopping now ends the run, or in a coupling run leaves the trailer there to uncouple. A coupling
- * run cues only once coupled, and again once the truck has driven away from the uncoupled trailer.
+ * run cues only once coupled, and again once the truck has driven away from the uncoupled trailer; guided
+ * by the Einweiser, only while coupled, and stopping coupled inside ends it.
  */
 export type GoalState = 'away' | 'outside' | 'inside';
 
@@ -75,11 +82,14 @@ export function leftTrailer(s: SimSnapshot): boolean {
   return Math.hypot(s.coupling.x - hitch.eye.x, s.coupling.y - hitch.eye.y) >= DRIVE_AWAY;
 }
 
-export function createRunTracker(exercise: ExerciseDefinition): RunTracker {
+/** The Einweiser guides a coupling run's trailer into the target coupled: there is no uncoupling to call. */
+export function createRunTracker(exercise: ExerciseDefinition, role: Role = 'driver'): RunTracker {
   const waypoint = exercise.waypoint;
   let waypointVisited = waypoint === null;
   const couples = exercise.parkedTrailer !== undefined;
-  const left = (s: SimSnapshot): boolean => !couples || leftTrailer(s);
+  const tows = couples && role === 'einweiser';
+  const coupled = (s: SimSnapshot): boolean => s.hitch?.coupled === true;
+  const left = (s: SimSnapshot): boolean => !couples || (tows ? coupled(s) : leftTrailer(s));
   const cue = (s: SimSnapshot): GoalCue => {
     const error = targetError(s, exercise.target);
     const ok = withinTolerance(error, exercise.tolerances);
@@ -90,7 +100,7 @@ export function createRunTracker(exercise: ExerciseDefinition): RunTracker {
       couples &&
       (hitch === undefined ||
         hitch.couplingSpeed === null ||
-        (!hitch.coupled && ok.position && ok.angle && !leftTrailer(s)));
+        (tows ? !hitch.coupled : !hitch.coupled && ok.position && ok.angle && !leftTrailer(s)));
     if (waypointVisited && !waiting) {
       if (ok.position && ok.angle) state = 'inside';
       else if (error.position <= exercise.target.length) state = 'outside';

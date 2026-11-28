@@ -35,6 +35,7 @@ export const de: Record<MessageKey, string> = {
   guideStraightReverse: 'Gerade rückwärts einweisen',
   guideReverseBay: 'In eine Bucht einweisen',
   guideReverseCorner: 'Um die Ecke einweisen',
+  guideCoupling: 'An die Zugöse einweisen',
   guideDockRamp: 'An die Rampe einweisen',
   guideSlalom: 'Slalom vor und zurück einweisen',
   guideBriefStraightReverse:
@@ -43,6 +44,8 @@ export const de: Record<MessageKey, string> = {
     'Zwischen den parkenden Fahrzeugen in die markierte Bucht einweisen. Sichtkontakt halten.',
   guideBriefReverseCorner:
     'Um die Ecke in die markierte Bucht in der Seitenstraße einweisen. Nicht in den Fahrweg treten.',
+  guideBriefCoupling:
+    'An die Zugöse einweisen, zuletzt mit Abstandsverringerung, dann in die Bucht. Nie zwischen die Fahrzeuge treten.',
   guideBriefDockRamp:
     'Rechtwinklig an die Rampe einweisen. Früh Halt geben: Der Lkw braucht Platz zum Anhalten.',
   guideBriefSlalom:
@@ -184,6 +187,7 @@ export const de: Record<MessageKey, string> = {
     'Position und Winkel lagen in der Toleranz, aber das Fahrzeug rollte noch. Im Ziel anhalten.',
   runOver: 'Einweiser überfahren: Die Fahrt ist beendet.',
   trailerNotLeft: 'Nicht beendet: Den Anhänger im Ziel abkuppeln, wegfahren und dann anhalten.',
+  trailerNotCoupled: 'Nicht beendet: Den Anhänger ankuppeln, dann ins Ziel einweisen.',
   endedWithoutHalt:
     'Position und Winkel lagen in der Toleranz, aber die Fahrt endet erst mit dem Anhalten auf ein erkanntes Halt.',
   walkedBackwards: 'Halt geben, bei stehendem Fahrzeug umsetzen, dann weiter einweisen.',
@@ -195,6 +199,7 @@ export const de: Record<MessageKey, string> = {
   faultLateHalt: 'Halt zu spät',
   faultNoAchtung: 'Ohne Achtung begonnen',
   basisDguv70: 'DGUV V 70 §46(2)',
+  basisDguv70Coupling: 'DGUV V 70 §40(2)',
   basisAsr: 'ASR A1.3 Nr. 5.7',
   basisTrainer: 'Trainerregel',
   eventContact: 'Berührung',
@@ -314,6 +319,7 @@ export const de: Record<MessageKey, string> = {
   sightUnclear: 'Zeichen unklar',
   sightCutBack: 'Fahrer lenkt weniger ein',
   sightHalted: 'Fahrer hält: Gegenlenken, Abfahren oder Entfernen',
+  sightCoupled: 'Gekuppelt',
   // Einweiser input (#495)
   walk: 'Gehen',
   jog: 'Laufen',

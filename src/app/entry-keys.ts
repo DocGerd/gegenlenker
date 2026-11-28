@@ -2,6 +2,9 @@ import type { ExerciseId, Role } from '../contracts/exercise';
 import type { LayoutId } from '../contracts/layout';
 import type { MessageKey } from '../i18n/en';
 
+/** The coupling exercises the Einweiser guides (`catalogue.ts`); the others that couple are driven only. */
+export const EINWEISER_COUPLING: ReadonlySet<string> = new Set<ExerciseId>(['coupling']);
+
 export const LAYOUT_NAME: Readonly<Record<LayoutId, MessageKey>> = {
   depot: 'layoutDepot',
   logistics: 'layoutLogistics',
@@ -27,8 +30,8 @@ export const EXERCISE_TITLE: Readonly<Record<Role, Readonly<Record<ExerciseId, M
     'straight-reverse': 'guideStraightReverse',
     'reverse-bay': 'guideReverseBay',
     'reverse-corner': 'guideReverseCorner',
-    // driver only: the Einweiser catalogue leaves it out (`entries`)
-    coupling: 'exerciseCoupling',
+    coupling: 'guideCoupling',
+    // driver only: the Einweiser catalogue leaves them out (`entries`)
     'coupling-offcentre': 'exerciseCouplingOffcentre',
     'coupling-angled': 'exerciseCouplingAngled',
     'dock-ramp': 'guideDockRamp',
@@ -51,7 +54,7 @@ export const EXERCISE_BRIEF: Readonly<Record<Role, Readonly<Record<ExerciseId, M
     'straight-reverse': 'guideBriefStraightReverse',
     'reverse-bay': 'guideBriefReverseBay',
     'reverse-corner': 'guideBriefReverseCorner',
-    coupling: 'briefCoupling',
+    coupling: 'guideBriefCoupling',
     'coupling-offcentre': 'briefCouplingOffcentre',
     'coupling-angled': 'briefCouplingAngled',
     'dock-ramp': 'guideBriefDockRamp',

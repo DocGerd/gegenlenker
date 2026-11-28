@@ -2,6 +2,7 @@ import type { SignId } from '../contracts/einweiser';
 import type { Pose2, SimSnapshot, Vec2 } from '../contracts/sim';
 import type { MirrorId, Vec3 } from '../contracts/vehicle';
 import { BRAKE_DECEL, DT } from '../sim/constants';
+import { couplingReach, drivenView } from '../sim/hitch';
 import { sweptBodies } from '../sim/predict';
 import {
   bodyPoints,
@@ -78,11 +79,14 @@ export const crosswise = (along: number, facing: number): boolean =>
   Math.abs(Math.cos(facing - along)) < Math.sin(CROSSWISE_HALF_ANGLE);
 
 /**
- * The line the leading end moves along: the truck's heading, or the trailer's in reverse. From standstill
- * it takes Herkommen's gear from his side of the cab axis (the abeam band is unclear there anyway).
+ * The line the leading end moves along: the truck's heading, or the trailer's in reverse (uncoupled, the
+ * truck's). From standstill it takes Herkommen's gear from his side of the cab axis (the abeam band is
+ * unclear there anyway).
  */
 export const motionHeading = (s: SimSnapshot, at: Station): number =>
-  (s.speed === 0 ? at === 'behind' : s.speed < 0) ? s.trailer.heading : s.truck.heading;
+  s.hitch?.coupled !== false && (s.speed === 0 ? at === 'behind' : s.speed < 0)
+    ? s.trailer.heading
+    : s.truck.heading;
 
 /** Signs that set the vehicle moving. */
 export const MOVEMENT_SIGNS: ReadonlySet<SignId> = new Set<SignId>([
@@ -118,10 +122,16 @@ export function station(g: SightGeometry, truck: Pose2, at: Vec2): Station {
   return 'abeam';
 }
 
-/** Whether he stands inside the swept bodies within the braking distance at the snapshot's speed plus the margin. */
+/**
+ * Whether he stands inside the swept bodies within the braking distance at the snapshot's speed plus the
+ * margin. Uncoupled, only the truck sweeps, up to the eye where it couples.
+ */
 export function inPath(g: SightGeometry, s: SimSnapshot, at: Vec2): boolean {
   const distance = stoppingDistance(Math.abs(s.speed), BRAKE_DECEL) + IN_PATH_MARGIN;
-  return sweptBodies(g.params, s, distance).some((b) => overlaps(b.obb, at));
+  const { params } = drivenView(g.params, s);
+  return sweptBodies(params, s, Math.min(distance, couplingReach(s, g.jaw))).some((b) =>
+    overlaps(b.obb, at),
+  );
 }
 
 const toWorld = (pose: Pose2, p: Vec3): Vec3 => {

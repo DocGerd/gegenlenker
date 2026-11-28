@@ -18,6 +18,7 @@ import {
 } from '../einweiser/signs';
 import { createTrackCursor } from '../einweiser/track';
 import { CONTACT_WARN_DISTANCE, DT } from '../sim/constants';
+import { drivenRig } from '../sim/hitch';
 import { contactAhead, predictCombination } from '../sim/predict';
 import { STOPPED_SPEED } from './score';
 
@@ -85,9 +86,17 @@ export function createEinweiserTracker(g: SightGeometry, contacts: ContactQuery)
         halted = reading.kind === 'recognised' && reading.sign === 'halt';
       }
       // the same look-ahead as the HUD's contact warning, but per sim step so a replay matches
+      const rig = drivenRig(g.params, s, contacts, g.jaw);
       const warned =
         s.speed !== 0 &&
-        contactAhead(predictCombination(g.params, s, contacts, CONTACT_WARN_DISTANCE));
+        contactAhead(
+          predictCombination(
+            rig.params,
+            s,
+            rig.contacts,
+            Math.min(CONTACT_WARN_DISTANCE, rig.reach),
+          ),
+        );
       warnedFor = warned ? warnedFor + DT : 0;
       flag('lateHalt', lateHalt(after.contacts > s.contacts, sign, warnedFor));
       if (moving && previousHeld !== null && walkedBackwards(previousHeld, held)) backwards = true;

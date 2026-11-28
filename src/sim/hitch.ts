@@ -117,8 +117,37 @@ export function parkedContacts(
 }
 
 /** The bodies as drawn: uncoupled, the parked drawbar runs from its eye, not from the truck's jaw. */
-export const drawnFootprints = (params: RigParams, s: SimSnapshot): BodyFootprint[] =>
+export const drawnFootprints = (
+  params: RigParams,
+  s: Pick<SimSnapshot, 'truck' | 'coupling' | 'dolly' | 'trailer' | 'hitch'>,
+): BodyFootprint[] =>
   bodyFootprints(params, s.hitch?.coupled === false ? { ...s, coupling: s.hitch.eye } : s);
+
+/**
+ * What moves now, as a rig of its own: uncoupled, the truck solo, its rear end leading in reverse and
+ * both angles 0; coupled, `s` as it is. A view already solo comes back unchanged.
+ */
+export function drivenView(
+  params: RigParams,
+  s: SimSnapshot,
+): { readonly params: RigParams; readonly s: SimSnapshot } {
+  if (s.hitch?.coupled !== false || !hasTrailer(params)) return { params, s };
+  const truck = truckOnly(params);
+  const { x, y, heading } = s.truck;
+  const q = { x, y, th0: heading, th1: heading, th2: heading };
+  return { params: truck, s: { ...s, ...joints(truck, q), couplingAngle: 0, turntableAngle: 0 } };
+}
+
+/** Uncoupled and reversing lined up inside the `jaw` catch, the m to the eye, where the coupling closes; else Infinity. */
+export function couplingReach(s: SimSnapshot, jaw?: JawCatch): number {
+  if (s.hitch?.coupled !== false || jaw === undefined || s.control.gear !== 'R') return Infinity;
+  const { along, lateral } = jawOffset(s.coupling, s.hitch.eye, s.dolly.heading);
+  const lined =
+    along >= 0 &&
+    Math.abs(lateral) <= jaw.width &&
+    Math.abs(wrapAngle(s.truck.heading - s.dolly.heading)) <= jaw.angle;
+  return lined ? along : Infinity;
+}
 
 /**
  * What drives now: uncoupled, the truck alone, with its parked trailer among the obstacles. Reversing
@@ -133,16 +162,9 @@ export function drivenRig(
   if (s.hitch?.coupled !== false || !hasTrailer(params))
     return { params, contacts, reach: Infinity };
   const parked = parkedContacts(params, s)(bodyFootprints(truckOnly(params), s));
-  const { along, lateral } = jawOffset(s.coupling, s.hitch.eye, s.dolly.heading);
-  const lined =
-    jaw !== undefined &&
-    s.control.gear === 'R' &&
-    along >= 0 &&
-    Math.abs(lateral) <= jaw.width &&
-    Math.abs(wrapAngle(s.truck.heading - s.dolly.heading)) <= jaw.angle;
   return {
     params: truckOnly(params),
     contacts: (bodies) => contacts(bodies) ?? parked(bodies),
-    reach: lined ? along : Infinity,
+    reach: couplingReach(s, jaw),
   };
 }

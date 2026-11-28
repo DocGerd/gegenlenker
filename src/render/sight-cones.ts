@@ -42,7 +42,7 @@ const TURN = 0.03;
 export type Run = { readonly from: number; readonly to: number; readonly y: number };
 export type SightRuns = { readonly direct: Run[]; readonly mirror: Run[] };
 
-type Snapshot = Pick<SimSnapshot, 'truck' | 'coupling' | 'dolly' | 'trailer'>;
+type Snapshot = Pick<SimSnapshot, 'truck' | 'coupling' | 'dolly' | 'trailer' | 'hitch'>;
 
 /** Where a ground point stands in `obb`, with the heading's cosine and sine read once. */
 const standIn = ({ cx, cy, halfLength, halfWidth, heading }: Obb) => {
@@ -270,6 +270,7 @@ export function createSightCones(
             coupling: snapshot.coupling,
             dolly: snapshot.dolly,
             trailer: snapshot.trailer,
+            ...(snapshot.hitch === undefined ? {} : { hitch: snapshot.hitch }),
           };
           job = sightCells(g, sampled, occluders);
         }
