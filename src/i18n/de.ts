@@ -13,6 +13,8 @@ export const de: Record<MessageKey, string> = {
   exerciseReverseBay: 'Rückwärts in eine Bucht',
   exerciseReverseCorner: 'Rückwärts um die Ecke',
   exerciseCoupling: 'An- und Abkuppeln',
+  exerciseCouplingOffcentre: 'Ankuppeln, Deichsel seitlich',
+  exerciseCouplingAngled: 'Ankuppeln, Anhänger schräg',
   exerciseDockRamp: 'An die Rampe setzen',
   exerciseSlalom: 'Slalom vor und zurück',
   briefStraightReverse: 'Geradeaus rückwärts in die markierte Bucht setzen und anhalten.',
@@ -21,6 +23,10 @@ export const de: Record<MessageKey, string> = {
   briefReverseCorner:
     'Rückwärts um die Ecke in die Seitenstraße fahren und in der markierten Bucht anhalten.',
   briefCoupling: 'Ankuppeln, in der Bucht abkuppeln und wegfahren.',
+  briefCouplingOffcentre:
+    'An die seitlich ausgeschwenkte Deichsel ankuppeln, in der Bucht abkuppeln und wegfahren.',
+  briefCouplingAngled:
+    'An den schräg geparkten Anhänger ankuppeln, in der Bucht abkuppeln und wegfahren.',
   briefDockRamp: 'Rechtwinklig an die Rampe setzen und in der markierten Bucht anhalten.',
   briefSlalom:
     'Den Slalom vorwärts bis zum markierten Kreis fahren, dann zurücksetzen und in der markierten Bucht anhalten.',
