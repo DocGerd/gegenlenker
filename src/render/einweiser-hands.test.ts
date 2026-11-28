@@ -79,29 +79,29 @@ describe('Einweiser hands', () => {
     const band = bandTopNdc();
     const misses: string[] = [];
     const insets = { top: 0, right: 0, bottom: 0, left: 0 };
-    for (const [w, h] of [
-      [800, 585],
-      [1280, 720],
-      [1920, 1080],
-      [768, 1024],
-    ] as const) {
-      const { cockpit } = computeViewports(w, h, { mode: 'drive', insets, role: 'einweiser' });
-      if (cockpit === null) continue;
-      placeViewModelCamera(arms.camera, cockpit);
-      for (const sign of SIGN_IDS) {
-        for (const side of SIGN_POSES[sign].arms) {
-          for (const phase of PHASES) {
-            const { wrist, fingers } = hand(sign, side, phase);
-            const knuckles = wrist.addScaledVector(fingers, PALM_LENGTH).project(arms.camera);
-            if (Math.abs(knuckles.x) > 1 || knuckles.y > 1 || knuckles.y < band)
-              misses.push(
-                `${String(w)}x${String(h)} ${sign} ${side} (${knuckles.x.toFixed(2)}, ${knuckles.y.toFixed(2)})`,
-              );
+    // the arm test's sweep: landscape and portrait, tablet to desktop, in both Einweiser layouts
+    for (let w = 600; w <= 2560; w += 160) {
+      for (let h = 500; h <= 1440; h += 120) {
+        for (const mode of ['drive', 'mirrors'] as const) {
+          const { cockpit } = computeViewports(w, h, { mode, insets, role: 'einweiser' });
+          if (cockpit === null) continue;
+          placeViewModelCamera(arms.camera, cockpit);
+          for (const sign of SIGN_IDS) {
+            for (const side of SIGN_POSES[sign].arms) {
+              for (const phase of PHASES) {
+                const { wrist, fingers } = hand(sign, side, phase);
+                const knuckles = wrist.addScaledVector(fingers, PALM_LENGTH).project(arms.camera);
+                if (Math.abs(knuckles.x) > 1 || knuckles.y > 1 || knuckles.y < band)
+                  misses.push(
+                    `${String(w)}x${String(h)} ${mode} ${sign} ${side} (${knuckles.x.toFixed(2)}, ${knuckles.y.toFixed(2)})`,
+                  );
+              }
+            }
           }
         }
       }
     }
-    expect(misses.slice(0, 20)).toEqual([]);
+    expect(misses).toEqual([]);
   });
 
   it('grip the imagined wheel in the steering signs and hang relaxed on an arm that gives no sign', () => {
