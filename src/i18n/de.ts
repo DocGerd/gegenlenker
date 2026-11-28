@@ -306,6 +306,8 @@ export const de: Record<MessageKey, string> = {
   sightFront: 'Sichtkontakt im Frontspiegel',
   sightNone: 'Kein Sichtkontakt',
   sightUnclear: 'Zeichen unklar',
+  sightCutBack: 'Fahrer lenkt weniger ein',
+  sightHalted: 'Fahrer hält: gegenlenken, Abfahren oder Entfernen',
   // Einweiser input (#495)
   walk: 'Gehen',
   jog: 'Laufen',

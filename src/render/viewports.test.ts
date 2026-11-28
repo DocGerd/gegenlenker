@@ -613,6 +613,21 @@ const MESSAGE_WORD_PX: Readonly<Record<string, number>> = {
   Kein: 28,
   Zeichen: 52,
   unklar: 42,
+  Driver: 42,
+  cut: 22,
+  wheel: 40,
+  back: 34,
+  'halted:': 46,
+  'countersteer,': 88,
+  move: 36,
+  Fahrer: 43,
+  lenkt: 34,
+  weniger: 55,
+  ein: 20,
+  'hält:': 29,
+  'gegenlenken,': 89,
+  Abfahren: 62,
+  Entfernen: 64,
 };
 const MEASURED_SPACE_PX = 3;
 

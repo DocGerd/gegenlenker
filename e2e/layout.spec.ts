@@ -2404,6 +2404,8 @@ const longestSight = (messages: Messages): string =>
     messages.sightWideLeft,
     messages.sightMirrorRight,
     messages.sightClose,
+    messages.sightHalted,
+    messages.sightCutBack,
   ].reduce((a, b) => (b.length > a.length ? b : a));
 
 async function startEinweiser(
