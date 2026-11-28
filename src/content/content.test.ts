@@ -545,6 +545,8 @@ it('orders exercises as a curriculum, straight reverse first and slalom last', (
     'reverse-bay',
     'reverse-corner',
     'coupling',
+    'coupling-offcentre',
+    'coupling-angled',
     'dock-ramp',
     'slalom',
   ]);
