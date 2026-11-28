@@ -1,12 +1,12 @@
 import {
+  type BufferAttribute,
   type BufferGeometry,
-  CapsuleGeometry,
   Color,
+  DynamicDrawUsage,
   Group,
-  Matrix4,
   Mesh,
   PerspectiveCamera,
-  SphereGeometry,
+  Quaternion,
   Vector3,
 } from 'three';
 import { clamp, normalView, uniform, vertexColor } from 'three/tsl';
@@ -22,10 +22,18 @@ import {
   SIGN_POSES,
   UPPER_ARM,
 } from '../einweiser/sign-poses';
+import {
+  foreSleeveGeometry,
+  handFrame,
+  handGeometry,
+  type HandShape,
+  handTarget,
+  upperSleeveGeometry,
+  WRIST_TO_PALM,
+} from './einweiser-hands';
 import { NIGHT_AMBIENT, NIGHT_TINT } from './light-rig';
 import type { Look } from './look';
 import { VIEWMODEL_LAYER } from './seams';
-import { tint } from './tint';
 
 /*
  * The Einweiser's own arms in his first-person view (`docs/einweiser-spike.md` §3.3): a view model
@@ -62,18 +70,6 @@ const VIEW_SHOULDER = { ahead: 0.1, side: 0.2, up: -0.18 } as const;
  */
 const RAISED_SHOULDER = { ahead: 0.7, side: 0.3, up: -0.9 } as const;
 
-/** Sleeve radii (m), estimates. */
-const UPPER_RADIUS = 0.055;
-const FORE_RADIUS = 0.045;
-/**
- * The glove's half extents (m), estimates: a gloved hand is about 19 cm long, 9.5 cm wide and 3.5 cm
- * thick; the flat side lies along the forearm's sideways axis.
- */
-const GLOVE_HALF = { wide: 0.048, along: 0.095, thick: 0.018 } as const;
-
-/** Hi-vis sleeve (EN ISO 20471 fluorescent yellow, sRGB approximation) and a dark work glove. */
-const SLEEVE = 0xd2e000;
-const GLOVE = 0x34342f;
 /** The sleeve and glove at night: the night ambient, lifted a little by the yard's lamps; estimate. */
 const NIGHT_LIFT = 3;
 
@@ -248,18 +244,97 @@ export type EinweiserArms = {
 };
 
 const ALONG = new Vector3(0, 1, 0);
-const UP = new Vector3(0, 1, 0);
-const WIDE = new Vector3();
-const FLAT = new Vector3();
-const BASIS = new Matrix4();
+const PALM = new Vector3();
+const HAND = new Quaternion();
 
-/** Orients `hand` (flat in x, along y, thin in z) with its length on `fore` and its width across the view's vertical. */
-function layHand(hand: Mesh, fore: Vector3): void {
-  WIDE.crossVectors(UP, fore);
-  if (WIDE.lengthSq() < 1e-6) WIDE.set(1, 0, 0);
-  WIDE.normalize();
-  FLAT.crossVectors(WIDE, fore);
-  hand.quaternion.setFromRotationMatrix(BASIS.makeBasis(WIDE, fore, FLAT));
+/** Where `side`'s hand starts, the wrist, for arm joints `p`: `WRIST_TO_PALM` short of the palm. */
+export function wristOf(p: Pick<ArmPoints, 'hand' | 'fore'>): Vector3 {
+  return p.hand.clone().addScaledVector(p.fore, -WRIST_TO_PALM);
+}
+
+/** The hand's shape and rotation for `side`'s forearm `fore` in `sign` (`handTarget`, `handFrame`). */
+export function handPose(
+  sign: SignId | null,
+  side: 'left' | 'right',
+  fore: Vector3,
+  out: Quaternion,
+): HandShape {
+  const shape = handTarget(sign, side, PALM);
+  handFrame(PALM, fore, out);
+  return shape;
+}
+
+/** Linear interpolation of `from` toward `to` by `t` into `out`, element by element. */
+function mix(out: Float32Array, from: Float32Array, to: Float32Array, t: number): void {
+  for (let k = 0; k < out.length; k++) {
+    const a = from[k] ?? 0;
+    out[k] = a + ((to[k] ?? 0) - a) * t;
+  }
+}
+
+type Arrays = readonly [position: Float32Array, normal: Float32Array];
+
+const arraysOf = (g: BufferGeometry): Arrays => [
+  g.getAttribute('position').array as Float32Array,
+  g.getAttribute('normal').array as Float32Array,
+];
+
+/**
+ * One hand: a mesh whose geometry holds every shape's vertices, so a press blends from the shape and
+ * turn as drawn into the sign's over `SIGN_BLEND`, as the arms do.
+ */
+function createHand(side: 'left' | 'right', part: (geometry: BufferGeometry) => Mesh) {
+  const shapes: Readonly<Record<HandShape, BufferGeometry>> = {
+    open: handGeometry('open', side),
+    relaxed: handGeometry('relaxed', side),
+    grip: handGeometry('grip', side),
+  };
+  const geometry = shapes.open.clone();
+  const attributes = [geometry.getAttribute('position'), geometry.getAttribute('normal')];
+  for (const a of attributes) (a as BufferAttribute).setUsage(DynamicDrawUsage);
+  const drawnArrays = arraysOf(geometry);
+  const mesh = part(geometry);
+  let drawn: HandShape | null = 'open';
+  let cut: { arrays: Arrays; quaternion: Quaternion } | null = null;
+  const changed = (): void => {
+    for (const a of attributes) a.needsUpdate = true;
+  };
+  return {
+    mesh,
+    /** Keeps the hand as drawn to blend a new sign from. */
+    cut() {
+      cut = {
+        arrays: [drawnArrays[0].slice(), drawnArrays[1].slice()],
+        quaternion: mesh.quaternion.clone(),
+      };
+    },
+    clearCut() {
+      cut = null;
+    },
+    /** Draws `shape` turned by `quaternion`, blended from the cut by `blend` (null: no blend). */
+    pose(shape: HandShape, quaternion: Quaternion, blend: number | null) {
+      const goal = arraysOf(shapes[shape]);
+      if (cut !== null && blend !== null) {
+        mix(drawnArrays[0], cut.arrays[0], goal[0], blend);
+        mix(drawnArrays[1], cut.arrays[1], goal[1], blend);
+        changed();
+        mesh.quaternion.slerpQuaternions(cut.quaternion, quaternion, blend);
+        drawn = null;
+        return;
+      }
+      if (drawn !== shape) {
+        drawnArrays[0].set(goal[0]);
+        drawnArrays[1].set(goal[1]);
+        changed();
+        drawn = shape;
+      }
+      mesh.quaternion.copy(quaternion);
+    },
+    dispose() {
+      geometry.dispose();
+      for (const g of Object.values(shapes)) g.dispose();
+    },
+  };
 }
 
 /** Places `mesh`, built along +y about its centre, from `from` along `dir` by `length`. */
@@ -274,17 +349,8 @@ export function createEinweiserArms(): EinweiserArms {
   const material = new MeshBasicNodeMaterial({ fog: false, toneMapped: false });
   material.colorNode = vertexColor().mul(shade).mul(look);
 
-  const sleeve = new Color(SLEEVE);
-  const glove = new Color(GLOVE);
-  const upperGeometry = tint(new CapsuleGeometry(UPPER_RADIUS, UPPER_ARM, 3, 10), sleeve);
-  const foreGeometry = tint(
-    new CapsuleGeometry(FORE_RADIUS, FOREARM - GLOVE_HALF.along, 3, 10),
-    sleeve,
-  );
-  const gloveGeometry = tint(
-    new SphereGeometry(1, 10, 8).scale(GLOVE_HALF.wide, GLOVE_HALF.along, GLOVE_HALF.thick),
-    glove,
-  );
+  const upperGeometry = upperSleeveGeometry(UPPER_ARM);
+  const foreGeometry = foreSleeveGeometry(FOREARM - WRIST_TO_PALM);
   const part = (geometry: BufferGeometry): Mesh => {
     const mesh = new Mesh(geometry, material);
     mesh.layers.set(VIEWMODEL_LAYER);
@@ -299,8 +365,8 @@ export function createEinweiserArms(): EinweiserArms {
   const sides = (['left', 'right'] as const).map((side) => {
     const upper = part(upperGeometry);
     const fore = part(foreGeometry);
-    const hand = part(gloveGeometry);
-    group.add(upper, fore, hand);
+    const hand = createHand(side, part);
+    group.add(upper, fore, hand.mesh);
     return { side, upper, fore, hand };
   });
   group.layers.set(VIEWMODEL_LAYER);
@@ -318,18 +384,23 @@ export function createEinweiserArms(): EinweiserArms {
         shown = null;
         return;
       }
-      if (shown === null) cutFrom.clear();
-      else if (visual.sign !== shown.sign || visual.phase < shown.phase) {
+      if (shown === null) {
+        cutFrom.clear();
+        for (const { hand } of sides) hand.clearCut();
+      } else if (visual.sign !== shown.sign || visual.phase < shown.phase) {
         for (const [side, p] of drawn) cutFrom.set(side, p);
+        for (const { hand } of sides) hand.cut();
       }
+      const blend =
+        visual.phase < SIGN_BLEND ? smooth(Math.max(visual.phase, 0) / SIGN_BLEND) : null;
       shown = { sign: visual.sign, phase: visual.phase };
       for (const { side, upper, fore, hand } of sides) {
         const p = armPoints(visual.sign, visual.phase, side, cutFrom.get(side));
         drawn.set(side, p);
         lay(upper, p.shoulder, p.upper, UPPER_ARM);
-        lay(fore, p.elbow, p.fore, FOREARM - GLOVE_HALF.along);
-        hand.position.copy(p.hand);
-        layHand(hand, p.fore);
+        lay(fore, p.elbow, p.fore, FOREARM - WRIST_TO_PALM);
+        hand.mesh.position.copy(wristOf(p));
+        hand.pose(handPose(visual.sign, side, p.fore, HAND), HAND, blend);
       }
     },
     setLook({ mode }) {
@@ -338,7 +409,8 @@ export function createEinweiserArms(): EinweiserArms {
       look.value.setRGB(r * lift, g * lift, b * lift);
     },
     dispose() {
-      for (const g of [upperGeometry, foreGeometry, gloveGeometry]) g.dispose();
+      for (const g of [upperGeometry, foreGeometry]) g.dispose();
+      for (const { hand } of sides) hand.dispose();
       material.dispose();
     },
   };
