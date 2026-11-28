@@ -24,7 +24,13 @@ import type {
   StartState,
   Vec2,
 } from '../contracts/sim';
-import { hasTrailer, type RigParams, type TrailerId, type TruckId } from '../contracts/vehicle';
+import {
+  hasTrailer,
+  type RigParams,
+  type TrailerId,
+  type TruckId,
+  type VehicleParams,
+} from '../contracts/vehicle';
 import { BARRIER_X, LANE } from '../content/exercises/slalom';
 import { exerciseById } from '../content/registry';
 import { resolveRun } from '../content/run';
@@ -306,6 +312,8 @@ const TRACK_KEEP = 0.03;
 /** A reverse whose best sign plan still hits something within this (s) is stopped and rescued. */
 const DOOM_WITHIN = 4;
 const MAX_RESCUES = 2;
+/** Rescues in steering mode with a trailer, whose driver refuses a wheel that would fold it past undoing. */
+const MAX_WHEEL_RESCUES = 4;
 /** A forward leg that is doomed this close (m) to its end stops there and counts as done. */
 const CUT_SHORT = 8;
 /** The rescue pulls forward until both joints are within this (rad), at least `RESCUE_MIN` and at most `RESCUE_MAX` metres. */
@@ -375,6 +383,167 @@ const TRACK_COST = {
   trailer: trackCostToGo(TRACK_LENGTH.trailer),
   solo: trackCostToGo(TRACK_LENGTH.solo),
 };
+
+/** Steering mode with a trailer: how far (s) every sign plan is rolled out in reverse and forward. */
+const WHEEL_HORIZON = 4;
+const WHEEL_FORWARD_HORIZON = 8;
+/** How long (s) the first sign of a plan acts once read before the second goes up. */
+const WHEEL_DWELLS = [0, 0.5, 1.5] as const;
+/** A plan that holds its sign is looked at again this long (steps) after the sign is read. */
+const WHEEL_RECHECK = 30;
+/**
+ * What a plan earns per metre the leading end gets along the path: the LQR's cost-to-go promises
+ * finer control than five signs give, so without it standing looks cheapest.
+ */
+const WHEEL_PROGRESS = 0.6;
+/** A plan pays this per metre where the bodies come nearer an obstacle than `WHEEL_CLEAR` (m). */
+const WHEEL_CLEAR = 0.15;
+const WHEEL_CLEAR_COST = 300;
+/** A plan pays steeply for the fold (the larger angle as a share of its limit) above this, short of where the driver may refuse a wheel. */
+const WHEEL_FOLD = 0.3;
+const WHEEL_FOLD_COST = 1e4;
+/** The articulation LQR's weights: the cab's heading off the path (its front swings), the wheel's rate, and the follower's wheel. */
+const WHEEL_CAB = 20;
+const WHEEL_RATE = 0.3;
+const WHEEL_FOLLOW = 1;
+/** Forward, where nothing folds by itself, a plan ends on this many metres of the leading end's error. */
+const WHEEL_FORWARD_END = 5;
+
+type Matrix = readonly (readonly number[])[];
+const entry = (m: Matrix, i: number, j: number): number => m[i]?.[j] ?? 0;
+
+/** Cost-to-go `P` and gain `K` of the discrete LQR z⁺ = A z + B u with cost Σ z'Qz + r u². */
+function lqr(A: Matrix, B: readonly number[], Q: Matrix, r: number): { P: Matrix; K: number[] } {
+  const n = A.length;
+  const ix = Array.from({ length: n }, (_, i) => i);
+  let P: Matrix = Q;
+  let K = ix.map(() => 0);
+  for (let it = 0; it < 20_000; it++) {
+    const PB = ix.map((i) => ix.reduce((sum, k) => sum + entry(P, i, k) * (B[k] ?? 0), 0));
+    const BPB = ix.reduce((sum, k) => sum + (B[k] ?? 0) * (PB[k] ?? 0), 0);
+    const BPA = ix.map((j) => ix.reduce((sum, k) => sum + (PB[k] ?? 0) * entry(A, k, j), 0));
+    K = BPA.map((x) => x / (r + BPB));
+    // Joseph form, as `reverseGains`: the plain recursion loses definiteness on the unstable modes
+    const C = ix.map((i) => ix.map((j) => entry(A, i, j) - (B[i] ?? 0) * (K[j] ?? 0)));
+    const PC = ix.map((i) =>
+      ix.map((j) => ix.reduce((sum, k) => sum + entry(P, i, k) * entry(C, k, j), 0)),
+    );
+    P = ix.map((i) =>
+      ix.map(
+        (j) =>
+          entry(Q, i, j) +
+          ix.reduce((sum, k) => sum + entry(C, k, i) * entry(PC, k, j), 0) +
+          r * (K[i] ?? 0) * (K[j] ?? 0),
+      ),
+    );
+  }
+  return { P, K };
+}
+
+/**
+ * The reversing combination linearised about the path's steady curve, per metre: the rear's cross-track
+ * and heading error, the turntable, coupling and road-wheel deviations. `P` costs a state with the
+ * wheel's rate as input (it slews); `K` steers the first four with the wheel itself as input.
+ */
+function articulation(p: VehicleParams): {
+  readonly p: VehicleParams;
+  readonly A: Matrix;
+  readonly P: Matrix;
+  /** The gain on all five, with the wheel's rate as input. */
+  readonly K5: readonly number[];
+  readonly K: readonly number[];
+  readonly Q: Matrix;
+  readonly rate: number;
+} {
+  const { wheelbase: L, couplingOffset: a, drawbar: D, trailerWheelbase: L2 } = p;
+  const h = 0.05;
+  const F: Matrix = [
+    [0, 1, 0, 0, 0],
+    [0, 0, -1 / L2, 0, 0],
+    [0, 0, 1 / L2, -1 / D, a / (L * D)],
+    [0, 0, 0, 1 / D, -(D + a) / (L * D)],
+    [0, 0, 0, 0, 0],
+  ];
+  const A = F.map((row, i) => row.map((x, j) => (i === j ? 1 : 0) + h * x));
+  // the rear's cross-track error, and the cab's heading off the path, which swings its front
+  const cab = [0, 1, 1, 1, 0];
+  const Q: Matrix = cab.map((ci, i) =>
+    cab.map((cj, j) => (i + j === 0 ? 1 : 0) + WHEEL_CAB * ci * cj),
+  );
+  const perStep = (n: number): Matrix =>
+    Q.slice(0, n).map((row) => row.slice(0, n).map((x) => x * h));
+  const { P, K: K5 } = lqr(A, [0, 0, 0, 0, h], perStep(5), WHEEL_RATE * h);
+  const A4 = A.slice(0, 4).map((row) => row.slice(0, 4));
+  const B4 = [0, 0, (h * a) / (L * D), (-h * (D + a)) / (L * D)];
+  const { K } = lqr(A4, B4, perStep(4), WHEEL_FOLLOW * h);
+  return { p, A, P, K5, K, Q, rate: WHEEL_RATE };
+}
+
+type Articulation = ReturnType<typeof articulation>;
+
+/**
+ * The affine part of the articulation LQR's cost-to-go along `path` (V = z'Pz + 2ρ'z + c at each
+ * index), swept back from its end: the steady curve changes with the path's curvature, a known input
+ * the cost ahead of a bend must see before the rig gets there.
+ */
+function preview(a: Articulation, path: readonly Pt[]): { rho: number[][]; c: number[] } {
+  const { wheelbase: L, couplingOffset: off, drawbar: D, trailerWheelbase: L2 } = a.p;
+  const ix = [0, 1, 2, 3, 4];
+  const h = 0.05;
+  const BPB = entry(a.P, 4, 4) * h * h;
+  const r = a.rate * h;
+  const closed = ix.map((i) =>
+    ix.map((j) => entry(a.A, i, j) - (i === 4 ? h : 0) * (a.K5[j] ?? 0)),
+  );
+  const rho: number[][] = Array.from({ length: path.length }, () => [0, 0, 0, 0, 0]);
+  const c: number[] = path.map(() => 0);
+  for (let j = path.length - 2; j >= 0; j--) {
+    const [k0, k1] = [curvatureAt(path, j), curvatureAt(path, j + 1)];
+    const d = [0, 0, L2 * (k1 - k0), (D + off) * (k1 - k0), Math.atan(k1 * L) - Math.atan(k0 * L)];
+    const next = rho[j + 1] ?? [0, 0, 0, 0, 0];
+    const g = ix.map(
+      (i) => ix.reduce((sum, k) => sum + entry(a.P, i, k) * (d[k] ?? 0), 0) + (next[i] ?? 0),
+    );
+    rho[j] = ix.map((i) => ix.reduce((sum, k) => sum + entry(closed, k, i) * (g[k] ?? 0), 0));
+    const bg = h * (g[4] ?? 0);
+    c[j] =
+      (c[j + 1] ?? 0) +
+      quadratic(a.P, d) +
+      2 * ix.reduce((sum, k) => sum + (next[k] ?? 0) * (d[k] ?? 0), 0) -
+      (bg * bg) / (r + BPB);
+  }
+  return { rho, c };
+}
+
+/** The reversing combination's deviation from the steady curve along `path` at index `j` (`articulation`'s state). */
+function articulationError(
+  p: VehicleParams,
+  s: SimSnapshot,
+  path: readonly Pt[],
+  j: number,
+): number[] {
+  const q = path[j];
+  if (!q) return [0, 0, 0, 0, 0];
+  const { e, he } = pathError(q, s.trailerRear, rearMotion(p, s));
+  const k = curvatureAt(path, j);
+  return [
+    e,
+    he,
+    s.turntableAngle + k * p.trailerWheelbase,
+    s.couplingAngle + k * (p.drawbar + p.couplingOffset),
+    s.roadWheelAngle + Math.atan(k * p.wheelbase),
+  ];
+}
+
+const quadratic = (P: Matrix, z: readonly number[]): number =>
+  z.reduce((sum, za, a) => sum + za * z.reduce((acc, zb, b) => acc + entry(P, a, b) * zb, 0), 0);
+
+/** The larger articulation angle as a share of its limit. */
+const foldShare = (p: VehicleParams, s: SimSnapshot): number =>
+  Math.max(
+    Math.abs(s.couplingAngle) / p.couplingLimit,
+    Math.abs(s.turntableAngle) / p.turntableLimit,
+  );
 
 /** `TRACK_COST` of the reversing rear's state about `path` at index `j`. */
 function trackCost(p: RigParams, s: SimSnapshot, path: readonly Pt[], j: number): number {
@@ -616,17 +785,15 @@ function scripted(world: World, planned: readonly Leg[]) {
   /** A reverse the tracking LQR steers: the policy's, and with a trailer every one in steering mode, which has no LQR of its own. */
   const tracked = (l: Leg): boolean =>
     l.gear === 'R' && (steering ? hasTrailer(p) : world.policy === 'lqr');
-  /** The rear curvature each steering sign settles at, for him at `pose`; none where he is crosswise. */
-  const wheelOptions = (
-    s: SimSnapshot,
-    pose: Pose2,
-  ): { readonly sign: SignId; readonly kappa: number }[] => [
-    { sign: 'lenkenGerade', kappa: 0 },
-    ...(crosswise(s.truck.heading, pose.heading) ? [] : STEER_SIGNS).map((sign) => {
-      const wheel = (signalledWheel(sign, s.truck.heading, pose) ?? 0) * p.maxRoadWheelAngle;
-      return { sign, kappa: -Math.tan(wheel) / p.wheelbase };
-    }),
-  ];
+  /** Steering mode with a trailer: the articulation he holds himself on a reverse (`planWheel`). */
+  const art = steering && hasTrailer(p) ? articulation(p) : null;
+  const previews = new Map<readonly Pt[], ReturnType<typeof preview>>();
+  /** The step from which the next sign plan is due (`planWheel`). */
+  let replanAt = 0;
+  /** When the vehicle last moved, and when he last took up signalling from a spot. */
+  let movedAt = 0;
+  let cycleAt = 0;
+  const rescueLimit = art === null ? MAX_RESCUES : MAX_WHEEL_RESCUES;
   /** The steering sign that sets `wheel` (signed, driver's left positive) for him at `pose`; null where it is unclear. */
   const wheelSign = (s: SimSnapshot, pose: Pose2, wheel: number): SignId | null => {
     if (crosswise(s.truck.heading, pose.heading)) return null;
@@ -653,7 +820,8 @@ function scripted(world: World, planned: readonly Leg[]) {
     if (straightHere === null) return false;
     const pose = { ...c, heading: facing(s, c) };
     // he must be able to steer the leg from here too
-    if (!steering && sideless(s, at, pose, 'links')) return false;
+    const side = steering ? (hasTrailer(p) ? 'lenkenLinks' : null) : 'links';
+    if (sideless(s, at, pose, side)) return false;
     const occ = local(s, c);
     const signs: SignId[] = [straightHere, 'halt'];
     if (!achtung) signs.push('achtung');
@@ -728,21 +896,27 @@ function scripted(world: World, planned: readonly Leg[]) {
             // reversing, the wheel to the left swings the rear to the right of its motion
             const wheel = (l.gear === 'D' ? 1 : -1) * turn * (Math.abs(err) > 0.15 ? 1 : 0.5);
             next = turn === 0 ? 'lenkenGerade' : (wheelSign(m.s, pose, wheel) ?? read);
+          } else if (art !== null && tracked(l)) {
+            // the articulation LQR's wheel, to the nearest one a sign sets
+            const z = articulationError(art.p, m.s, l.path, j);
+            const wheel =
+              -Math.atan(curvatureAt(l.path, j) * p.wheelbase) -
+              art.K.reduce((sum, k, i) => sum + k * (z[i] ?? 0), 0);
+            const level = Math.max(-2, Math.min(2, Math.round((2 * wheel) / p.maxRoadWheelAngle)));
+            next = level === 0 ? 'lenkenGerade' : (wheelSign(m.s, pose, level / 2) ?? read);
           } else if (tracked(l)) {
             const turn = 1 / CURVE_RADIUS.R;
             next = nearestSign(
               wantedCurvature(p, m.s, l.path, j),
-              steering
-                ? wheelOptions(m.s, pose)
-                : [
-                    { sign: S0, kappa: 0 },
-                    ...(sided
-                      ? [
-                          { sign: left, kappa: turn },
-                          { sign: right, kappa: -turn },
-                        ]
-                      : []),
-                  ],
+              [
+                { sign: S0, kappa: 0 },
+                ...(sided
+                  ? [
+                      { sign: left, kappa: turn },
+                      { sign: right, kappa: -turn },
+                    ]
+                  : []),
+              ],
               read,
             );
           } else {
@@ -857,10 +1031,169 @@ function scripted(world: World, planned: readonly Leg[]) {
     return ok.readable && (!MOVEMENT_SIGNS.has(next) || ok.facing);
   };
 
+  /**
+   * Steering mode with a trailer: of the plans that show one sign now and perhaps another once it has
+   * acted a while, the first sign of the cheapest by rollout on the real pilot over a common horizon.
+   * In reverse he holds the articulation himself, so a plan ends on the articulation LQR's cost-to-go
+   * with the path's bends ahead; forward, on the leading end's error. Sets when to plan again.
+   */
+  function planWheel(
+    a: Articulation,
+    s: SimSnapshot,
+    l: Leg,
+    at: Station,
+    held: Pose2,
+    options: readonly SignId[],
+    step: number,
+  ): SignId | null {
+    const goal = l.path.length - 1;
+    const ahead = previews.get(l.path) ?? preview(a, l.path);
+    previews.set(l.path, ahead);
+    const forward = l.gear === 'D';
+    const horizon = Math.round((forward ? WHEEL_FORWARD_HORIZON : WHEEL_HORIZON) / DT);
+    /** Forward, the cab leads and the combination follows by itself: the leading end's cross-track and heading error. */
+    const lead = (ms: SimSnapshot, j: number): number => {
+      const q = l.path[j];
+      if (!q) return 0;
+      const motion = world.policy === 'leadSearch' ? leadMotion(p, ms, 'D') : motionOf(ms, 'D');
+      const { e, he } = pathError(q, frontOf(p, ms), motion);
+      return e * e + (3 * he) ** 2;
+    };
+    const leading = (ms: SimSnapshot): Vec2 => (forward ? frontOf(p, ms) : ms.trailerRear);
+    type Branch = {
+      m: Model;
+      due: { readonly step: number; readonly sign: SignId } | null;
+      k: number;
+      cost: number;
+      j: number;
+      hit: number;
+      /** The leading end and the road wheel at the last sample. */
+      was: Vec2;
+      wheel: number;
+      done: boolean;
+    };
+    const fork = (b: Branch): Branch => ({ ...b, m: { ...b.m, pilot: b.m.pilot.fork() } });
+    const showIn = (b: Branch, x: SignId): void => {
+      b.due = { step: b.k + Math.round(recognitionTime(x) / DT) - 1, sign: x };
+    };
+    const advance = (b: Branch, until: number): void => {
+      while (b.k < until && !b.done) {
+        let reading: Reading = { kind: 'none' };
+        if (b.due?.step === b.k) {
+          const x = b.due.sign;
+          reading = sideless(b.m.s, at, held, x)
+            ? { kind: 'unclear', sign: x }
+            : { kind: 'recognised', sign: x, station: at };
+          b.due = null;
+        }
+        stepModel(p, b.m, reading, held);
+        b.k += 1;
+        if (b.m.failed) {
+          b.cost += 1e6;
+          b.hit = Math.min(b.hit, b.k);
+          b.done = true;
+          return;
+        }
+        if (b.k % 15 !== 0) continue;
+        const ms = b.m.s;
+        const end = leading(ms);
+        const ds = Math.hypot(end.x - b.was.x, end.y - b.was.y);
+        const turned = ms.roadWheelAngle - b.wheel;
+        b.was = end;
+        b.wheel = ms.roadWheelAngle;
+        b.j = nearest(l.path, end, b.j);
+        const fold = Math.max(0, foldShare(a.p, ms) - WHEEL_FOLD);
+        b.cost += WHEEL_FOLD_COST * fold * fold * ds;
+        if (forward) b.cost += lead(ms, b.j) * ds;
+        else {
+          // the LQR's own cost of turning the wheel on the move; at a standstill it turns for free
+          if (ds > 0.01) b.cost += (a.rate * turned * turned) / Math.max(ds, 0.05);
+          b.cost += quadratic(a.Q, articulationError(a.p, ms, l.path, b.j)) * ds;
+        }
+        // the driver may refuse a wheel and halt, which the path error alone would not count against it
+        if (ms.speed === 0 && b.k > 90) b.cost += STEER_STALL;
+        if (contacts(bodyFootprints(p, ms)) !== null) {
+          b.cost += 1e5;
+          b.hit = Math.min(b.hit, b.k);
+        } else if (contacts(grown(ms, WHEEL_CLEAR)) !== null) b.cost += WHEEL_CLEAR_COST * ds;
+        if (b.j >= goal) b.done = true;
+      }
+    };
+    /** The articulation LQR's cost-to-go from `ms` at path index `j`. */
+    const toGo = (ms: SimSnapshot, j: number): number => {
+      const z = articulationError(a.p, ms, l.path, j);
+      const rho = ahead.rho[j] ?? [0, 0, 0, 0, 0];
+      return (
+        quadratic(a.P, z) +
+        2 * z.reduce((sum, x, i) => sum + x * (rho[i] ?? 0), 0) +
+        (ahead.c[j] ?? 0)
+      );
+    };
+    /** The cheapest plan: its first sign, and the one it shows `next` steps on. */
+    const best: {
+      sign: SignId | null;
+      then: SignId | null;
+      cost: number;
+      hit: number;
+      next: number;
+    } = { sign: null, then: null, cost: Infinity, hit: Infinity, next: 0 };
+    const consider = (b: Branch, first: SignId, then: SignId | null, next: number): void => {
+      advance(b, horizon);
+      const end = forward ? WHEEL_FORWARD_END * lead(b.m.s, b.j) : toGo(b.m.s, b.j);
+      const gain = (b.j - idx) * DS * WHEEL_PROGRESS;
+      const cost = (b.cost + end - gain) * (first === sign ? 1 - TRACK_KEEP : 1);
+      if (cost < best.cost) Object.assign(best, { sign: first, then, cost, hit: b.hit, next });
+    };
+    const root: Branch = {
+      m: modelFrom(s, pilot),
+      due: null,
+      k: 0,
+      cost: 0,
+      j: idx,
+      hit: Infinity,
+      was: leading(s),
+      wheel: s.roadWheelAngle,
+      done: false,
+    };
+    for (const x of options) {
+      const first = fork(root);
+      const read = x === recognised ? 0 : Math.round(recognitionTime(x) / DT);
+      if (read > 0) showIn(first, x);
+      advance(first, read);
+      consider(fork(first), x, null, read + WHEEL_RECHECK);
+      let b = first;
+      for (const d of WHEEL_DWELLS) {
+        const n = read + Math.round(d / DT);
+        b = fork(b);
+        advance(b, n);
+        for (const y of options) {
+          if (y === x) continue;
+          const then = fork(b);
+          showIn(then, y);
+          consider(then, x, y, n);
+        }
+      }
+    }
+    doomed = best.cost >= 1e5 && best.hit <= DOOM_WITHIN / DT;
+    replanAt = step + best.next;
+    // the plan keeps the shown sign and its next one is due now
+    return best.next === 0 && best.sign === recognised && best.then !== null
+      ? best.then
+      : best.sign;
+  }
+
   /** The sign to show now: the best of the straight sign and the showable turns, by rollout cost along the path. */
-  function choose(s: SimSnapshot, l: Leg, at: Station, held: Pose2, S0: SignId): SignId | null {
+  function choose(
+    s: SimSnapshot,
+    l: Leg,
+    at: Station,
+    held: Pose2,
+    S0: SignId,
+    step: number,
+  ): SignId | null {
     const goal = l.path.length - 1;
     doomed = false;
+    replanAt = 0;
     contacts = createContactQuery(
       obstacles.filter((o) => Math.hypot(o.obb.cx - s.truck.x, o.obb.cy - s.truck.y) < 30),
     );
@@ -889,6 +1222,7 @@ function scripted(world: World, planned: readonly Leg[]) {
     // moving, the straight wheel is Gerade whichever side he stands on
     const base = steering && s.speed !== 0 ? 'lenkenGerade' : S0;
     if (steering && base !== S0 && !showable(base)) return null;
+    if (art !== null) return planWheel(art, s, l, at, held, [base, ...turns], step);
     if (tracked(l)) {
       // the LQR's cost-to-go once each sign has acted, on the exact model, plus clearance to obstacles
       let best: SignId | null = null;
@@ -900,12 +1234,10 @@ function scripted(world: World, planned: readonly Leg[]) {
         let j = idx;
         let hit = Infinity;
         let last = 0;
-        let stalled = 0;
         const steps = Math.round((recognitionTime(x) + TRACK_HORIZON) / DT);
         rollout(p, m, x === sign ? [] : [{ at: 0, sign: x }], steps, at, held, null, (mm, k) => {
           last = k;
           if (k % 15 !== 0) return undefined;
-          if (steering && mm.s.speed === 0 && k > 90) stalled += 1;
           j = nearest(l.path, leadingEnd(mm.s, l.gear), j);
           if (contacts(bodyFootprints(p, mm.s)) !== null) {
             cost += 1e5;
@@ -917,8 +1249,7 @@ function scripted(world: World, planned: readonly Leg[]) {
           cost += 1e6;
           hit = Math.min(hit, last);
         }
-        cost +=
-          trackCost(p, m.s, l.path, nearest(l.path, m.s.trailerRear, j)) + STEER_STALL * stalled;
+        cost += trackCost(p, m.s, l.path, nearest(l.path, m.s.trailerRear, j));
         if (x === sign) cost *= 1 - TRACK_KEEP;
         if (cost < bestCost) [best, bestCost, bestHit] = [x, cost, hit];
       }
@@ -1042,7 +1373,19 @@ function scripted(world: World, planned: readonly Leg[]) {
         best = { distance, from, way };
       if (distance < d - 1e-6) break;
     }
-    if (best === null) return null;
+    if (best === null) {
+      // steering with a trailer: with no way back found, straighten forward and take up the leg again
+      if (art === null || first < RESCUE_MIN) return null;
+      const ahead = straight(frontOf(p, s), s.truck.heading, first);
+      return [
+        {
+          gear: 'D',
+          path: ahead,
+          anchors: (k, now) => [...forwardAnchors(ahead, k), ...behindAnchors(now)],
+        },
+        l,
+      ];
+    }
     const { distance, from, way } = best;
     const forward = straight(frontOf(p, s), s.truck.heading, distance);
     const back = [...arcs(from, way.segments), ...l.path.slice(way.join)];
@@ -1072,6 +1415,7 @@ function scripted(world: World, planned: readonly Leg[]) {
   return {
     phase: () => `${phase}:${leg} ${note}`,
     step({ s, walker, held, reading, step }: View): Act {
+      if (s.speed !== 0) movedAt = step;
       if (reading.kind !== 'none') fruitless = false;
       if (reading.kind === 'recognised') {
         if (reading.sign === sign) pending = false;
@@ -1168,7 +1512,7 @@ function scripted(world: World, planned: readonly Leg[]) {
         if (S0 === null || !inSight || s.speed !== 0) return { keys: NO_KEYS, heading, sign };
         if (Math.hypot(held.x - walker.x, held.y - walker.y) > 0.05)
           return { keys: NO_KEYS, heading, sign };
-        const next = achtung ? (choose(s, l, at, held, S0) ?? S0) : 'achtung';
+        const next = achtung ? (choose(s, l, at, held, S0, step) ?? S0) : 'achtung';
         if (!canShow(s, held, next)) {
           // a spot he cannot sign from would be found again at once
           if (spot !== null) spent.add(keyOf(spot));
@@ -1179,6 +1523,7 @@ function scripted(world: World, planned: readonly Leg[]) {
         if (achtung) {
           phase = 'drive';
           cycleFrom = idx;
+          cycleAt = step;
         }
         return { keys: NO_KEYS, heading, sign };
       }
@@ -1218,22 +1563,24 @@ function scripted(world: World, planned: readonly Leg[]) {
         STEER_SIGNS.includes(sign) &&
         step - shownAt < STEER_DWELL;
       // the driver halts for a wheel that cannot unfold the combination in this gear: pull forward and rejoin
+      // with a trailer he may change the sign while it stands, so it counts from when it last moved
+      const standing = art === null ? shownAt : Math.max(movedAt, cycleAt);
       const refused =
         steering &&
         s.speed === 0 &&
         sign !== null &&
         MOVEMENT_SIGNS.has(sign) &&
         !pending &&
-        step - shownAt > STEER_REFUSED;
-      if (refused && rescues < MAX_RESCUES && inSight && canShow(s, held, 'halt')) {
+        step - standing > STEER_REFUSED;
+      if (refused && rescues < rescueLimit && inSight && canShow(s, held, 'halt')) {
         note = `refused@${(step / 60).toFixed(1)}`;
         replan = true;
         show('halt', step);
         phase = 'stopping';
         return { keys: NO_KEYS, heading, sign };
       }
-      if (S0 !== null && !pending && !turning && inSight && step % 15 === 0) {
-        const next = choose(s, l, at, held, S0);
+      if (S0 !== null && !pending && !turning && inSight && step % 15 === 0 && step >= replanAt) {
+        const next = choose(s, l, at, held, S0, step);
         // forward, a path whose end the combination cannot follow is cut short rather than hit
         if (doomed && l.gear === 'D' && togo < CUT_SHORT && canShow(s, held, 'halt')) {
           note = `short@${(step / 60).toFixed(1)}`;
@@ -1242,7 +1589,7 @@ function scripted(world: World, planned: readonly Leg[]) {
           finishing = true;
           return { keys: NO_KEYS, heading, sign };
         }
-        if (doomed && l.gear === 'R' && rescues < MAX_RESCUES && canShow(s, held, 'halt')) {
+        if (doomed && l.gear === 'R' && rescues < rescueLimit && canShow(s, held, 'halt')) {
           note = `doomed@${(step / 60).toFixed(1)}`;
           replan = true;
           show('halt', step);
