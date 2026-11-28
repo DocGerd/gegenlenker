@@ -6,6 +6,7 @@ import type {
   Vec3,
 } from '../contracts/vehicle';
 
+/** The drawbar eye's rest height; the trailer side has no Param of its own, so `coupling.height` is pinned to it. */
 export const COUPLING_HEIGHT = 0.9;
 
 const m = (mm: number): number => mm / 1000;
@@ -20,7 +21,7 @@ export function truckAnchors(spec: TruckSpec): TruckAnchors {
   return {
     rearAxle: { x: 0, y: 0, z: 0 },
     frontAxle: { x: L, y: 0, z: 0 },
-    coupling: { x: -m(spec.couplingOffset.value), y: 0, z: COUPLING_HEIGHT },
+    coupling: { x: -m(spec.couplingOffset.value), y: 0, z: m(spec.coupling.height.value) },
     frontX: F,
     rearX: -m(spec.rearOverhang.value),
     eye: {

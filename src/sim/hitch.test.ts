@@ -13,7 +13,7 @@ import { trailers, trucks } from '../vehicles/registry';
 import { wrapAngle } from './angle';
 import { createContactQuery, obbOverlap } from './collision';
 import { DRAWBAR_WIDTH, DT, V_MAX } from './constants';
-import { drawnFootprints, drivenRig, drivenView, jawOffset, truckOnly } from './hitch';
+import { drawnFootprints, drivenRig, drivenView, jawOffset, linedUp, truckOnly } from './hitch';
 import { predictCombination } from './predict';
 import { createSimulation } from './simulation';
 
@@ -291,4 +291,22 @@ it('leaves a run without a parked trailer as it was: no hitch in its snapshot', 
   const s = sim.step(ctl({ lever: 1, uncouple: true }));
   expect('hitch' in s).toBe(false);
   expect(s.control).toEqual({ steer: 0, lever: 1, brake: false, gear: 'D', uncouple: true });
+});
+
+describe('linedUp', () => {
+  const jaw = { width: 0.05, angle: 0.1 };
+
+  it('accepts the window edges and wraps the heading difference', () => {
+    expect(linedUp(jaw, 0.05, 0, 0.1)).toBe(true);
+    expect(linedUp(jaw, -0.05, 0.1, 0)).toBe(true);
+    expect(linedUp(jaw, 0, Math.PI - 0.04, -Math.PI + 0.04)).toBe(true);
+    expect(linedUp(jaw, 0, Math.PI - 0.06, -Math.PI + 0.06)).toBe(false);
+  });
+
+  it('rejects a lateral or angular excess either side', () => {
+    expect(linedUp(jaw, 0.051, 0, 0)).toBe(false);
+    expect(linedUp(jaw, -0.051, 0, 0)).toBe(false);
+    expect(linedUp(jaw, 0, 0, 0.101)).toBe(false);
+    expect(linedUp(jaw, 0, 0.101, 0)).toBe(false);
+  });
 });

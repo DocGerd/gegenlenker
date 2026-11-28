@@ -14,6 +14,10 @@ const mirrorPillar =
 const typical = 'typical for the vehicle class, no source found';
 const jawCatch =
   'catch of an automatic drawbar coupling, kept tight enough that the frame end clears the drawbar inside it; no source found';
+const couplingHeight =
+  'jaw centre of the render model, inside the drawbar eye height range of UN R55 (released drawbar at least 200 mm above ground); no source found';
+const catchAngleBasis =
+  'UN R55 annex 7 1.3.4 requires coupling at 50° horizontally; taken as the cap, not a measured limit';
 const inBumper = "in the bumper, chosen inside UN R48 6.2.4.2's 1,200 mm; no source found";
 const onFloor =
   "on the floor's rear face, chosen inside UN R48 6.4.4.2's 1,200 mm; no source found";
@@ -30,6 +34,13 @@ export const manLe18280: TruckSpec = {
   rearTrack: estimate(1800, typical),
   couplingOffset: estimate(1250, 'frame end plus coupling crossmember, no source found'),
   jaw: { catchWidth: estimate(50, jawCatch), catchAngle: estimate(6, jawCatch) },
+  coupling: {
+    mouthWidth: sourced(360, SOURCES.RF4040),
+    mouthHeight: sourced(215, SOURCES.RF4040),
+    mouthToPin: sourced(126, SOURCES.RF4040),
+    catchAngle: estimate(50, catchAngleBasis),
+    height: estimate(900, couplingHeight),
+  },
   turningRadius: sourced(7800, SOURCES.D),
   frameTop: estimate(1100, 'chassis top and cab floor of the render model; no source found'),
   bodyTop: estimate(2750, 'tarpaulin top of the body shell (render model); no source found'),

@@ -25,6 +25,8 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | MAN LE 18.280 | couplingOffset | 1250 mm | frame end plus coupling crossmember, no source found |
 | MAN LE 18.280 | jaw.catchWidth | 50 mm | catch of an automatic drawbar coupling, kept tight enough that the frame end clears the drawbar inside it; no source found |
 | MAN LE 18.280 | jaw.catchAngle | 6 ° | catch of an automatic drawbar coupling, kept tight enough that the frame end clears the drawbar inside it; no source found |
+| MAN LE 18.280 | coupling.catchAngle | 50 ° | UN R55 annex 7 1.3.4 requires coupling at 50° horizontally; taken as the cap, not a measured limit |
+| MAN LE 18.280 | coupling.height | 900 mm | jaw centre of the render model, inside the drawbar eye height range of UN R55 (released drawbar at least 200 mm above ground); no source found |
 | MAN LE 18.280 | frameTop | 1100 mm | chassis top and cab floor of the render model; no source found |
 | MAN LE 18.280 | bodyTop | 2750 mm | tarpaulin top of the body shell (render model); no source found |
 | MAN LE 18.280 | eye.height | 2350 mm | cab floor 1.1 m above ground (render model), seated eye 1.25 m above it: seat height plus sitting eye height; no source found |
@@ -65,6 +67,8 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | Mercedes-Benz Arocs 1835 AK | couplingOffset | 1500 mm | frame end plus coupling crossmember, no source found |
 | Mercedes-Benz Arocs 1835 AK | jaw.catchWidth | 50 mm | catch of an automatic drawbar coupling, kept tight enough that the frame end clears the drawbar inside it; no source found |
 | Mercedes-Benz Arocs 1835 AK | jaw.catchAngle | 6 ° | catch of an automatic drawbar coupling, kept tight enough that the frame end clears the drawbar inside it; no source found |
+| Mercedes-Benz Arocs 1835 AK | coupling.catchAngle | 50 ° | UN R55 annex 7 1.3.4 requires coupling at 50° horizontally; taken as the cap, not a measured limit |
+| Mercedes-Benz Arocs 1835 AK | coupling.height | 900 mm | jaw centre of the render model, inside the drawbar eye height range of UN R55 (released drawbar at least 200 mm above ground); no source found |
 | Mercedes-Benz Arocs 1835 AK | frameTop | 1100 mm | chassis top and cab floor of the render model; no source found |
 | Mercedes-Benz Arocs 1835 AK | bodyTop | 2500 mm | tipper wall top of the procedural body (render model); no source found |
 | Mercedes-Benz Arocs 1835 AK | eye.height | 2450 mm | cab floor 1.1 m above ground (render model), seated eye 1.35 m above it (4x4 tipper seat sits higher than the MAN distribution cab); no source found |
@@ -98,6 +102,10 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | Mercedes-Benz Arocs 1835 AK | mudflap.gap | 100 mm | typical for the vehicle class, no source found |
 | Mercedes-Benz Arocs 1835 AK | mudflap.clearance | 125 mm | typical for the vehicle class, no source found |
 | Mercedes-Benz Arocs 1835 AK | mudflap.height | 825 mm | typical for the vehicle class, no source found |
+| Krone AZW 18 | eye.thickness | 30 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| Krone AZW 18 | eye.width | 90 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| Krone AZW 18 | eye.heightRange | 300 mm | UN R55 annex 5 5.3.2 requires at least 300 mm up and down; the trailer's own range is not published |
+| Krone AZW 18 | eye.shank | 500 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
 | Krone AZW 18 | frontOverhang | 600 mm | fits a 7.45 m swap body |
 | Krone AZW 18 | rearOverhang | 1675 mm | length to eye − drawbar − wheelbase |
 | Krone AZW 18 | width | 2550 mm | typical for the vehicle class, no source found |
@@ -120,6 +128,11 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | Krone AZW 18 | mudflap.clearance | 125 mm | typical for the vehicle class, no source found |
 | Krone AZW 18 | mudflap.height | 825 mm | typical for the vehicle class, no source found |
 | Hüffermann HPA 24.81 L | drawbar | 2600 mm | from comparable model HPA 20.67 LT |
+| Hüffermann HPA 24.81 L | eye.bore | 40 mm | standard drawbar eye of ISO 8755 / DIN 74054; no datasheet found |
+| Hüffermann HPA 24.81 L | eye.thickness | 30 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| Hüffermann HPA 24.81 L | eye.width | 90 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| Hüffermann HPA 24.81 L | eye.heightRange | 300 mm | UN R55 annex 5 5.3.2 requires at least 300 mm up and down; the trailer's own range is not published |
+| Hüffermann HPA 24.81 L | eye.shank | 500 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
 | Hüffermann HPA 24.81 L | wheelbase | 5600 mm | from platform length and typical axle positions |
 | Hüffermann HPA 24.81 L | rearAxleCount | 2 | inferred from 24 t gross weight and model family |
 | Hüffermann HPA 24.81 L | rearAxleSpacing | 1310 mm | typical for the vehicle class, no source found |
