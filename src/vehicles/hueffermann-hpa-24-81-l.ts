@@ -4,6 +4,8 @@ import { SOURCES, estimate, sourced } from './sources';
 const typical = 'typical for the vehicle class, no source found';
 const eyeBasis =
   'typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source';
+const heightBasis =
+  "UN R55 annex 5 5.3.2 requires at least 300 mm up and down; the trailer's own range is not published";
 const limitBasis = 'mechanical stop near 90°: drawbar meets frame or truck rear corner';
 
 export const hueffermannHpa2481L: TrailerSpec = {
@@ -15,7 +17,7 @@ export const hueffermannHpa2481L: TrailerSpec = {
     bore: estimate(40, 'standard drawbar eye of ISO 8755 / DIN 74054; no datasheet found'),
     thickness: estimate(30, eyeBasis),
     width: estimate(90, eyeBasis),
-    heightRange: sourced(300, SOURCES.R55),
+    heightRange: estimate(300, heightBasis),
     shank: estimate(500, eyeBasis),
   },
   wheelbase: estimate(5600, 'from platform length and typical axle positions'),

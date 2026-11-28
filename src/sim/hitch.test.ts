@@ -299,7 +299,8 @@ describe('linedUp', () => {
   it('accepts the window edges and wraps the heading difference', () => {
     expect(linedUp(jaw, 0.05, 0, 0.1)).toBe(true);
     expect(linedUp(jaw, -0.05, 0.1, 0)).toBe(true);
-    expect(linedUp(jaw, 0, Math.PI - 0.05, -Math.PI + 0.05)).toBe(true);
+    expect(linedUp(jaw, 0, Math.PI - 0.04, -Math.PI + 0.04)).toBe(true);
+    expect(linedUp(jaw, 0, Math.PI - 0.06, -Math.PI + 0.06)).toBe(false);
   });
 
   it('rejects a lateral or angular excess either side', () => {
