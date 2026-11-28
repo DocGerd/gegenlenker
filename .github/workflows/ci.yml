@@ -432,12 +432,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      actions: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # `deploy-pages` can list the run's artifacts before the upload is visible (#636).
+      - name: Wait for the Pages artifact
+        run: |
+          for _ in $(seq 1 30); do
+            found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq '.total_count') || found=0
+            [ "$found" -gt 0 ] && exit 0
+            sleep 2
+          done
+          echo "::error::github-pages artifact never listed"
+          exit 1
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
@@ -489,7 +502,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      actions: read
+      actions: write
       checks: read
       deployments: read
       pages: write
@@ -505,6 +518,14 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
+      # A same-run rerun would otherwise leave two `github-pages` artifacts (#636).
+      - name: Delete this run's earlier Pages artifact
+        run: |
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq '.artifacts[].id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Assemble production and UAT
         run: |
           if [ ! -f tools/uat-pages.ts ]; then
@@ -517,6 +538,18 @@ jobs:
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: ${{ runner.temp }}/pages/dist
+      # `deploy-pages` can list the run's artifacts before the upload is visible (#636).
+      - name: Wait for the Pages artifact
+        run: |
+          for _ in $(seq 1 30); do
+            found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq '.total_count') || found=0
+            [ "$found" -gt 0 ] && exit 0
+            sleep 2
+          done
+          echo "::error::github-pages artifact never listed"
+          exit 1
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
