@@ -323,6 +323,8 @@ it('a UAT deploy clears the run, uploads the assembled tree, waits for it, then 
   const clear = steps.findIndex((step) => step.run?.includes('-X DELETE') === true);
   expect(clear).toBeGreaterThanOrEqual(0);
   expect(clear).toBeLessThan(assemble);
+  expect(steps[clear]?.run).toContain('actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages');
+  expect(steps[clear]?.env?.['GH_TOKEN']).toBe('${{ github.token }}');
   expect(job?.permissions).toMatchObject({ actions: 'write' });
   expect(steps[assemble + 1]?.uses).toMatch(/^actions\/upload-pages-artifact@/);
   expect(steps[assemble + 1]?.with?.['path']).toBe('${{ runner.temp }}/pages/dist');

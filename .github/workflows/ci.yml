@@ -521,7 +521,8 @@ jobs:
       # A same-run rerun would otherwise leave two `github-pages` artifacts (#636).
       - name: Delete this run's earlier Pages artifact
         run: |
-          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq '.artifacts[].id'); do
+          ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq '.artifacts[].id')
+          for id in $ids; do
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
           done
         env:
