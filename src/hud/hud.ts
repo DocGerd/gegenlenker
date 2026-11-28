@@ -132,7 +132,7 @@ export type EinweiserHud = {
   /** The driver halted, or cut a steering sign's wheel back (a moment after it did). */
   readonly refusal: 'halted' | 'cutBack' | null;
   /** The jaw just closed on the drawbar eye. */
-  readonly coupled?: boolean;
+  readonly coupled: boolean;
 };
 
 export type HudOffers = {

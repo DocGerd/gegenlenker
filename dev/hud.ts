@@ -139,6 +139,7 @@ const frame = (now: number): void => {
     sight: SIGHTS[Math.floor(time / 3) % SIGHTS.length] ?? { direct: false, mirrors: [] },
     unclear: time % 7 < 2,
     refusal: time % 11 < 2 ? 'cutBack' : time % 11 < 4 ? 'halted' : null,
+    coupled: time % 13 < 2,
   });
   requestAnimationFrame(frame);
 };
