@@ -2,6 +2,9 @@ import type { ExerciseId, Role } from '../contracts/exercise';
 import type { LayoutId } from '../contracts/layout';
 import type { MessageKey } from '../i18n/en';
 
+/** The coupling exercises the Einweiser guides (`catalogue.ts`); the others that couple are driven only. */
+export const EINWEISER_COUPLING: ReadonlySet<string> = new Set<ExerciseId>(['coupling']);
+
 export const LAYOUT_NAME: Readonly<Record<LayoutId, MessageKey>> = {
   depot: 'layoutDepot',
   logistics: 'layoutLogistics',

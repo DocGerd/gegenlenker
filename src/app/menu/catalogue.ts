@@ -5,7 +5,13 @@ import type { MessageKey } from '../../i18n/en';
 import { t } from '../../i18n/i18n';
 import { pointerLookAvailable } from '../../input/pointer-lock';
 import type { RunConfig } from '../drive';
-import { EXERCISE_BRIEF, EXERCISE_TITLE, LAYOUT_BRIEF, LAYOUT_NAME } from '../entry-keys';
+import {
+  EINWEISER_COUPLING,
+  EXERCISE_BRIEF,
+  EXERCISE_TITLE,
+  LAYOUT_BRIEF,
+  LAYOUT_NAME,
+} from '../entry-keys';
 import { runTrailer, type Settings } from '../settings';
 import type { OptionId } from './options';
 
@@ -36,9 +42,6 @@ export const couples = (ref: { readonly kind: EntryKind; readonly id: string }):
   const id = ref.kind === 'exercise' ? EXERCISE_IDS.find((e) => e === ref.id) : undefined;
   return id !== undefined && exerciseById(id).parkedTrailer !== undefined;
 };
-
-/** The coupling exercises the Einweiser guides; the others that couple are driven only. */
-const EINWEISER_COUPLING: ReadonlySet<string> = new Set<ExerciseId>(['coupling']);
 
 const guided = (ref: { readonly kind: EntryKind; readonly id: string }): boolean =>
   !couples(ref) || EINWEISER_COUPLING.has(ref.id);

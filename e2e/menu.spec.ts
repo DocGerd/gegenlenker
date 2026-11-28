@@ -1,6 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
-import { EXERCISE_BRIEF, EXERCISE_TITLE, LAYOUT_NAME } from '../src/app/entry-keys';
-import { entriesOf } from '../src/app/menu/catalogue';
+import {
+  EINWEISER_COUPLING,
+  EXERCISE_BRIEF,
+  EXERCISE_TITLE,
+  LAYOUT_NAME,
+} from '../src/app/entry-keys';
 import { exerciseById } from '../src/content/registry';
 import { EXERCISE_IDS, type ExerciseId } from '../src/contracts/exercise';
 import { LAYOUT_IDS } from '../src/contracts/layout';
@@ -57,19 +61,15 @@ test.describe('the longest title footer', () => {
       const exerciseId = 'reverse-bay';
       // the Einweiser's lines are the longest: his exercise title or yard name, and his role
       const guides = [
-        // numbered in his own list, which leaves out the exercises he does not guide
-        ...entriesOf('einweiser', 'exercise').flatMap(({ ref }, index) =>
-          ref.kind === 'exercise'
-            ? [
-                {
-                  entry: ref,
-                  heading: `${String(index + 1)} ${messages[EXERCISE_TITLE.einweiser[ref.id]]}`,
-                  context: messages[EXERCISE_TITLE.einweiser[ref.id]],
-                  role: [],
-                },
-              ]
-            : [],
-        ),
+        // numbered in his own list, which leaves out the coupling exercises he does not guide
+        ...EXERCISE_IDS.filter(
+          (id) => exerciseById(id).parkedTrailer === undefined || EINWEISER_COUPLING.has(id),
+        ).map((id, index) => ({
+          entry: { role: 'einweiser', kind: 'exercise', id },
+          heading: `${String(index + 1)} ${messages[EXERCISE_TITLE.einweiser[id]]}`,
+          context: messages[EXERCISE_TITLE.einweiser[id]],
+          role: [],
+        })),
         ...LAYOUT_IDS.map((id) => {
           const context = `${messages.freeYard} · ${messages[LAYOUT_NAME[id]]}`;
           return {

@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import { pairedRun } from '../content/run';
 import type { Rect2 } from '../contracts/layout';
+import { TRAILER_IDS, TRUCK_IDS } from '../contracts/vehicle';
 import { DT } from '../sim/constants';
+import { createSimulation } from '../sim/simulation';
 import type { Occluder } from './sight';
-import { overlaps, WALK_SPEED, WALKER_RADIUS, type WalkKeys, type Walker, walkStep } from './walk';
+import {
+  overlaps,
+  START_BEHIND,
+  startWalker,
+  WALK_SPEED,
+  WALKER_RADIUS,
+  type WalkKeys,
+  type Walker,
+  walkStep,
+} from './walk';
 
 const YARD: Rect2 = { minX: -50, minY: -50, maxX: 50, maxY: 50 };
 const KEYS: WalkKeys = { forward: false, back: false, left: false, right: false, jog: false };
@@ -54,5 +66,24 @@ describe('walking', () => {
     const body = box(2, 3);
     expect(overlaps(body.obb, inside)).toBe(true);
     expect(walk(inside, {}, 1, [body])).toMatchObject({ x: 1.8, y: 0 });
+  });
+});
+
+describe.each(
+  TRUCK_IDS.flatMap((truckId) => TRAILER_IDS.map((trailerId) => ({ truckId, trailerId }))),
+)('his start in the coupling exercise ($truckId, $trailerId)', (ids) => {
+  it('is behind the truck, out to its left: outside the gap to the parked trailer', () => {
+    const run = pairedRun({
+      layoutId: 'depot',
+      exerciseId: 'coupling',
+      ...ids,
+      role: 'einweiser',
+    });
+    const s = createSimulation(run.params, run.start, run.contacts).snapshot();
+    const w = startWalker(run.params, s);
+    const rear = run.params.truckRear;
+    expect(w.x).toBeCloseTo(s.truck.x - rear - START_BEHIND, 9);
+    const half = Math.max(run.params.truckWidth, run.params.trailerWidth) / 2;
+    expect(w.y - s.truck.y).toBeGreaterThan(half + WALKER_RADIUS);
   });
 });
