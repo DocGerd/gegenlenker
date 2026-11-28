@@ -42,8 +42,9 @@ export const IN_PATH_MARGIN = 1;
 /** Clearance to a body below this (m) while moving is `tooClose`. */
 export const TOO_CLOSE = 0.5;
 /**
- * Half width of the crosswise band (rad): facing within it of square to the cab, his own left and right
- * are neither side's of the driver, so a steering sign to a side is unclear.
+ * Half width of the crosswise band (rad): facing within it of square to the cab (for Links/Rechts fahren,
+ * to the leading end's motion), his own left and right are neither side's of the driver, so a side sign
+ * there is unclear.
  */
 export const CROSSWISE_HALF_ANGLE = Math.PI / 6;
 
@@ -72,9 +73,16 @@ export const STEERING_SIGNS: ReadonlySet<SignId> = new Set<SignId>([
 /** The steering signs to a side: the driver must tell his left from his right. */
 const SIDED = new Set<SignId>([...STEERING_SIGNS].filter((sign) => sign !== 'lenkenGerade'));
 
-/** He faces across the cab (heading `cab`) inside the crosswise band. */
-export const crosswise = (cab: number, facing: number): boolean =>
-  Math.abs(Math.cos(facing - cab)) < Math.sin(CROSSWISE_HALF_ANGLE);
+/** He faces across the heading `along` (the cab, or the leading end's motion) inside the crosswise band. */
+export const crosswise = (along: number, facing: number): boolean =>
+  Math.abs(Math.cos(facing - along)) < Math.sin(CROSSWISE_HALF_ANGLE);
+
+/**
+ * The line the leading end moves along: the truck's heading, or the trailer's in reverse. From standstill
+ * it takes Herkommen's gear from his side of the cab axis (the abeam band is unclear there anyway).
+ */
+export const motionHeading = (s: SimSnapshot, at: Station): number =>
+  (s.speed === 0 ? at === 'behind' : s.speed < 0) ? s.trailer.heading : s.truck.heading;
 
 /** Signs that set the vehicle moving. */
 export const MOVEMENT_SIGNS: ReadonlySet<SignId> = new Set<SignId>([
@@ -145,6 +153,8 @@ export type Perception = {
   readonly inPath: boolean;
   /** He faces across the cab (`crosswise`). */
   readonly crosswise: boolean;
+  /** He faces across the leading end's motion (`crosswise`, `motionHeading`). */
+  readonly crosswiseMotion: boolean;
   /** Readability and facing of `sign`, judged at recognition only. */
   readonly judge: () => Judgement;
 };
@@ -160,12 +170,14 @@ export function perceive(
   const local = near(g, s, pose, occluders);
   const sight = sightOf(g, s, bodyPoints(pose), local);
   const inSight = sight.direct || sight.mirrors.length > 0;
+  const at = station(g, s.truck, pose);
   return {
     sight,
     inSight,
-    station: station(g, s.truck, pose),
+    station: at,
     inPath: inSight && inPath(g, s, pose),
     crosswise: crosswise(s.truck.heading, pose.heading),
+    crosswiseMotion: crosswise(motionHeading(s, at), pose.heading),
     judge: () => judge(g, s, pose, sign, local),
   };
 }
@@ -289,7 +301,9 @@ export function createReader(): Reader {
           p.station === 'abeam' &&
           (((sign === 'herkommen' || sign === 'entfernen') && fresh) ||
             (GEARED.has(sign) && standing));
-        const sideless = SIDED.has(sign) && p.crosswise;
+        const sideless =
+          (SIDED.has(sign) && p.crosswise) ||
+          ((sign === 'links' || sign === 'rechts') && p.crosswiseMotion);
         if (!readable || (MOVEMENT_SIGNS.has(sign) && !facing) || banded || sideless) {
           acted = null;
           return { kind: 'unclear', sign };

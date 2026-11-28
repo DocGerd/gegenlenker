@@ -16,7 +16,7 @@ import {
   STEER_LITTLE,
 } from './driver';
 import { sightGeometry } from './sight';
-import { stoppingDistance } from './signs';
+import { CROSSWISE_HALF_ANGLE, stoppingDistance } from './signs';
 import { keysToward } from './gate-harness';
 import { startWalker, walkStep, type Walker } from './walk';
 
@@ -330,6 +330,58 @@ describe('steering signs', () => {
       'steering',
     ).s;
     expect(after.control.steer).toBeCloseTo(STEER_LITTLE, 9);
+  });
+});
+
+describe('Links/Rechts fahren across the leading end’s motion', () => {
+  const truck = trucks[0];
+  const trailer = trailers[0];
+  if (truck === undefined || trailer === undefined)
+    throw new Error('a truck and a trailer expected');
+  const g = sightGeometry(truck, trailer);
+  const DEG = Math.PI / 180;
+
+  /** Ten metres from the eye at `bearing` (deg, truck frame), facing it. */
+  const at =
+    (bearing: number) =>
+    (s: SimSnapshot): Pose2 => {
+      const eye = toWorld(s, g.eye);
+      const point = {
+        x: eye.x + 10 * Math.cos(s.truck.heading + bearing * DEG),
+        y: eye.y + 10 * Math.sin(s.truck.heading + bearing * DEG),
+      };
+      return { ...point, heading: facing(point, eye) };
+    };
+
+  /** Creeping forward, then showing `sign` from `bearing` for a few metres. */
+  const shown = (sign: 'links' | 'rechts', bearing: number) => {
+    const place = at(bearing);
+    const mark: { x: number | null } = { x: null };
+    const { s, steps } = signal(
+      truck,
+      trailer,
+      (now) => {
+        if (mark.x === null && Math.abs(now.speed) > 0.1) mark.x = now.truck.x;
+        return { sign: mark.x === null ? 'herkommen' : sign, pose: place(now) };
+      },
+      (now, d) => d.reading.kind === 'unclear' || (mark.x !== null && now.truck.x - mark.x > 4),
+    );
+    return { s, kinds: steps.map((d) => d.reading.kind) };
+  };
+
+  it('gives no side-step sign within the band of square, and the guide’s side beyond it', () => {
+    const edge = CROSSWISE_HALF_ANGLE / DEG;
+    // facing the cab from the left at `bearing`, he faces `bearing` + 180°: square to the motion at 90°
+    for (const [sign, side] of [
+      ['links', -1],
+      ['rechts', 1],
+    ] as const) {
+      expect(shown(sign, 90 - edge + 1).kinds).toContain('unclear');
+      const outside = shown(sign, 90 - edge - 1);
+      expect(outside.kinds).not.toContain('unclear');
+      // facing the cab, his left is the driver's right
+      expect(Math.sign(outside.s.truck.heading)).toBe(side);
+    }
   });
 });
 
