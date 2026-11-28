@@ -1,4 +1,4 @@
-import { Layers, Mesh, type Vector3 } from 'three';
+import { Layers, Mesh, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { SIGN_IDS, type SignId } from '../contracts/einweiser';
 import { LOOP_RECOGNITION } from '../einweiser/signs';
@@ -23,6 +23,7 @@ import {
 } from './seams';
 import { bandTopNdc, computeViewports } from './viewports';
 
+const DEG = Math.PI / 180;
 const SIGNS: readonly (SignId | null)[] = [null, ...SIGN_IDS];
 /** Phases sampled per sign: every key and the blends between them, over one cycle. */
 const PHASES = Array.from({ length: 9 }, (_, i) => (i / 8) * SIGN_CYCLE);
@@ -98,6 +99,84 @@ describe('Einweiser arms', () => {
       }
     }
     expect(misses.slice(0, 20)).toEqual([]);
+  });
+
+  it('raises Achtung straight up: both segments of the signing arm within 10° of vertical at every phase', () => {
+    const limit = Math.cos((10 * Math.PI) / 180);
+    for (const phase of PHASES) {
+      const { upper, fore } = armPoints('achtung', phase, 'right');
+      expect(upper.y, `upper t=${phase.toFixed(2)}`).toBeGreaterThan(limit);
+      expect(fore.y, `fore t=${phase.toFixed(2)}`).toBeGreaterThan(limit);
+    }
+  });
+
+  it('hides the base of the raised Achtung arm behind the HUD band in every pane, so it rises out of the band', () => {
+    const arms = createEinweiserArms();
+    const band = bandTopNdc();
+    const low: string[] = [];
+    for (const pane of panes()) {
+      placeViewModelCamera(arms.camera, pane);
+      for (const phase of PHASES) {
+        const { shoulder } = armPoints('achtung', phase, 'right');
+        const { y } = shoulder.clone().project(arms.camera);
+        if (y >= band) low.push(`${pane.label} t=${phase.toFixed(2)} (${y.toFixed(2)})`);
+      }
+    }
+    expect(low.slice(0, 20)).toEqual([]);
+  });
+
+  describe('salute guard', () => {
+    // a view-space point `length` along an arm segment pointing `out` and `up` degrees (right arm)
+    const along = (from: Vector3, out: number, up: number, length: number): Vector3 =>
+      from
+        .clone()
+        .add(
+          new Vector3(
+            Math.cos(up * DEG) * Math.sin(out * DEG),
+            Math.sin(up * DEG),
+            -Math.cos(up * DEG) * Math.cos(out * DEG),
+          ).multiplyScalar(length),
+        );
+    // an arm held forward and raised, with an elbow bend not much beyond 60°, reads as a salute
+    const salute = (shoulder: Vector3, elbow: Vector3, hand: Vector3): boolean => {
+      const reach = hand.clone().sub(shoulder);
+      const elevation = Math.atan2(reach.y, Math.hypot(reach.x, reach.z)) / DEG;
+      const straight = elbow
+        .clone()
+        .sub(shoulder)
+        .normalize()
+        .dot(hand.clone().sub(elbow).normalize());
+      const forward = -reach.z > Math.abs(reach.x);
+      return forward && elevation > 10 && elevation < 85 && straight > Math.cos(60 * DEG);
+    };
+    const pose = (upper: [number, number], fore: [number, number]): boolean => {
+      const shoulder = new Vector3();
+      const elbow = along(shoulder, upper[0], upper[1], 0.31);
+      return salute(shoulder, elbow, along(elbow, fore[0], fore[1], 0.35));
+    };
+
+    it('flags a straight arm anywhere from 10° to 80° forward-up and a salute with a moderate elbow bend', () => {
+      expect(pose([0, 20], [-5, 40]), 'the old Achtung').toBe(true);
+      expect(pose([0, 5], [15, 45]), 'the old Move off').toBe(true);
+      expect(pose([0, 80], [0, 80]), 'straight, 80°').toBe(true);
+      expect(pose([0, 45], [0, 45]), 'straight, 45°').toBe(true);
+      expect(pose([0, 30], [0, 80]), '50° bend').toBe(true);
+      expect(pose([0, 90], [0, 90]), 'straight up').toBe(false);
+      expect(pose([10, -10], [15, 60]), 'the new Move off').toBe(false);
+    });
+
+    it('holds for every signing arm of every sign, at every phase', () => {
+      for (const sign of SIGN_IDS) {
+        for (const side of SIGN_POSES[sign].arms) {
+          for (const phase of PHASES) {
+            const { shoulder, elbow, hand } = armPoints(sign, phase, side);
+            expect(salute(shoulder, elbow, hand), `${sign} ${side} t=${phase.toFixed(2)}`).toBe(
+              false,
+            );
+          }
+        }
+      }
+    });
   });
 
   it('loop once per cycle and hold the last key of a sign played once', () => {
