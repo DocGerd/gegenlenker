@@ -65,6 +65,7 @@ type Move = {
 /** `halt`: lever to 0, brake at standstill; `brake`: brake at once. */
 type Command = { readonly kind: 'halt' } | { readonly kind: 'brake' } | Move;
 
+export type Refusal = 'none' | 'cutBack' | 'halted';
 export type DriverStep = {
   readonly control: ControlVector;
   readonly perception: Perception;
@@ -77,6 +78,8 @@ export type Driver = {
 /** Acts on what the reader made of him: the commands, gear changes and steering. */
 export type Pilot = {
   step(s: SimSnapshot, reading: Reading, pose: Pose2): ControlVector;
+  /** Steering mode: whether it drives a signalled wheel in full, cut it back, or halted because none is safe. */
+  refusal(): Refusal;
   /** An independent copy in the same state, to look ahead with. */
   fork(): Pilot;
 };
@@ -396,6 +399,11 @@ function pilotFrom(
       if (command.gear !== gear) return hold(true);
       if (s.speed === 0 && Math.abs(s.steer - steer) > PRE_STEER) return hold(true);
       return { steer, lever: command.lever, brake: false, gear };
+    },
+    refusal() {
+      if (mode !== 'steering' || command.kind !== 'move') return 'none';
+      if (share === null) return 'halted';
+      return share < 1 ? 'cutBack' : 'none';
     },
     fork: () =>
       pilotFrom(p, mode, gains, {

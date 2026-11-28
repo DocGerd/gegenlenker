@@ -12,6 +12,7 @@ import {
   createDriver,
   createPilot,
   type DriverStep,
+  type Refusal,
   signalledWheel,
   STEER_LITTLE,
 } from './driver';
@@ -340,7 +341,7 @@ describe.each(pairs)(
   'the steering refusal for $truck.id with $trailer.id',
   ({ truck, trailer }) => {
     const g = sightGeometry(truck, trailer);
-    type Run = { s: SimSnapshot; steers: number[]; travelled: number };
+    type Run = { s: SimSnapshot; steers: number[]; travelled: number; refusals: Set<Refusal> };
     /** Steers on `sign`, recognised at the first step, until it stands again or `steps` pass. */
     function hold(
       sim: ReturnType<typeof createSimulation>,
@@ -354,19 +355,21 @@ describe.each(pairs)(
       const steers: number[] = [];
       let moved = false;
       let travelled = 0;
+      const refusals = new Set<Refusal>();
       for (let step = 0; step < steps && !(moved && s.speed === 0); step++) {
         const reading =
           step === 0
             ? ({ kind: 'recognised', sign, station } as const)
             : ({ kind: 'none' } as const);
         const control = pilot.step(s, reading, pose);
+        refusals.add(pilot.refusal());
         if (s.speed !== 0) steers.push(Math.abs(control.steer));
         const next = sim.step(control);
         travelled += Math.hypot(next.truck.x - s.truck.x, next.truck.y - s.truck.y);
         s = next;
         moved ||= s.speed !== 0;
       }
-      return { s, steers, travelled };
+      return { s, steers, travelled, refusals };
     }
     const start = () =>
       createSimulation(g.params, { truck: { x: 0, y: 0, heading: 0 } }, () => null);
@@ -384,6 +387,8 @@ describe.each(pairs)(
       // full counter-lock undoes a reverse fold only up to about 30° coupling (all four pairs, measured)
       expect(Math.abs(folded.s.couplingAngle)).toBeGreaterThan(24 * DEG);
       expect(shrinks(folded.steers)).toBe(true);
+      expect(folded.refusals.has('halted')).toBe(true);
+      expect(pilot.refusal()).toBe('halted');
 
       const undone = hold(sim, pilot, 'lenkenRechtsVoll', 'behind', behind);
       expect(undone.s.control.gear).toBe('R');
@@ -414,7 +419,7 @@ describe.each(pairs)(
     it('drives a forward full lock without halting, and never raises a wheel it cut back', () => {
       const sim = start();
       const ahead = { x: 40, y: 0, heading: Math.PI };
-      const { s, steers } = hold(
+      const { s, steers, refusals } = hold(
         sim,
         createPilot(g.params, 'steering'),
         'lenkenLinksVoll',
@@ -426,6 +431,9 @@ describe.each(pairs)(
       expect(s.jackknifes).toBe(0);
       expect(shrinks(steers)).toBe(true);
       expect(steers[0]).toBe(1);
+      expect(refusals.has('halted')).toBe(false);
+      // a cut back wheel is a smaller one
+      if (refusals.has('cutBack')) expect(steers.at(-1)).toBeLessThan(1);
     });
   },
 );

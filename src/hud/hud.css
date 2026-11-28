@@ -1391,7 +1391,9 @@
 }
 
 .hud-sight[data-sight='none'],
-.hud-sight[data-sight='unclear'] {
+.hud-sight[data-sight='unclear'],
+.hud-sight[data-sight='cutBack'],
+.hud-sight[data-sight='halted'] {
   border-color: var(--color-warning);
 }
 
