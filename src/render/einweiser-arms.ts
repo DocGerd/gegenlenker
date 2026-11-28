@@ -56,10 +56,11 @@ export const SIGN_BLEND = 0.15;
 const VIEW_SHOULDER = { ahead: 0.1, side: 0.2, up: -0.18 } as const;
 
 /**
- * The shoulder of a straight-up arm (Achtung): far enough ahead and low enough that its elbow and hand
- * rise inside the frame, not past its top; the same kind of cheat as `VIEW_SHOULDER`, estimates.
+ * The shoulder of a straight-up arm (Achtung): far enough ahead that its elbow and hand rise inside the
+ * frame, and low enough that its base lies behind the HUD band, so the arm rises out of the band's edge;
+ * the same kind of cheat as `VIEW_SHOULDER`, estimates.
  */
-const RAISED_SHOULDER = { ahead: 1.3, side: 0.25, up: -0.55 } as const;
+const RAISED_SHOULDER = { ahead: 0.7, side: 0.3, up: -0.9 } as const;
 
 /** Sleeve radii (m), estimates. */
 const UPPER_RADIUS = 0.055;
@@ -99,8 +100,8 @@ const FIRST_PERSON: Readonly<Record<SignId, readonly (ArmPose | BodyPose)[]>> = 
   // hands out to the sides at about ±25° azimuth, not straight sideways
   halt: [arm(seg(5, -15), seg(15, 15))],
   haltGefahr: [arm(seg(5, -15), seg(15, 15)), arm(seg(5, -15), seg(-10, 0))],
-  // the elbow bent and out, the hand above it: never an arm held straight forward
-  abfahren: [arm(seg(10, -10), seg(10, 60)), arm(seg(-15, -10), seg(-15, 60))],
+  // raised steeply, the hand above the elbow, swinging side to side: never an arm held out forward
+  abfahren: [arm(seg(10, -10), seg(15, 60)), arm(seg(-15, -10), seg(-25, 60))],
   herkommen: [arm(seg(10, -35), seg(0, 10)), arm(seg(10, -35), seg(0, 60))],
   entfernen: [arm(seg(10, -35), seg(0, 60)), arm(seg(10, -35), seg(0, 10))],
   links: [arm(seg(0, -25), seg(20, 15)), arm(seg(0, -25), seg(-15, 15))],
