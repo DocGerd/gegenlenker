@@ -628,6 +628,8 @@ const MESSAGE_WORD_PX: Readonly<Record<string, number>> = {
   'Gegenlenken,': 90,
   Abfahren: 62,
   Entfernen: 64,
+  Coupled: 56,
+  Gekuppelt: 70,
 };
 const MEASURED_SPACE_PX = 3;
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EXERCISE_IDS, ROLES } from '../../contracts/exercise';
 import { LAYOUT_IDS } from '../../contracts/layout';
 import { TRAILER_IDS } from '../../contracts/vehicle';
@@ -57,18 +57,32 @@ describe('menu options', () => {
     }
   });
 
-  it('drives the coupling exercise with the kept trailer, solo or not, and never as the Einweiser', () => {
+  it('runs the coupling exercises with the kept trailer, solo or not; the Einweiser guides the in-line one only', () => {
     const solo = { ...loadSettings(null, 'en'), ...optionPatch('trailer', 'none') };
     const coupling = { role: 'driver', kind: 'exercise', id: 'coupling' } as const;
+    const guided = { ...coupling, role: 'einweiser' } as const;
     expect(runConfigOf(coupling, solo).trailerId).toBe(solo.trailerId);
-    expect(offeredRoles(coupling)).toEqual(['driver']);
-    expect(entriesOf('einweiser', 'exercise').map((e) => e.ref.id)).not.toContain('coupling');
-    expect(nextExercise({ ...coupling, id: 'reverse-corner' })).toEqual(coupling);
-    expect(nextExercise({ role: 'einweiser', kind: 'exercise', id: 'reverse-corner' })).toEqual({
+    expect(runConfigOf(guided, solo)).toMatchObject({
+      trailerId: solo.trailerId,
       role: 'einweiser',
-      kind: 'exercise',
-      id: 'dock-ramp',
     });
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    vi.stubGlobal(
+      'Element',
+      class {
+        requestPointerLock(): void {}
+      },
+    );
+    expect(offeredRoles(coupling)).toEqual(ROLES);
+    for (const id of ['coupling-offcentre', 'coupling-angled'] as const)
+      expect(offeredRoles({ ...coupling, id })).toEqual(['driver']);
+    vi.unstubAllGlobals();
+    expect(entriesOf('einweiser', 'exercise').map((e) => e.ref.id)).toEqual(
+      EXERCISE_IDS.filter((id) => id !== 'coupling-offcentre' && id !== 'coupling-angled'),
+    );
+    expect(nextExercise({ ...coupling, id: 'reverse-corner' })).toEqual(coupling);
+    expect(nextExercise({ ...guided, id: 'reverse-corner' })).toEqual(guided);
+    expect(nextExercise(guided)).toEqual({ ...guided, id: 'dock-ramp' });
     expect(nextExercise({ ...coupling, id: 'slalom' })).toBeNull();
   });
 

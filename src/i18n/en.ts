@@ -29,6 +29,7 @@ export const en = {
   guideStraightReverse: 'Guide straight back',
   guideReverseBay: 'Guide into a bay',
   guideReverseCorner: 'Guide around a corner',
+  guideCoupling: 'Guide onto the drawbar eye',
   guideDockRamp: 'Guide up to a ramp',
   guideSlalom: 'Guide the slalom forward and back',
   guideBriefStraightReverse:
@@ -37,6 +38,8 @@ export const en = {
     'Guide between the parked vehicles into the marked bay. Keep sight contact with the driver.',
   guideBriefReverseCorner:
     "Guide around the corner into the marked bay in the side street. Stay out of the vehicle's path.",
+  guideBriefCoupling:
+    'Guide the truck back onto the drawbar eye, the last stretch with Closing distance. Coupled, guide the trailer into the marked bay and give Halt. Never stand between the vehicles.',
   guideBriefDockRamp: 'Guide square up to the ramp. Give Halt early: the truck needs room to stop.',
   guideBriefSlalom:
     'Guide the slalom forward to the marked circle, then from behind back into the marked bay.',
@@ -178,6 +181,7 @@ export const en = {
   runOver: 'Ground guide run over: the run has ended.',
   trailerNotLeft:
     'Not finished: uncouple the trailer in the target, drive away from it, then stop.',
+  trailerNotCoupled: 'Not finished: couple the trailer, then guide it into the target.',
   endedWithoutHalt:
     'Position and angle were within tolerance, but the run ends only on a stop after a recognized Halt.',
   walkedBackwards: 'Signal Halt, reposition while it stands, then guide on.',
@@ -189,6 +193,7 @@ export const en = {
   faultLateHalt: 'Halt too late',
   faultNoAchtung: 'No Attention signal first',
   basisDguv70: 'DGUV V 70 §46(2)',
+  basisDguv70Coupling: 'DGUV V 70 §40(2)',
   basisAsr: 'ASR A1.3 No. 5.7',
   basisTrainer: 'Trainer convention',
   eventContact: 'Contact',
@@ -307,6 +312,7 @@ export const en = {
   sightUnclear: 'Signal unclear',
   sightCutBack: 'Driver cut the wheel back',
   sightHalted: 'Driver halted: countersteer, Move off or Move away',
+  sightCoupled: 'Coupled',
   // Einweiser input (#495)
   walk: 'Walk',
   jog: 'Jog',

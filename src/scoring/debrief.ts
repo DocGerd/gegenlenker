@@ -46,10 +46,11 @@ export function deltasToBest(r: RunResult, best: RunResult): Deltas | null {
 
 /**
  * What binds an Einweiser fault (`docs/einweiser-spike.md` §4): DGUV Vorschrift 70 §46(2) (stay in the
- * driver's sight; he stops when he loses it), ASR A1.3 Nr. 5.7 (signs easy to give and to recognise), or
- * the trainer's own convention where no source sets a rule.
+ * driver's sight; he stops when he loses it), §40(2) (no one between the vehicles while they couple), ASR
+ * A1.3 Nr. 5.7 (signs easy to give and to recognise), or the trainer's own convention where no source sets
+ * a rule.
  */
-export type FaultBasis = 'dguv70' | 'asr' | 'trainer';
+export type FaultBasis = 'dguv70' | 'dguv70Coupling' | 'asr' | 'trainer';
 
 export const FAULT_BASIS: Readonly<Record<EinweiserFault, FaultBasis>> = {
   inPath: 'trainer',
@@ -67,6 +68,10 @@ export type FaultLine = {
   readonly basis: FaultBasis;
 };
 
-/** One line per fault kind, in contract order, zero counts included. */
-export const faultLines = (e: EinweiserResult): readonly FaultLine[] =>
-  EINWEISER_FAULTS.map((fault) => ({ fault, count: e.faults[fault], basis: FAULT_BASIS[fault] }));
+/** One line per fault kind, in contract order, zero counts included; in a run that `couples`, the swept path is judged by §40(2). */
+export const faultLines = (e: EinweiserResult, couples = false): readonly FaultLine[] =>
+  EINWEISER_FAULTS.map((fault) => ({
+    fault,
+    count: e.faults[fault],
+    basis: couples && fault === 'inPath' ? 'dguv70Coupling' : FAULT_BASIS[fault],
+  }));

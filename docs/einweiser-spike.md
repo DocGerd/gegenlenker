@@ -57,6 +57,7 @@ Per step the driver reads the held Einweiser pose, the active sign and the sight
 
 - Decided (owner): it only follows signs and brakes for a visible Einweiser in its path. It does not know the target, does not avoid static obstacles and never picks a direction itself, so contacts, target error and direction changes come from the trainee's signs. A run-over stays possible when he steps in within stopping distance or stands in the path unseen.
 - Call: it keeps the articulation stable (rejects any steer that predicts a limit stop), holds speed to the sign's lever, stops on Halt, no sign or lost sight, and brakes as for Halt – Gefahr when the Einweiser is visible inside its swept path within stopping distance plus 1 m (estimate; G2: stop for persons in the Gefahrenbereich, "Das kann auch die einweisende Person sein").
+- Coupling (#619): uncoupled, it drives the truck solo (`drivenView`, `src/sim/hitch.ts`): the truck's rear end leads in reverse and the parked trailer is no part of its steering. It never slows by itself near the eye; Abstandsverringerung's crawl couples below `COUPLING_SPEED`, Herkommen's creep above it. When the jaw closes it stops and waits for the next sign.
 
 ### Einweiser frame
 
@@ -193,6 +194,7 @@ A HUD cue top left of his view: an eye icon and text, never colour alone.
 | mirror  | "Sichtkontakt im Hauptspiegel links" etc., with the mirror names in the glossary rows below |
 | none    | "Kein Sichtkontakt"                                                                         |
 | unclear | "Zeichen unklar", briefly, when the driver waits or stops on an unclear sign                |
+| coupled | "Gekuppelt", briefly, when the jaw closes on the drawbar eye                                |
 
 ### 3.7 Layout
 
@@ -218,6 +220,7 @@ A HUD cue top left of his view: an eye icon and text, never colour alone.
 | `noAchtung`               | a movement sign before the first Achtung (counted once; the driver still follows; decided (owner))                                                                                                                                                                                                                          |
 
 - Swept footprints: `predict.ts` returns only the leading end's corner pair, and a reversing truck's front swings out. So `inPath` needs a pure `sweptBodies(params, from, distance)` beside `predictCombination` (same integrator).
+- Coupling (#619): uncoupled, only the truck moves. `inPath` sweeps it alone, up to the eye where it couples; run over, `tooClose` and `lateHalt` read it alone, and the parked trailer counts among his sight blockers and the truck's contacts. Standing between the vehicles is the `inPath` fault, with no fault of its own: DGUV V 70 §40(2) keeps everyone from between the vehicles while they couple, and the debrief cites it for `inPath` in a coupling run. A hard coupling is no Einweiser fault: the coupling speed row shows it.
 - Every fault counts once per incident, the way `contacts` count once per incident key.
 - Signal correctness is judged by its outcome: a wrong direction sign shows as contacts, target error or direction changes. Only `lateHalt` and the readability faults judge a sign itself.
 - Walking backwards (against the facing faster than 0.3 m/s, estimate, while the vehicle moves) is an advisory debrief note, not a fault (decided (owner)).
@@ -281,10 +284,11 @@ Decided (owner): the AI driver's `ControlVector`s are logged and authoritative (
 ## 6. Exercise reuse
 
 - Every exercise and free yard runs unchanged: `ExerciseDefinition`, start, target, tolerances, waypoint and obstacles are reused as they are. The run still ends when the tracker reports `reached`. `stoppedInTarget` (`src/scoring/score.ts`) takes any stop inside tolerance, a lost-sight, unclear-sign or gear-change stop included. Decided (owner): an Einweiser run ends only on a stop inside tolerance after a recognised Halt.
-- Decided (owner): the Einweiser always starts 3 m behind the trailer rear (solo, the truck's), rear left (driver's side), outside the trailer's track (BG E5), with no setup step to change it; the outboard offset is an estimate. The start pose is a pure function of the exercise start and the rig's dims. It is not in `ExerciseDefinition`, so no driver-run fingerprint moves; the track's first sample logs it.
+- Decided (owner): the Einweiser always starts 3 m behind the trailer rear (solo or uncoupled, the truck's), rear left (driver's side), outside the trailer's track (BG E5), with no setup step to change it; the outboard offset is an estimate. The start pose is a pure function of the exercise start and the rig's dims. It is not in `ExerciseDefinition`, so no driver-run fingerprint moves; the track's first sample logs it.
 - Tightest: dock-ramp (`src/content/exercises/dock-ramp.ts`). The stop lands one stopping distance after Halt is shown, so the trainee gives Halt that much early; from crawl that distance is short, and a late Halt costs least.
 - Slalom (`src/content/exercises/slalom.ts`, `briefSlalom`): forward through the cones to the turn point, then in reverse back into the bay. The forward leg needs Herkommen from ahead of the cab or Entfernen from behind it. At the turn point he walks back behind the trailer inside the kerbed lane, and the reverse leg needs Herkommen from behind while he walks with it (left mouse button). The slalom reverse joins dock-ramp as a gate case (PR 2).
 - Whether every exercise leaves a standing point in sight and outside the swept path is answered by the gate test (§9).
+- Coupling (#619, decided (owner)): only the in-line `coupling` exercise has an Einweiser entry; `coupling-offcentre` and `coupling-angled` stay driver-only. He guides the truck back onto the eye, the last stretch with Abstandsverringerung, then the coupled trailer into the target. There is no uncouple call: his run ends on a stop inside tolerance after a recognised Halt with the trailer coupled (`createRunTracker(exercise, 'einweiser')`). The gate (`gate-coupling.test.ts`) halts short of the eye, closes it under Abstandsverringerung and tows into the target.
 - Menu (spec `docs/superpowers/specs/2026-11-25-main-menu-design.md`, "Role-ready"):
   - `Role` gains `'einweiser'`; catalogue entries reuse the exercise and layout ids with their own title and brief keys.
   - Decided (owner): a role row (Fahrer / Einweiser) in the Exercises and Free yard setup, with no `'position'` step. Call: it shows only with `matchMedia('(pointer: fine)')` and pointer lock available (desktop-only); elsewhere only the driver role exists, so no role is asked.

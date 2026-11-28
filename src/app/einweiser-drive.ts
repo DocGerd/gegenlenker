@@ -18,7 +18,7 @@ import { createWalkInput, type WalkInput } from '../input/walk-input';
 import { createEinweiserTracker } from '../scoring/einweiser';
 import { currentSettings } from './settings';
 
-/** How long the sight cue says a sign was unclear or a wheel cut back, sim seconds (estimate). */
+/** How long the sight cue says a sign was unclear, a wheel cut back or the jaw closed, sim seconds (estimate). */
 const UNCLEAR_CUE_SECONDS = 2;
 
 /** What a drive in the Einweiser role adds to the driver's: the AI driver as its control source, and the Einweiser. */
@@ -89,6 +89,8 @@ export function startEinweiserDrive(
   let time = start.time;
   let unclearAt = -Infinity;
   let cutBackAt = -Infinity;
+  let coupledAt = -Infinity;
+  let coupled = start.hitch?.coupled;
   let refusal = pilot.refusal();
   stage.dataset['role'] = 'einweiser';
   return {
@@ -109,6 +111,8 @@ export function startEinweiserDrive(
         const was = refusal;
         refusal = pilot.refusal();
         if (refusal === 'cutBack' && was !== 'cutBack') cutBackAt = time;
+        if (coupled === false && snapshot.hitch?.coupled === true) coupledAt = time;
+        coupled = snapshot.hitch?.coupled;
       },
       control: () => control,
       lamps: () => lamps,
@@ -136,6 +140,7 @@ export function startEinweiserDrive(
                 : time - cutBackAt < UNCLEAR_CUE_SECONDS
                   ? 'cutBack'
                   : null,
+            coupled: time - coupledAt < UNCLEAR_CUE_SECONDS,
           },
     settle(after) {
       if (ticked === null) return;

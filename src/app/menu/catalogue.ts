@@ -31,14 +31,20 @@ export const SETUP_STEPS: Readonly<Record<SetupStepId, readonly OptionId[]>> = {
   conditions: ['truck', 'trailer', 'lighting', 'driveView'],
 };
 
-/** An exercise that couples is driven, with the trailer it couples to (`resolveRun`). */
+/** An exercise that couples runs with the trailer it couples to (`resolveRun`). */
 export const couples = (ref: { readonly kind: EntryKind; readonly id: string }): boolean => {
   const id = ref.kind === 'exercise' ? EXERCISE_IDS.find((e) => e === ref.id) : undefined;
   return id !== undefined && exerciseById(id).parkedTrailer !== undefined;
 };
 
+/** The coupling exercises the Einweiser guides; the others that couple are driven only. */
+const EINWEISER_COUPLING: ReadonlySet<string> = new Set<ExerciseId>(['coupling']);
+
+const guided = (ref: { readonly kind: EntryKind; readonly id: string }): boolean =>
+  !couples(ref) || EINWEISER_COUPLING.has(ref.id);
+
 const entries = (role: Role): readonly CatalogueEntry[] => [
-  ...EXERCISE_IDS.filter((id) => role === 'driver' || !couples({ kind: 'exercise', id })).map(
+  ...EXERCISE_IDS.filter((id) => role === 'driver' || guided({ kind: 'exercise', id })).map(
     (id): CatalogueEntry => ({
       ref: { role, kind: 'exercise', id },
       title: EXERCISE_TITLE[role][id],
@@ -64,9 +70,9 @@ const BY_ROLE: Readonly<Record<Role, readonly CatalogueEntry[]>> = {
 
 export const CATALOGUE: readonly CatalogueEntry[] = Object.values(BY_ROLE).flat();
 
-/** The Einweiser needs mouse look, so a device without it offers the driver only; so does an exercise that couples. */
+/** The Einweiser needs mouse look, so a device without it offers the driver only; so does an exercise he does not guide. */
 export const offeredRoles = (ref?: EntryRef): readonly Role[] =>
-  (ref === undefined || !couples(ref)) && pointerLookAvailable() ? ROLES : ['driver'];
+  (ref === undefined || guided(ref)) && pointerLookAvailable() ? ROLES : ['driver'];
 
 /** The entry as this device can start it: a role it does not offer becomes the driver's. */
 export const offeredEntry = (ref: EntryRef): EntryRef =>

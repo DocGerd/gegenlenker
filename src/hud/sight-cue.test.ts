@@ -17,6 +17,13 @@ describe('sightCue', () => {
     expect(sightCue({ direct: false, mirrors: [] }, true, null)).toBe('none');
   });
 
+  it('says coupled over sight, below unclear and a refusal, and not over losing him', () => {
+    expect(sightCue({ direct: false, mirrors: ['mirrorLeft'] }, false, null, true)).toBe('coupled');
+    expect(sightCue({ direct: true, mirrors: [] }, true, null, true)).toBe('unclear');
+    expect(sightCue({ direct: true, mirrors: [] }, false, 'halted', true)).toBe('halted');
+    expect(sightCue({ direct: false, mirrors: [] }, false, null, true)).toBe('none');
+  });
+
   it('names a refusal over sight and unclear, but not over losing him', () => {
     expect(sightCue({ direct: true, mirrors: [] }, false, 'cutBack')).toBe('cutBack');
     expect(sightCue({ direct: false, mirrors: ['front'] }, true, 'halted')).toBe('halted');

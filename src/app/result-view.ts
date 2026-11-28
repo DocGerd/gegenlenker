@@ -136,19 +136,20 @@ const FAULT_LABEL: Readonly<Record<EinweiserFault, MessageKey>> = {
 };
 const BASIS_LABEL: Readonly<Record<FaultBasis, MessageKey>> = {
   dguv70: 'basisDguv70',
+  dguv70Coupling: 'basisDguv70Coupling',
   asr: 'basisAsr',
   trainer: 'basisTrainer',
 };
 
 /** The Einweiser's faults, one row per kind with the rule it is judged by, and the walking note. */
-function einweiserSection(e: EinweiserResult): HTMLElement {
+function einweiserSection(e: EinweiserResult, couples: boolean): HTMLElement {
   const section = element('section', 'result-einweiser');
   section.setAttribute('aria-labelledby', 'result-einweiser-title');
   const heading = element('h2', 'result-eyebrow', t('roleEinweiser'));
   heading.id = 'result-einweiser-title';
   const values = element('dl', 'result-values');
   values.append(
-    ...faultLines(e).map(({ fault, count, basis }) =>
+    ...faultLines(e, couples).map(({ fault, count, basis }) =>
       row(FAULT_LABEL[fault], formatNumber(count, 0), {
         basis: BASIS_LABEL[basis],
         bad: count > 0,
@@ -195,8 +196,11 @@ export function showResult(
     header.append(element('p', 'result-reason', t('runOver')));
   } else if (result.waypointMissed) {
     header.append(element('p', 'result-reason', t('waypointMissed')));
-  } else if (!result.reached && result.coupling?.left === false) {
+  } else if (!result.reached && result.einweiser === undefined && result.coupling?.left === false) {
     header.append(element('p', 'result-reason', t('trailerNotLeft')));
+  } else if (!result.reached && result.coupling?.speed === null) {
+    // the Einweiser tows the trailer into the target coupled: it has none to leave
+    header.append(element('p', 'result-reason', t('trailerNotCoupled')));
   } else if (endedMoving(result, exercise.tolerances)) {
     // an Einweiser run can stand in the target and still not end: it waits for a recognised Halt
     header.append(
@@ -274,7 +278,8 @@ export function showResult(
   buttons.append(action('menu', actions.menu, false));
 
   card.append(header, values);
-  if (result.einweiser !== undefined) card.append(einweiserSection(result.einweiser));
+  if (result.einweiser !== undefined)
+    card.append(einweiserSection(result.einweiser, result.coupling !== undefined));
   card.append(buttons);
   container.append(card);
   root.append(container);

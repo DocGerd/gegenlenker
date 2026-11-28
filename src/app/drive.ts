@@ -105,7 +105,7 @@ export function startDrive(
   const sim = createSimulation(params, start, contacts);
   const { lighting, mirrorsOnly, signalling } = settings;
   const recorder = createInputRecorder();
-  const tracker = exercise === null ? null : createRunTracker(exercise);
+  const tracker = exercise === null ? null : createRunTracker(exercise, role);
   let snapshot = sim.snapshot();
 
   const stage = document.createElement('div');

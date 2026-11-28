@@ -27,8 +27,8 @@ export const EXERCISE_TITLE: Readonly<Record<Role, Readonly<Record<ExerciseId, M
     'straight-reverse': 'guideStraightReverse',
     'reverse-bay': 'guideReverseBay',
     'reverse-corner': 'guideReverseCorner',
-    // driver only: the Einweiser catalogue leaves it out (`entries`)
-    coupling: 'exerciseCoupling',
+    coupling: 'guideCoupling',
+    // driver only: the Einweiser catalogue leaves them out (`entries`)
     'coupling-offcentre': 'exerciseCouplingOffcentre',
     'coupling-angled': 'exerciseCouplingAngled',
     'dock-ramp': 'guideDockRamp',
@@ -51,7 +51,7 @@ export const EXERCISE_BRIEF: Readonly<Record<Role, Readonly<Record<ExerciseId, M
     'straight-reverse': 'guideBriefStraightReverse',
     'reverse-bay': 'guideBriefReverseBay',
     'reverse-corner': 'guideBriefReverseCorner',
-    coupling: 'briefCoupling',
+    coupling: 'guideBriefCoupling',
     'coupling-offcentre': 'briefCouplingOffcentre',
     'coupling-angled': 'briefCouplingAngled',
     'dock-ramp': 'guideBriefDockRamp',
