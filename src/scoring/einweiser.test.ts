@@ -289,16 +289,19 @@ describe('a coupling run', () => {
 
   it('cites §40(2) only for his stand in the path of the uncoupled approach to the eye', () => {
     const tracker = createEinweiserTracker(g, contacts);
-    // behind the reversing truck, then clear, then ahead of the coupled rig towing off
+    // behind the reversing truck, ahead of it pulling forward uncoupled, then ahead of the coupled rig
+    // towing off, clear between each
     tracker.update(at(uncoupled, -0.5, 0.3 - run.params.truckRear));
     tracker.update(at(uncoupled, -0.5, 30));
+    tracker.update(at(uncoupled, 0.5, run.params.truckFront - 0.3));
+    tracker.update(at(uncoupled, 0.5, -30));
     tracker.update(at(coupled, 0.5, run.params.truckFront - 0.3));
     const result = tracker.result();
-    expect(result.faults.inPath).toBe(2);
+    expect(result.faults.inPath).toBe(3);
     expect(result.inPathCoupling).toBe(1);
     expect(faultLines(result, true).filter((l) => l.fault === 'inPath')).toEqual([
       { fault: 'inPath', count: 1, basis: 'dguv70Coupling', coupling: true },
-      { fault: 'inPath', count: 1, basis: 'trainer' },
+      { fault: 'inPath', count: 2, basis: 'trainer' },
     ]);
   });
 

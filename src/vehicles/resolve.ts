@@ -86,5 +86,6 @@ export function resolveCoupling(truck: TruckSpec, trailer: TrailerSpec): JawCatc
     height: m(coupling.height.value),
     rise: m(coupling.mouthHeight.value - eye.thickness.value) / 2,
     shank,
+    eyeWidth: m(eye.width.value),
   };
 }

@@ -43,8 +43,10 @@ export type JawCatch = {
   readonly height: number;
   /** Above and below `height`, how far off the eye's centre may enter the mouth. */
   readonly rise: number;
-  /** The drawbar behind the eye that enters the funnel: the truck's box does not meet it. */
+  /** The drawbar behind the eye that enters the funnel, as wide as the eye: the frame end stands clear of it. */
   readonly shank: number;
+  /** Across the eye ring. */
+  readonly eyeWidth: number;
 };
 /** A trailer standing uncoupled: its drawbar eye, the drawbar's heading toward it, and the turntable angle (drawbar − trailer heading). */
 export type ParkedTrailer = {

@@ -182,6 +182,25 @@ describe.each(pairs)('$name', ({ p, jaw }) => {
     expect(depth).toBeLessThan(jaw.depth + V_MAX * DT);
   });
 
+  // only the funnel's mouth takes the shank: anywhere else the truck's box meets it
+  it.each([-1, 1])('meets the eye where the truck swings its side into it (side %i)', (side) => {
+    const eye = { x: 2, y: side * (p.truckWidth / 2 + 0.1) };
+    const trailer = { eye, heading: side * -80 * DEG, turntable: 0 };
+    const sim = createSimulation(
+      p,
+      { truck: { x: 0, y: 0, heading: 0 }, parked: { trailer, jaw } },
+      noContacts,
+    );
+    const point = { cx: eye.x, cy: eye.y, halfLength: 1e-6, halfWidth: 1e-6, heading: 0 };
+    let s = sim.snapshot();
+    for (let i = 0; i < CAP && s.blocked === null; i++) {
+      s = sim.step(ctl({ gear: 'R', lever: 0.3, steer: side * -0.5 }));
+      const truck = bodyFootprints(truckOnly(p), s).find((b) => b.body === 'truck');
+      expect(truck !== undefined && obbOverlap(truck.obb, point)).toBe(false);
+    }
+    expect(s.contact).toMatchObject({ body: 'drawbar', self: true });
+  });
+
   it.each([-1, 1])(
     'guides an eye entering off the axis (side %i) along the wall onto the pin',
     (side) => {
@@ -421,6 +440,8 @@ describe("the frame end's limit", () => {
     ({ p, jaw }) => {
       const limit = frameEndLimit(p.couplingOffset - p.truckRear, jaw.shank);
       expect(jaw.angle + yawOf(p, jaw)).toBeLessThanOrEqual(limit);
+      // at the pin the shank's near corner swings at most half the eye's width forward, at any angle
+      expect(jaw.eyeWidth / 2).toBeLessThan(p.couplingOffset - p.truckRear);
       const overlaps = (angle: number): boolean => {
         const s = parkedSim(p, jaw, approach(p, 0, angle, 0)).snapshot();
         const { truck, drawbar } = frameEndAndAFrame(p, jaw, s);
