@@ -132,6 +132,10 @@ describe.each(pairs)('$name', ({ p, jaw }) => {
       jawOpen: true,
       strike: null,
       couplingSpeed: null,
+      checked: false,
+      connected: false,
+      next: null,
+      faults: { unchecked: 0, unconnected: 0 },
     });
     expect(s.dolly.x).toBeCloseTo(-p.drawbar, 12);
   });

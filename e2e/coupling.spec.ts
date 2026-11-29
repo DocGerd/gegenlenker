@@ -12,7 +12,7 @@ const uncoupleKey = (page: Page) => page.locator('.hud-legend dt').filter({ hasT
 // The smallest supported landscape screen: the goal card's button has to fit there too.
 test.use({ viewport: { width: 800, height: 585 } });
 
-test('the truck couples to the parked trailer, uncouples by key and button, and is scored on its approach', async ({
+test('the truck couples to the parked trailer, takes the steps and uncouples by key and button, and is scored on them', async ({
   page,
 }) => {
   // solo is kept for the other exercises; this one couples to the kept trailer
@@ -27,8 +27,10 @@ test('the truck couples to the parked trailer, uncouples by key and button, and 
   await startControl(page, en, entry).click();
 
   const hitch = page.locator('[data-hud="hitch"]');
-  const uncouple = page.getByRole('button', { name: en.uncouple });
+  // the coupling button names the step it takes
+  const uncouple = page.locator('[data-hud="uncouple"]');
   await expect(hitch).toHaveText(en.notCoupled);
+  await expect(uncouple).toHaveAccessibleName(en.uncouple);
   await expect(uncouple).toBeDisabled();
   // the short screen's key list names the key, though its compact column drops the view rows
   const keysToggle = page.locator('[data-hud="keysToggle"]');
@@ -36,7 +38,7 @@ test('the truck couples to the parked trailer, uncouples by key and button, and 
   await expect(uncoupleKey(page)).toBeVisible();
   await keysToggle.click();
   await expect(uncoupleKey(page)).toBeHidden();
-  // the button's link shows the state: open, closed while coupled
+  // the button shows the state: highlighted while coupled
   await expect(uncouple).not.toHaveAttribute('data-coupled');
   await expect(page.locator('.drive')).not.toHaveAttribute('data-solo');
 
@@ -45,16 +47,28 @@ test('the truck couples to the parked trailer, uncouples by key and button, and 
   for (let i = 0; i < 10; i++) await page.keyboard.press('w');
   await expect(hitch).toHaveText(en.coupled, { timeout: COUPLE_MS });
   await expect(uncouple).toHaveAttribute('data-coupled');
+  // Standing coupled, it checks the pin and connects before it uncouples.
   await page.keyboard.press('Space');
+  await expect(uncouple).toHaveAccessibleName(en.stepCheck);
   await expect(uncouple).toBeEnabled();
+  await page.keyboard.press('u');
+  await expect(uncouple).toHaveAccessibleName(en.stepConnect);
+  await uncouple.click();
+  await expect(uncouple).toHaveAccessibleName(en.uncouple);
   await page.keyboard.press('u');
   await expect(hitch).toHaveText(en.notCoupled);
   await expect(uncouple).toBeDisabled();
   await expect(uncouple).not.toHaveAttribute('data-coupled');
 
-  // The jaw stands at the eye: a creep back couples again, and the button uncouples.
+  // The jaw stands at the eye: a creep back couples again. Towed off unchecked (past a pull test's
+  // travel), the steps lapse into faults, and the button uncouples.
   await page.keyboard.press('w');
   await expect(hitch).toHaveText(en.coupled);
+  await page.keyboard.press('Space');
+  await expect(uncouple).toHaveAccessibleName(en.stepCheck);
+  await page.keyboard.press('4');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('w');
+  await expect(uncouple).toHaveAccessibleName(en.uncouple);
   await page.keyboard.press('Space');
   await uncouple.click();
   await expect(hitch).toHaveText(en.notCoupled);
@@ -67,6 +81,10 @@ test('the truck couples to the parked trailer, uncouples by key and button, and 
   await expect(page.getByRole('heading', { name: en.targetMissed })).toBeVisible();
   const speed = page.locator('.result-row').filter({ hasText: en.couplingSpeed });
   await expect(speed.locator('.result-bad')).toContainText('km/h');
+  for (const fault of [en.towedUnchecked, en.towedUnconnected]) {
+    const row = page.locator('.result-row').filter({ hasText: fault });
+    await expect(row.locator('.result-bad')).toHaveText('1');
+  }
 
   // Continue starts it again with the kept trailer, solo or not
   await page.getByRole('button', { name: en.menu, exact: true }).click();
@@ -108,6 +126,8 @@ test(
     await expect(page.locator('.result-reason').filter({ hasText: en.trailerNotLeft })).toHaveCount(
       0,
     );
+    // the walk-round steps are the driver's
+    await expect(page.locator('.result-row').filter({ hasText: en.towedUnchecked })).toHaveCount(0);
   },
 );
 
@@ -123,3 +143,24 @@ for (const id of ['coupling-offcentre', 'coupling-angled'] as const) {
     await expect(page.getByRole('button', { name: en.uncouple })).toBeDisabled();
   });
 }
+
+test('coupling-procedure starts with the coupling closed: the button opens it and sets the eye height', async ({
+  page,
+}) => {
+  await seedStorage(page, { settings: { graphics: 'low' } });
+  await page.goto('./');
+  const entry = exerciseEntry('coupling-procedure');
+  await openSetup(page, en, entry);
+  await expect(page.locator('[data-screen="setup"] [data-menu="role"]')).toHaveCount(0);
+  await startControl(page, en, entry).click();
+  const button = page.locator('[data-hud="uncouple"]');
+  await expect(page.locator('[data-hud="hitch"]')).toHaveText(en.notCoupled);
+  await expect(button).toHaveAccessibleName(en.stepOpen);
+  await expect(button).toBeEnabled();
+  await button.click();
+  await expect(button).toHaveAccessibleName(en.stepHeight);
+  await page.keyboard.press('u');
+  // ready to back on: no step until the jaw closes
+  await expect(button).toHaveAccessibleName(en.uncouple);
+  await expect(button).toBeDisabled();
+});

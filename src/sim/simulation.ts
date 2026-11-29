@@ -3,6 +3,7 @@ import type {
   BodyFootprint,
   ContactQuery,
   ControlVector,
+  HitchTask,
   SimContact,
   Simulation,
   SimSnapshot,
@@ -12,12 +13,14 @@ import type {
 import { hasTrailer, type RigParams } from '../contracts/vehicle';
 import { wrapAngle } from './angle';
 import { ACCEL, BRAKE_DECEL, DECEL, DT, EVENT_CLEAR_DISTANCE, V_MAX } from './constants';
+import { adjustedEye, freshChecklist, nextStep, towOff } from './checklist';
 import { SELF_OBSTACLE_ID } from './collision';
 import { bodyFootprints } from './geometry';
 import {
   eyeOf,
   funnelOffset,
   guided,
+  mouthStrike,
   parkedContacts,
   parkedDolly,
   parkedJoints,
@@ -100,7 +103,11 @@ export function createSimulation(
   let parked: Parked | null = null;
   let couplingSpeed: number | null = null;
   let eyeHeight = hitch === null ? 0 : (hitch.trailer.eyeHeight ?? hitch.jaw.height);
+  /** Where the height adjuster sets the eye: the jaw's height, within its range of where it was parked. */
+  const eyeTarget =
+    hitch === null ? 0 : adjustedEye(hitch.jaw.height, eyeHeight, hitch.jaw.eyeRange);
   let jawOpen = hitch?.jawOpen ?? true;
+  let checklist = freshChecklist();
   const parkedAt = (state: KinematicState, dolly: Vec2): Parked => {
     if (hitch === null) throw new Error('a parked trailer needs a hitch');
     const j = parkedJoints(hitch.params, state, dolly);
@@ -217,6 +224,29 @@ export function createSimulation(
     return -v * (Math.cos(phi) + turn * Math.sin(phi));
   };
 
+  /** A walk-round step at a standstill, where the hitch's state allows it. */
+  const act = (task: HitchTask): void => {
+    if (hitch === null) return;
+    if (parked === null) {
+      if (task === 'check') checklist = { ...checklist, checked: true };
+      else if (task === 'connect') checklist = { ...checklist, connected: true };
+      return;
+    }
+    if (task === 'open' && !jawOpen) jawOpen = true;
+    else if (task === 'height' && eyeHeight !== eyeTarget) eyeHeight = eyeTarget;
+    else return;
+    // the parked contacts hold the jaw and the eye as they were
+    parked = parkedAt(q, parked.dolly);
+    guidedAt = null;
+    // a strike whose cause the step removed no longer holds the truck
+    const strike = blocked === 'contact' ? blockedContact?.strike : undefined;
+    const cleared = strike === 'jawClosed' ? jawOpen : mouthStrike(hitch.jaw, eyeHeight) === null;
+    if (strike !== undefined && cleared) {
+      blocked = null;
+      blockedContact = null;
+    }
+  };
+
   const snapshot = (): SimSnapshot => {
     const at = jointsOf(q);
     return {
@@ -251,6 +281,14 @@ export function createSimulation(
               jawOpen,
               strike: (blocked === 'contact' ? blockedContact?.strike : undefined) ?? null,
               couplingSpeed,
+              checked: checklist.checked,
+              connected: checklist.connected,
+              next: nextStep(
+                { coupled: parked === null, jawOpen, eyeHeight },
+                checklist,
+                eyeTarget,
+              ),
+              faults: checklist.faults,
             },
           }),
     };
@@ -265,17 +303,20 @@ export function createSimulation(
         brake: input.brake,
         gear: input.gear,
         ...(input.uncouple === true ? { uncouple: true as const } : {}),
+        ...(input.task === undefined ? {} : { task: input.task }),
       };
       if (control.uncouple === true && hitch !== null && parked === null && speed === 0) {
-        // opened to leave the eye, which the support holds at the jaw's height
+        // lines off, then opened to leave the eye, which the support holds at the jaw's height
         jawOpen = true;
         eyeHeight = hitch.jaw.height;
+        checklist = freshChecklist(checklist.faults);
         const { dolly } = joints(hitch.params, q);
         parked = parkedAt(q, { x: dolly.x, y: dolly.y });
         guidedAt = null;
         // a pivot stop belongs to the coupled rig
         if (blocked !== null && blocked !== 'contact') blocked = null;
       }
+      if (control.task !== undefined && speed === 0) act(control.task);
       steer = approach(steer, control.steer, params.steerRate * DT);
       const delta = steer * params.maxRoadWheelAngle;
       let held = false;
@@ -310,6 +351,7 @@ export function createSimulation(
             parked = parkedFor(next);
           q = next;
           blocked = null;
+          if (hitch !== null && parked === null) checklist = towOff(checklist, speed * DT);
           travelledSinceRejection += Math.abs(speed) * DT;
           if (travelledSinceRejection >= EVENT_CLEAR_DISTANCE) incident.clear();
           const sign = Math.sign(speed);
@@ -320,6 +362,7 @@ export function createSimulation(
             parked = null;
             jawOpen = false;
             eyeHeight = hitch.jaw.height;
+            checklist = freshChecklist(checklist.faults);
             couplingSpeed = Math.max(couplingSpeed ?? 0, closing);
             speed = 0;
           }

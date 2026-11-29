@@ -554,8 +554,8 @@ export function startDrive(
         updateSettings({ topDownLayout: savedLayout });
       }
       arrange();
-    } else if (action.type === 'uncouple') {
-      controls?.uncouple();
+    } else if (action.type === 'couplingStep') {
+      controls?.couplingStep();
     } else if (action.type === 'aidLegend' || action.type === 'brief') {
       arrange();
     } else if (action.type === 'collapse') {

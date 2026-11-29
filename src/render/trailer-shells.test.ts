@@ -770,6 +770,10 @@ describe.each(TRAILER_IDS)('drawbar pitch of %s', (id) => {
       jawOpen: true,
       strike: null,
       couplingSpeed: null,
+      checked: false,
+      connected: false,
+      next: null,
+      faults: { unchecked: 0, unconnected: 0 },
     },
   });
   /** The rest eye centre, carried by the drawbar's pitch, in the dolly frame (three axes). */

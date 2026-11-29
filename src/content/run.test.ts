@@ -54,6 +54,29 @@ const COUPLING_LOG = {
   ],
 } as const;
 
+// As version 5 writes it: opens the coupling and sets the eye height, couples, checks the pin and connects,
+// then tows the trailer into the target, uncouples there and drives away.
+const PROCEDURE_LOG = {
+  version: 5,
+  role: 'driver',
+  lighting: 'day',
+  mirrorsOnly: false,
+  steps: 4330,
+  changes: [
+    { step: 0, control: { ...ctl({ brake: true }), task: 'open' } },
+    { step: 1, control: { ...ctl({ brake: true }), task: 'height' } },
+    { step: 2, control: ctl({ lever: 0.2, gear: 'R' }) },
+    { step: 1600, control: ctl({ brake: true }) },
+    { step: 1620, control: { ...ctl({ brake: true }), task: 'check' } },
+    { step: 1621, control: { ...ctl({ brake: true }), task: 'connect' } },
+    { step: 1622, control: ctl({ lever: 0.5 }) },
+    { step: 3322, control: ctl({ brake: true }) },
+    { step: 3422, control: { ...ctl({ brake: true }), uncouple: true } },
+    { step: 3423, control: ctl({ lever: 0.4 }) },
+    { step: 4042, control: ctl({ brake: true }) },
+  ],
+} as const;
+
 const fnv = (text: string): string => {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
@@ -65,7 +88,7 @@ const fnv = (text: string): string => {
 
 function pinned(
   layoutId: 'depot' | 'logistics',
-  exerciseId: 'slalom' | 'reverse-bay' | 'coupling',
+  exerciseId: 'slalom' | 'reverse-bay' | 'coupling' | 'coupling-procedure',
   trailerId: TrailerId | null = 'krone-azw-18',
   fixed: object = FIXED_LOG,
 ) {
@@ -134,7 +157,15 @@ describe('run behaviour pin', () => {
   it('depot coupling', () => {
     expect(pinned('depot', 'coupling', 'krone-azw-18', COUPLING_LOG)).toEqual({
       SIM_REVISION: 2,
-      digest: 'ee4811c2',
+      digest: '7b1b006c',
+    });
+  });
+
+  // reached: no step skipped
+  it('depot coupling procedure', () => {
+    expect(pinned('depot', 'coupling-procedure', 'krone-azw-18', PROCEDURE_LOG)).toEqual({
+      SIM_REVISION: 2,
+      digest: '1d7faa61',
     });
   });
 });

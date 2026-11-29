@@ -1,7 +1,7 @@
 import type { EinweiserResult, SignallingMode, SignId } from './einweiser';
 import type { LayoutId, Marking, Obstacle } from './layout';
 import type { LightingMode } from './render';
-import type { InputChange, ParkedTrailer, Pose2, Vec2 } from './sim';
+import type { CouplingFaults, InputChange, ParkedTrailer, Pose2, Vec2 } from './sim';
 import type { TrailerId, TruckId } from './vehicle';
 /** Curriculum order, easiest first; the menu lists them in this order (`content.test.ts` pins it). */
 export const EXERCISE_IDS = [
@@ -11,6 +11,7 @@ export const EXERCISE_IDS = [
   'coupling',
   'coupling-offcentre',
   'coupling-angled',
+  'coupling-procedure',
   'dock-ramp',
   'slalom',
 ] as const;
@@ -38,6 +39,11 @@ export type ExerciseDefinition = {
   readonly startArticulation?: StartArticulation;
   /** The truck starts solo before this trailer, couples to it and leaves it in the target; a driver run with a trailer only. */
   readonly parkedTrailer?: ParkedTrailer;
+  /**
+   * The walk-round at the coupling is part of the exercise: the jaw starts closed, the eye `eyeLow` m below
+   * it, and a driver's run reaches the target only with no step skipped. Needs `parkedTrailer`.
+   */
+  readonly procedure?: { readonly eyeLow: number };
   readonly target: TargetZone;
   readonly tolerances: Tolerances;
   readonly waypoint: Vec2 | null;
@@ -68,9 +74,14 @@ export type RunResult = {
   readonly einweiser?: EinweiserResult;
   /**
    * Present exactly for an exercise with a parked trailer: the fastest approach a coupling closed at (m/s),
-   * null if none did, and whether the run ended with the trailer uncoupled and the truck driven away.
+   * null if none did, whether the run ended with the trailer uncoupled and the truck driven away, and the
+   * walk-round steps skipped before towing off.
    */
-  readonly coupling?: { readonly speed: number | null; readonly left: boolean };
+  readonly coupling?: {
+    readonly speed: number | null;
+    readonly left: boolean;
+    readonly faults: CouplingFaults;
+  };
 };
 export type BestResults = Readonly<Record<string, RunResult>>;
 export const ROLES = ['driver', 'einweiser'] as const;
@@ -91,7 +102,7 @@ export type EinweiserTrack = {
   readonly signs: readonly { readonly step: number; readonly sign: SignId | null }[];
 };
 export type InputLog = {
-  readonly version: 4;
+  readonly version: 5;
   readonly role: Role;
   /** Present exactly when `role` is `'einweiser'`. */
   readonly einweiser?: EinweiserTrack;
