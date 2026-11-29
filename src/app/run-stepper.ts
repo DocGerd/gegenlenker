@@ -42,6 +42,7 @@ export function createRunStepper(
   let snapshot = sim.snapshot();
   let reached = false;
   let runOver = false;
+  let ended = false;
   // Sticky over aid toggles; only sim steps after the first driving input with an aid on count.
   let assisted = false;
   let startTime: number | null = null;
@@ -64,12 +65,14 @@ export function createRunStepper(
           // an Einweiser run ends only on a stop in the target after a recognised Halt
           reached = tracker.update(snapshot) && (hooks?.halted() ?? true);
           // render this final snapshot first; the next frame exits, so the HUD's last time is the result time
-          if (reached) break;
+          // a step skipped at tow-off ends a procedure run unreached, for immediate feedback
+          ended = tracker.ended(snapshot);
+          if (reached || ended) break;
         }
       }
       return snapshot;
     },
-    over: () => reached || runOver,
+    over: () => reached || ended || runOver,
     runOver: () => runOver,
     startTime: () => startTime,
     result: (exercise, truckId, trailerId, lighting, mirrorsOnly) =>

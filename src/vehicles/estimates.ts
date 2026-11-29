@@ -5,6 +5,7 @@ const UNITS: Readonly<Record<string, string>> = {
   couplingLimit: '°',
   turntableLimit: '°',
   catchAngle: '°',
+  friction: '',
   lockToLockTurns: 'turns',
   maxRate: 'turns/s',
   rearAxleCount: '',

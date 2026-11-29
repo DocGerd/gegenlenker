@@ -58,7 +58,7 @@ function stoppedInTarget(s: SimSnapshot, exercise: ExerciseDefinition): boolean 
  * `inside`: stopping now ends the run, or in a coupling run leaves the trailer there to uncouple. A coupling
  * run cues only once coupled, and again once the truck has driven away from the uncoupled trailer; guided
  * by the Einweiser, only while coupled, and stopping coupled inside ends it. A procedure run that skipped a
- * step can no longer reach the target, and cues nothing.
+ * step can no longer reach the target: it ends at tow-off (`RunTracker.ended`) and cues nothing.
  */
 export type GoalState = 'away' | 'outside' | 'inside';
 
@@ -72,6 +72,8 @@ export type GoalCue = {
 
 export type RunTracker = {
   update(s: SimSnapshot): boolean;
+  /** The run is over short of the target: a driver's procedure run towed off with a walk-round step skipped. */
+  ended(s: SimSnapshot): boolean;
   goal(s: SimSnapshot): GoalState;
   goalCue(s: SimSnapshot): GoalCue;
   waypointVisited(): boolean;
@@ -127,6 +129,7 @@ export function createRunTracker(exercise: ExerciseDefinition, role: Role = 'dri
       }
       return waypointVisited && left(s) && stoppedInTarget(s, exercise);
     },
+    ended: skipped,
     goal: (s) => cue(s).state,
     goalCue: cue,
     waypointVisited: () => waypointVisited,

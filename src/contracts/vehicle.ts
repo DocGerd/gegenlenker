@@ -41,6 +41,7 @@ export type TruckSpec = {
     readonly mouthHeight: Param;
     readonly mouthToPin: Param; // funnel lip → pin, along the jaw
     readonly catchAngle: Param;
+    readonly friction: Param; // μ of the greased jaw wall on the eye; its angle atan(μ) is the margin inside the wall's limit
     readonly height: Param; // jaw centre above the road
   };
   readonly turningRadius: Param; // outer front wheel, full lock

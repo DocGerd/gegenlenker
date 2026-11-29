@@ -10,7 +10,7 @@ export const SIM_REVISION = 2;
 
 // Bump when the coupling's catch, funnel, strikes or walk-round steps change behaviour: only runs that
 // couple hash it (`jaw`), so every other stored run is kept.
-export const COUPLING_REVISION = 2;
+export const COUPLING_REVISION = 3;
 
 /** What `JSON.stringify` keeps as is: a `Set`, a function or `undefined` would hash as `{}` or not at all. */
 export type JsonData =
