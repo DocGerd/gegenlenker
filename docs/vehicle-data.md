@@ -23,8 +23,6 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | MAN LE 18.280 | frontTrack | 1950 mm | typical for the vehicle class, no source found |
 | MAN LE 18.280 | rearTrack | 1800 mm | typical for the vehicle class, no source found |
 | MAN LE 18.280 | couplingOffset | 1250 mm | frame end plus coupling crossmember, no source found |
-| MAN LE 18.280 | jaw.catchWidth | 50 mm | catch of an automatic drawbar coupling, kept tight enough that the frame end clears the drawbar inside it; no source found |
-| MAN LE 18.280 | jaw.catchAngle | 6 ° | catch of an automatic drawbar coupling, kept tight enough that the frame end clears the drawbar inside it; no source found |
 | MAN LE 18.280 | coupling.catchAngle | 50 ° | UN R55 annex 7 1.3.4 requires coupling at 50° horizontally; taken as the cap, not a measured limit |
 | MAN LE 18.280 | coupling.height | 900 mm | jaw centre of the render model, inside the drawbar eye height range of UN R55 (released drawbar at least 200 mm above ground); no source found |
 | MAN LE 18.280 | frameTop | 1100 mm | chassis top and cab floor of the render model; no source found |
@@ -65,8 +63,6 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | Mercedes-Benz Arocs 1835 AK | frontTrack | 2050 mm | typical for the vehicle class, no source found |
 | Mercedes-Benz Arocs 1835 AK | rearTrack | 1850 mm | typical for the vehicle class, no source found |
 | Mercedes-Benz Arocs 1835 AK | couplingOffset | 1500 mm | frame end plus coupling crossmember, no source found |
-| Mercedes-Benz Arocs 1835 AK | jaw.catchWidth | 50 mm | catch of an automatic drawbar coupling, kept tight enough that the frame end clears the drawbar inside it; no source found |
-| Mercedes-Benz Arocs 1835 AK | jaw.catchAngle | 6 ° | catch of an automatic drawbar coupling, kept tight enough that the frame end clears the drawbar inside it; no source found |
 | Mercedes-Benz Arocs 1835 AK | coupling.catchAngle | 50 ° | UN R55 annex 7 1.3.4 requires coupling at 50° horizontally; taken as the cap, not a measured limit |
 | Mercedes-Benz Arocs 1835 AK | coupling.height | 900 mm | jaw centre of the render model, inside the drawbar eye height range of UN R55 (released drawbar at least 200 mm above ground); no source found |
 | Mercedes-Benz Arocs 1835 AK | frameTop | 1100 mm | chassis top and cab floor of the render model; no source found |

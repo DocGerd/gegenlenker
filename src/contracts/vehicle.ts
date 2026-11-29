@@ -35,8 +35,6 @@ export type TruckSpec = {
   readonly frontTrack: Param;
   readonly rearTrack: Param;
   readonly couplingOffset: Param; // rear axle → coupling pin, rearward
-  /** How far off the jaw's axis, either side, and at what angle to it the drawbar eye still couples. */
-  readonly jaw: { readonly catchWidth: Param; readonly catchAngle: Param };
   /** The automatic coupling: funnel mouth, its lip to the pin, the angle cap and the jaw height. */
   readonly coupling: {
     readonly mouthWidth: Param;

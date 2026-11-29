@@ -66,12 +66,21 @@ export type FaultLine = {
   readonly fault: EinweiserFault;
   readonly count: number;
   readonly basis: FaultBasis;
+  /** The `inPath` incidents of the uncoupled approach to the eye. */
+  readonly coupling?: true;
 };
 
-/** One line per fault kind, in contract order, zero counts included; in a run that `couples`, `inPath` cites §40(2). */
+/**
+ * One line per fault kind, in contract order, zero counts included; in a run that `couples`, `inPath` splits
+ * into the uncoupled approach to the eye, which §40(2) covers, and the rest.
+ */
 export const faultLines = (e: EinweiserResult, couples = false): readonly FaultLine[] =>
-  EINWEISER_FAULTS.map((fault) => ({
-    fault,
-    count: e.faults[fault],
-    basis: couples && fault === 'inPath' ? 'dguv70Coupling' : FAULT_BASIS[fault],
-  }));
+  EINWEISER_FAULTS.flatMap((fault): FaultLine[] => {
+    const line = { fault, count: e.faults[fault], basis: FAULT_BASIS[fault] };
+    if (!couples || fault !== 'inPath') return [line];
+    const approach = e.inPathCoupling ?? 0;
+    return [
+      { fault, count: approach, basis: 'dguv70Coupling', coupling: true },
+      { ...line, count: line.count - approach },
+    ];
+  });

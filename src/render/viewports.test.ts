@@ -587,6 +587,18 @@ const MESSAGE_WORD_PX: Readonly<Record<string, number>> = {
   'wählen,': 51,
   zu: 16,
   '–': 8,
+  // the eye's strikes
+  Drawbar: 58,
+  eye: 24,
+  too: 22,
+  high: 29,
+  low: 24,
+  closed: 45,
+  Zugöse: 49,
+  hoch: 32,
+  tief: 24,
+  Kupplung: 64,
+  geschlossen: 85,
   '·': 3,
   // the sight cue's
   Sight: 35,

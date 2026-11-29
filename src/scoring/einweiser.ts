@@ -65,12 +65,17 @@ export function createEinweiserTracker(g: SightGeometry, contacts: ContactQuery)
   let previousSign: SignId | null = null;
   let previousHeld: Pose2 | null = null;
   let warnedFor = 0;
+  let couples = false;
+  let inPathCoupling = 0;
 
   return {
     update({ before: s, after, held, moved, sign, inSight, reading }) {
       const moving = Math.abs(s.speed) > STOPPED_SPEED;
       if (moving && runOver(g.params, s, held, moved)) over = true;
+      couples ||= s.hitch !== undefined;
+      const counted = faults.inPath;
       flag('inPath', moving && inPath(g, s, held));
+      if (faults.inPath > counted && s.hitch?.coupled === false) inPathCoupling += 1;
       flag('tooClose', moving && clearance(g.params, s, held) < TOO_CLOSE);
       flag('outOfSight', reading.kind === 'lost' && s.speed !== 0);
       flag('signOutOfSight', signOutOfSight(previousSign, sign, inSight));
@@ -105,7 +110,12 @@ export function createEinweiserTracker(g: SightGeometry, contacts: ContactQuery)
     },
     runOver: () => over,
     halted: () => halted,
-    result: () => ({ runOver: over, faults: { ...faults }, walkedBackwards: backwards }),
+    result: () => ({
+      runOver: over,
+      faults: { ...faults },
+      ...(couples ? { inPathCoupling } : {}),
+      walkedBackwards: backwards,
+    }),
   };
 }
 

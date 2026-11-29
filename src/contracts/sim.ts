@@ -20,34 +20,63 @@ export type Obb = {
   readonly heading: number;
 };
 export type BodyFootprint = { readonly body: BodyId; readonly obb: Obb };
+/** The drawbar eye meeting the coupling where it cannot enter: above or below the funnel mouth, or the jaw shut. */
+export type Strike = 'eyeHigh' | 'eyeLow' | 'jawClosed';
 /** `obstacleId` 'self': truck against trailer body. `point` is where the boxes overlap, on the ground. */
 export type SimContact = {
   readonly body: BodyId;
   readonly obstacleId: string;
   readonly point: Vec2;
+  /** The eye struck the coupling. */
+  readonly strike?: Strike;
 };
 export type ContactQuery = (bodies: readonly BodyFootprint[]) => SimContact | null;
-/** How far off the drawbar eye may meet the jaw and still couple: metres either side, radians. */
-export type JawCatch = { readonly width: number; readonly angle: number };
+/** The automatic coupling's funnel as it catches a drawbar eye (`resolveCoupling`), in the truck's frame: metres, radians. */
+export type JawCatch = {
+  /** Either side of the jaw's axis, how far off the eye's centre may enter the mouth; the funnel narrows to the pin. */
+  readonly width: number;
+  /** The most the truck's heading may differ from the drawbar's as the eye enters the mouth. */
+  readonly angle: number;
+  /** From the mouth to the pin, along the jaw. */
+  readonly depth: number;
+  /** The jaw's centre above the road. */
+  readonly height: number;
+  /** Above and below `height`, how far off the eye's centre may enter the mouth. */
+  readonly rise: number;
+  /** The drawbar behind the eye that enters the funnel: the truck's box does not meet it. */
+  readonly shank: number;
+};
 /** A trailer standing uncoupled: its drawbar eye, the drawbar's heading toward it, and the turntable angle (drawbar − trailer heading). */
 export type ParkedTrailer = {
   readonly eye: Vec2;
   readonly heading: number;
   readonly turntable: number;
+  /** The eye above the road; absent, at the jaw's height. */
+  readonly eyeHeight?: number;
 };
 export type StartState = {
   readonly truck: Pose2;
   readonly couplingAngle?: number;
   readonly turntableAngle?: number;
-  /** The truck starts uncoupled from this trailer; ignored solo. */
-  readonly parked?: { readonly trailer: ParkedTrailer; readonly jaw: JawCatch };
+  /** The truck starts uncoupled from this trailer, its jaw open unless `jawOpen` is false; ignored solo. */
+  readonly parked?: {
+    readonly trailer: ParkedTrailer;
+    readonly jaw: JawCatch;
+    readonly jawOpen?: boolean;
+  };
 };
 /** Present exactly in a run that starts with a parked trailer. */
 export type HitchState = {
   readonly coupled: boolean;
   /** The drawbar eye; coupled, the coupling point. */
   readonly eye: Vec2;
-  /** The fastest approach a coupling closed at (m/s); null before the first. */
+  /** The eye above the road: coupled, and once uncoupled, the jaw's height. */
+  readonly eyeHeight: number;
+  /** Open, the jaw takes an eye; coupled, it is closed on one. */
+  readonly jawOpen: boolean;
+  /** What the eye struck, while that blocks the truck. */
+  readonly strike: Strike | null;
+  /** The fastest a coupling closed at (m/s), axially: the jaw's approach along the drawbar; null before the first. */
   readonly couplingSpeed: number | null;
 };
 /**

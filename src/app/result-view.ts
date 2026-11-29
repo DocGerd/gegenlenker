@@ -149,8 +149,8 @@ function einweiserSection(e: EinweiserResult, couples: boolean): HTMLElement {
   heading.id = 'result-einweiser-title';
   const values = element('dl', 'result-values');
   values.append(
-    ...faultLines(e, couples).map(({ fault, count, basis }) =>
-      row(FAULT_LABEL[fault], formatNumber(count, 0), {
+    ...faultLines(e, couples).map(({ fault, count, basis, coupling }) =>
+      row(coupling === true ? 'faultInPathCoupling' : FAULT_LABEL[fault], formatNumber(count, 0), {
         basis: BASIS_LABEL[basis],
         bad: count > 0,
       }),

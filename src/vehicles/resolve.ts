@@ -1,4 +1,5 @@
 import type { JawCatch } from '../contracts/sim';
+import { DRAWBAR_WIDTH } from '../sim/constants';
 import type {
   RigParams,
   TrailerSpec,
@@ -49,8 +50,41 @@ export function resolveCombination(truck: TruckSpec, trailer: TrailerSpec): Vehi
 export const resolveRig = (truck: TruckSpec, trailer: TrailerSpec | null): RigParams =>
   trailer === null ? resolveTruck(truck) : resolveCombination(truck, trailer);
 
-/** Outside `TruckParams`, which every run's fingerprint hashes: only runs that couple hash it. */
-export const resolveJaw = (truck: TruckSpec): JawCatch => ({
-  width: m(truck.jaw.catchWidth.value),
-  angle: rad(truck.jaw.catchAngle.value),
-});
+/**
+ * The coupling angle at which the drawbar's box, from `shank` behind the eye at the pin, meets the frame
+ * end `overhang` ahead of the pin: its near corner swings forward as `half` sin φ − `shank` cos φ.
+ */
+export const frameEndLimit = (overhang: number, shank: number, half = DRAWBAR_WIDTH / 2): number =>
+  Math.asin(Math.min(1, overhang / Math.hypot(half, shank))) + Math.atan2(shank, half);
+
+/** How far the catch angle stays inside the funnel wall's limit: near it the wall swings the drawbar many times faster than the truck closes. */
+const WALL_MARGIN = rad(5);
+
+/**
+ * Outside `TruckParams`, which every run's fingerprint hashes: only runs that couple hash it. The catch
+ * angle keeps three limits: the cap and the frame end's, each less the yaw the funnel adds guiding the
+ * eye onto the axis, and the wall's, beyond which the far wall swings an eye off the axis out of the
+ * funnel instead of in.
+ */
+export function resolveCoupling(truck: TruckSpec, trailer: TrailerSpec): JawCatch {
+  const { coupling } = truck;
+  const { eye } = trailer;
+  const width = m(coupling.mouthWidth.value - eye.width.value) / 2;
+  const depth = m(coupling.mouthToPin.value);
+  const shank = m(eye.shank.value);
+  const overhang = m(truck.couplingOffset.value - truck.rearOverhang.value);
+  const wall = Math.atan2(depth, width);
+  const yaw = width / (m(trailer.drawbar.value) * Math.cos(wall));
+  return {
+    width,
+    angle: Math.min(
+      rad(coupling.catchAngle.value) - yaw,
+      frameEndLimit(overhang, shank) - yaw,
+      wall - WALL_MARGIN,
+    ),
+    depth,
+    height: m(coupling.height.value),
+    rise: m(coupling.mouthHeight.value - eye.thickness.value) / 2,
+    shank,
+  };
+}

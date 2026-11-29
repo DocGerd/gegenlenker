@@ -105,6 +105,8 @@ export type EinweiserResult = {
   /** The vehicle hit him: the run ended at once, not reached. */
   readonly runOver: boolean;
   readonly faults: Readonly<Record<EinweiserFault, number>>;
+  /** Of `faults.inPath`, those begun while the truck backed onto the eye uncoupled; present in a run that couples. */
+  readonly inPathCoupling?: number;
   /** He walked backwards while the vehicle moved: an advisory note, not a fault. */
   readonly walkedBackwards: boolean;
 };

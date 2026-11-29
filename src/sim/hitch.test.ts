@@ -2,29 +2,41 @@ import { describe, expect, it } from 'vitest';
 import type {
   ContactQuery,
   ControlVector,
+  JawCatch,
   ParkedTrailer,
   Simulation,
   SimSnapshot,
   StartState,
 } from '../contracts/sim';
 import type { VehicleParams } from '../contracts/vehicle';
-import { resolveCombination, resolveJaw } from '../vehicles/resolve';
-import { trailers, trucks } from '../vehicles/registry';
+import { frameEndLimit, resolveCombination, resolveCoupling } from '../vehicles/resolve';
+import { trailers, truckById, trucks } from '../vehicles/registry';
+import { estimate } from '../vehicles/sources';
 import { wrapAngle } from './angle';
 import { createContactQuery, obbOverlap } from './collision';
-import { DRAWBAR_WIDTH, DT, V_MAX } from './constants';
-import { drawnFootprints, drivenRig, drivenView, jawOffset, linedUp, truckOnly } from './hitch';
+import { DT, V_MAX } from './constants';
+import { bodyFootprints } from './geometry';
+import {
+  drivenRig,
+  drivenView,
+  funnelOffset,
+  guided,
+  jawOffset,
+  linedUp,
+  truckOnly,
+} from './hitch';
 import { predictCombination } from './predict';
 import { createSimulation } from './simulation';
 
 const CAP = 20_000;
+const DEG = Math.PI / 180;
 const noContacts: ContactQuery = () => null;
 const PARKED: ParkedTrailer = { eye: { x: 0, y: 0 }, heading: 0, turntable: 0 };
 const pairs = trucks.flatMap((truck) =>
   trailers.map((trailer) => ({
     name: `${truck.id} + ${trailer.id}`,
     p: resolveCombination(truck, trailer),
-    jaw: resolveJaw(truck),
+    jaw: resolveCoupling(truck, trailer),
   })),
 );
 
@@ -36,43 +48,61 @@ const ctl = (c: Partial<ControlVector>): ControlVector => ({
   ...c,
 });
 
-/** The truck straight at `angle` to the drawbar, its jaw `gap` m ahead of the eye on a line meeting it `lateral` m to the left. */
+/** The truck straight at `angle` to the drawbar, its pin `gap` m short of the eye along its axis, the eye `lateral` m to its left. */
 function approach(p: VehicleParams, lateral: number, angle: number, gap = 1): StartState['truck'] {
-  const jaw = { x: gap, y: lateral + gap * Math.tan(angle) };
-  return {
-    x: jaw.x + p.couplingOffset * Math.cos(angle),
-    y: jaw.y + p.couplingOffset * Math.sin(angle),
-    heading: angle,
-  };
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  const pin = { x: gap * c + lateral * s, y: gap * s - lateral * c };
+  return { x: pin.x + p.couplingOffset * c, y: pin.y + p.couplingOffset * s, heading: angle };
 }
 
 function parkedSim(
   p: VehicleParams,
-  jaw: ReturnType<typeof resolveJaw>,
+  jaw: JawCatch,
   truck: StartState['truck'],
   contacts = noContacts,
+  parked: Partial<NonNullable<StartState['parked']>> = {},
 ): Simulation {
-  return createSimulation(p, { truck, parked: { trailer: PARKED, jaw } }, contacts);
+  return createSimulation(p, { truck, parked: { trailer: PARKED, jaw, ...parked } }, contacts);
 }
 
-/** Reverses at `lever` until coupled, blocked or `limit` m past the eye. */
-function reverse(sim: Simulation, lever: number, limit = 1): SimSnapshot {
+/** The eye against the truck's pin. */
+const offset = (s: SimSnapshot): { depth: number; lateral: number } =>
+  funnelOffset(s.coupling, s.truck.heading, s.hitch?.eye ?? s.coupling);
+
+/** Reverses at `lever` until coupled, blocked or `limit` m past the eye; `each` sees every snapshot. */
+function reverse(
+  sim: Simulation,
+  lever: number,
+  limit = 1,
+  each: (s: SimSnapshot) => void = () => undefined,
+): SimSnapshot {
   let s = sim.snapshot();
   for (let i = 0; i < CAP && s.hitch?.coupled === false && s.blocked === null; i++) {
     s = sim.step(ctl({ gear: 'R', lever }));
-    if (s.coupling.x < -limit) break;
+    each(s);
+    if (offset(s).depth < -limit) break;
   }
   return s;
 }
 
-/** The coupling angle beyond which a stopped truck's frame end stands over the drawbar: the jaw's clearance behind it against the drawbar's half width. */
-const overAngle = (p: VehicleParams): number =>
-  Math.asin((p.couplingOffset - p.truckRear) / (DRAWBAR_WIDTH / 2));
+/** The truck's box and the drawbar's from its shank back, which the truck's box meets. */
+function frameEndAndAFrame(p: VehicleParams, jaw: JawCatch, s: SimSnapshot) {
+  const eye = s.hitch?.eye ?? s.coupling;
+  const h = s.dolly.heading;
+  const shankEnd = { x: eye.x - jaw.shank * Math.cos(h), y: eye.y - jaw.shank * Math.sin(h) };
+  const [truck, drawbar] = ['truck', 'drawbar'].map((body) => {
+    const part = bodyFootprints(p, { ...s, coupling: shankEnd }).find((b) => b.body === body);
+    if (part === undefined) throw new Error(`no ${body} footprint`);
+    return part.obb;
+  });
+  if (truck === undefined || drawbar === undefined) throw new Error('no footprints');
+  return { truck, drawbar };
+}
 
 /** Couples straight, tows at full left lock to `angle` (rad) between truck and drawbar, stops and uncouples. */
 function uncoupleAt(
   p: VehicleParams,
-  jaw: ReturnType<typeof resolveJaw>,
+  jaw: JawCatch,
   angle: number,
 ): { sim: Simulation; s: SimSnapshot } {
   const sim = parkedSim(p, jaw, approach(p, 0, 0, 1));
@@ -95,43 +125,113 @@ describe.each(pairs)('$name', ({ p, jaw }) => {
       before.trailer,
       before.trailerRear,
     ]);
-    expect(s.hitch).toEqual({ coupled: false, eye: PARKED.eye, couplingSpeed: null });
+    expect(s.hitch).toEqual({
+      coupled: false,
+      eye: PARKED.eye,
+      eyeHeight: jaw.height,
+      jawOpen: true,
+      strike: null,
+      couplingSpeed: null,
+    });
     expect(s.dolly.x).toBeCloseTo(-p.drawbar, 12);
   });
 
-  // Inside the catch the jaw meets the eye before the frame end meets the drawbar.
+  // Inside the catch the eye enters the funnel before the frame end meets the drawbar behind its shank.
   it.each([
-    [1, 1],
-    [1, -1],
-    [-1, 1],
-    [-1, -1],
-  ])('couples at the corner of the catch (%i, %i), clean', (side, turn) => {
+    [1, 1, 0.2],
+    [1, -1, 0.2],
+    [-1, 1, 0.2],
+    [-1, -1, 0.2],
+    [1, 1, 1],
+    [1, -1, 1],
+    [-1, 1, 1],
+    [-1, -1, 1],
+  ])('couples at the corner of the catch (%i, %i) at lever %d, clean', (side, turn, lever) => {
     const sim = parkedSim(p, jaw, approach(p, 0.95 * side * jaw.width, 0.95 * turn * jaw.angle));
     const parked = sim.snapshot();
-    const s = reverse(sim, 0.2);
+    const s = reverse(sim, lever);
     expect(s.hitch?.coupled).toBe(true);
     expect(s.contacts).toBe(0);
     expect(s.speed).toBe(0);
-    // the drawbar swung about the turntable onto the jaw; the trailer kept its heading and its turntable moved at most a step
+    // the coupled angle grew by at most the funnel's yaw
+    expect(Math.abs(s.couplingAngle)).toBeLessThan(
+      0.95 * jaw.angle + jaw.width / (p.drawbar * Math.cos(jaw.angle)),
+    );
+    // the funnel swung the drawbar about the turntable onto the jaw; the trailer kept its heading and its turntable moved at most a step
     expect(s.trailer.heading).toBe(parked.trailer.heading);
     expect(Math.hypot(s.dolly.x - parked.dolly.x, s.dolly.y - parked.dolly.y)).toBeLessThanOrEqual(
       V_MAX * DT + 1e-3,
     );
     expect(Math.abs(wrapAngle(s.dolly.heading - PARKED.heading))).toBeLessThan(
-      (1.01 * jaw.width) / p.drawbar,
+      (1.01 * jaw.width) / (p.drawbar * Math.cos(jaw.angle)),
     );
   });
 
   it.each([
-    ['beside the catch', 1.2, 0],
-    ['at an angle beyond it', 0, 1.3],
-  ])('misses %s: the truck meets the drawbar', (_, lateral, angle) => {
+    ['beside the catch', 1.05, 0],
+    ['at an angle beyond it', 0, 1.05],
+  ])('misses %s: the eye meets the funnel at its mouth', (_, lateral, angle) => {
     const sim = parkedSim(p, jaw, approach(p, lateral * jaw.width, angle * jaw.angle));
     const s = reverse(sim, 0.2);
-    expect(s.hitch?.coupled).toBe(false);
+    expect(s.hitch).toMatchObject({ coupled: false, strike: null });
     expect(s.blocked).toBe('contact');
     expect(s.contact).toMatchObject({ body: 'drawbar', self: true });
     expect(s.contacts).toBe(1);
+    const { depth } = offset(s);
+    expect(depth).toBeGreaterThan(jaw.depth);
+    expect(depth).toBeLessThan(jaw.depth + V_MAX * DT);
+  });
+
+  it.each([-1, 1])(
+    'guides an eye entering off the axis (side %i) along the wall onto the pin',
+    (side) => {
+      const sim = parkedSim(p, jaw, approach(p, 0.9 * side * jaw.width, 0.5 * jaw.angle));
+      let inside = 0;
+      const s = reverse(sim, 0.2, 1, (at) => {
+        const { depth, lateral } = offset(at);
+        if (at.hitch?.coupled !== false || depth <= 0 || depth > jaw.depth) return;
+        inside += 1;
+        expect(Math.abs(lateral)).toBeLessThanOrEqual((jaw.width * depth) / jaw.depth + 1e-9);
+      });
+      expect(inside).toBeGreaterThan(10);
+      expect(s.hitch?.coupled).toBe(true);
+      expect(s.contacts).toBe(0);
+    },
+  );
+
+  it.each([
+    ['too high', 1, 'eyeHigh'],
+    ['too low', -1, 'eyeLow'],
+  ] as const)('strikes an eye %s at the mouth, and takes one just inside', (_, sign, strike) => {
+    const at = (rise: number) =>
+      reverse(
+        parkedSim(p, jaw, approach(p, 0, 0), noContacts, {
+          trailer: { ...PARKED, eyeHeight: jaw.height + sign * rise * jaw.rise },
+        }),
+        0.2,
+      );
+    const s = at(1.05);
+    expect(s.hitch).toMatchObject({ coupled: false, strike });
+    expect(s.blocked).toBe('contact');
+    expect(s.contact).toMatchObject({ body: 'drawbar', self: true });
+    expect(s.contacts).toBe(1);
+    expect(offset(s).depth).toBeGreaterThan(jaw.depth);
+    expect(offset(s).depth).toBeLessThan(jaw.depth + V_MAX * DT);
+    const taken = at(0.95);
+    expect(taken.hitch).toMatchObject({ coupled: true, eyeHeight: jaw.height, strike: null });
+    expect(taken.contacts).toBe(0);
+  });
+
+  it('strikes the eye on a closed jaw at the pin, and clears it driving off', () => {
+    const sim = parkedSim(p, jaw, approach(p, 0, 0), noContacts, { jawOpen: false });
+    let s = reverse(sim, 0.2);
+    expect(s.hitch).toMatchObject({ coupled: false, jawOpen: false, strike: 'jawClosed' });
+    expect(s.contacts).toBe(1);
+    expect(offset(s).depth).toBeGreaterThan(0);
+    expect(offset(s).depth).toBeLessThan(V_MAX * DT);
+    for (let i = 0; i < 60; i++) s = sim.step(ctl({ lever: 0.2 }));
+    expect(s.blocked).toBeNull();
+    expect(s.hitch?.strike).toBeNull();
   });
 
   it('closes at any approach speed and keeps the fastest', () => {
@@ -141,9 +241,16 @@ describe.each(pairs)('$name', ({ p, jaw }) => {
     expect(s.hitch?.couplingSpeed).toBeGreaterThan(0.9 * V_MAX);
   });
 
+  it('judges the closing rate along the drawbar, not the truck', () => {
+    const angle = 0.9 * jaw.angle;
+    const s = reverse(parkedSim(p, jaw, approach(p, 0, angle, 3)), 1);
+    expect(s.hitch?.coupled).toBe(true);
+    expect(s.hitch?.couplingSpeed).toBeCloseTo(V_MAX * Math.cos(angle), 6);
+  });
+
   it('uncouples only at a standstill, and couples again on reversing', () => {
     const sim = parkedSim(p, jaw, approach(p, 0, 0, 1));
-    reverse(sim, 0.2);
+    expect(reverse(sim, 0.2).hitch).toMatchObject({ coupled: true, jawOpen: false });
     let s = sim.step(ctl({ gear: 'D', lever: 0.5 }));
     for (let i = 0; i < 60; i++) s = sim.step(ctl({ gear: 'D', lever: 0.5 }));
     expect(s.speed).toBeGreaterThan(0);
@@ -151,7 +258,8 @@ describe.each(pairs)('$name', ({ p, jaw }) => {
     expect(s.hitch?.coupled).toBe(true);
     for (let i = 0; i < 120 && s.speed !== 0; i++) s = sim.step(ctl({ brake: true }));
     s = sim.step(ctl({ brake: true, uncouple: true }));
-    expect(s.hitch?.coupled).toBe(false);
+    // opened to leave the eye, which stays at the jaw's height
+    expect(s.hitch).toMatchObject({ coupled: false, jawOpen: true, eyeHeight: jaw.height });
     expect(s.control.uncouple).toBe(true);
     const dropped = s.trailer;
     for (let i = 0; i < 200; i++) s = sim.step(ctl({ gear: 'D', lever: 0.5 }));
@@ -175,40 +283,64 @@ describe.each(pairs)('$name', ({ p, jaw }) => {
     expect(s.contact).toMatchObject({ body: 'drawbar', self: true });
   });
 
-  // Arocs about 12.5°, MAN about 30°: beyond it the frame end stands over the drawbar it drops.
-  it.each([20, Math.ceil((overAngle(p) * 180) / Math.PI) + 2])(
-    'uncouples at %i° and drives off; the drawbar counts once the truck is clear of it',
-    (degrees) => {
-      const angle = (degrees * Math.PI) / 180;
-      const { sim, s: uncoupled } = uncoupleAt(p, jaw, angle);
-      let s = uncoupled;
-      expect(s.hitch?.coupled).toBe(false);
-      expect(Math.abs(s.couplingAngle)).toBeGreaterThanOrEqual(angle);
-      const [truck, drawbar] = ['truck', 'drawbar'].map((body) => {
-        const part = drawnFootprints(p, s).find((b) => b.body === body);
-        if (part === undefined) throw new Error(`no ${body} footprint`);
-        return part.obb;
-      });
-      if (truck === undefined || drawbar === undefined) throw new Error('no footprints');
-      expect(obbOverlap(truck, drawbar)).toBe(angle > overAngle(p));
-      const dropped = s.coupling;
-      for (let i = 0; i < 300; i++) s = sim.step(ctl({ lever: 0.5, steer: 1 }));
-      expect(s.blocked).toBeNull();
-      expect(Math.hypot(s.coupling.x - dropped.x, s.coupling.y - dropped.y)).toBeGreaterThan(2);
-      expect([s.contacts, s.jackknifes]).toEqual([0, 0]);
-      // back along the same arc
-      for (let i = 0; i < CAP && s.blocked === null; i++)
-        s = sim.step(ctl({ gear: 'R', lever: 0.2, steer: 1 }));
-      expect(s.contact).toMatchObject({ body: 'drawbar', self: true });
-      expect(s.contacts).toBe(1);
-    },
-  );
+  it('uncouples at 20° and drives off, then couples again back along the same arc', () => {
+    const { sim, s: uncoupled } = uncoupleAt(p, jaw, 20 * DEG);
+    let s = uncoupled;
+    expect(s.hitch?.coupled).toBe(false);
+    const dropped = s.coupling;
+    for (let i = 0; i < 300; i++) s = sim.step(ctl({ lever: 0.5, steer: 1 }));
+    expect(s.blocked).toBeNull();
+    expect(Math.hypot(s.coupling.x - dropped.x, s.coupling.y - dropped.y)).toBeGreaterThan(2);
+    for (let i = 0; i < CAP && s.hitch?.coupled === false && s.blocked === null; i++)
+      s = sim.step(ctl({ gear: 'R', lever: 0.2, steer: 1 }));
+    expect(s.hitch?.coupled).toBe(true);
+    expect([s.contacts, s.jackknifes]).toEqual([0, 0]);
+  });
 
-  it('the predicted path of a truck reversing over the drawbar it dropped runs on to the trailer, as the sim lets it', () => {
-    const { s } = uncoupleAt(p, jaw, overAngle(p) + (2 * Math.PI) / 180);
-    const back = { ...s, control: { ...s.control, gear: 'R' as const } };
-    const rig = drivenRig(p, back, noContacts, jaw);
-    expect(predictCombination(rig.params, back, rig.contacts).blockedAt).toBeGreaterThan(0.5);
+  // Arocs about 65°, MAN about 74°: beyond it the frame end stands over the drawbar it drops.
+  it("left beyond the frame end's limit, drives off; the drawbar counts once the truck is clear of it", () => {
+    const limit = frameEndLimit(p.couplingOffset - p.truckRear, jaw.shank);
+    const sim = parkedSim(p, jaw, approach(p, 0, limit + 2 * DEG, 0));
+    let s = sim.snapshot();
+    const { truck, drawbar } = frameEndAndAFrame(p, jaw, s);
+    expect(obbOverlap(truck, drawbar)).toBe(true);
+    const dropped = s.coupling;
+    for (let i = 0; i < 300; i++) s = sim.step(ctl({ lever: 0.5, steer: 1 }));
+    expect(s.blocked).toBeNull();
+    expect(Math.hypot(s.coupling.x - dropped.x, s.coupling.y - dropped.y)).toBeGreaterThan(2);
+    expect([s.contacts, s.jackknifes]).toEqual([0, 0]);
+    // back along the same arc
+    for (let i = 0; i < CAP && s.blocked === null; i++)
+      s = sim.step(ctl({ gear: 'R', lever: 0.2, steer: 1 }));
+    expect(s.contact).toMatchObject({ body: 'drawbar', self: true });
+    expect(s.contacts).toBe(1);
+  });
+
+  it('couples again at once onto an eye it left in the jaw beyond the catch angle, as predicted', () => {
+    const sim = parkedSim(p, jaw, approach(p, 0, jaw.angle + 5 * DEG, 0));
+    const at = { ...sim.snapshot(), control: ctl({ gear: 'R', lever: 0.2 }) };
+    expect(drivenRig(p, at, noContacts, jaw).reach).toBeCloseTo(0, 9);
+    const back = sim.step(ctl({ gear: 'R', lever: 0.2 }));
+    expect(back.hitch?.coupled).toBe(true);
+    expect(back.contacts).toBe(0);
+  });
+
+  // what the aids and the Einweiser read ahead is what the sim then does
+  it.each([0.95, 1.05])('predicts the catch where the sim makes it, at %d of the window', (k) => {
+    for (const [side, turn] of [
+      [1, 0],
+      [0, 1],
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
+    ] as const) {
+      const sim = parkedSim(p, jaw, approach(p, k * side * jaw.width, k * turn * jaw.angle, 3));
+      const first = sim.step(ctl({ gear: 'R', lever: 0.2 }));
+      const reach = drivenRig(p, first, noContacts, jaw).reach;
+      const s = reverse(sim, 0.2);
+      expect(Number.isFinite(reach), `${side}, ${turn}`).toBe(s.hitch?.coupled === true);
+    }
   });
 
   it('views the uncoupled truck as a solo rig, and the coupled rig as it is', () => {
@@ -232,15 +364,16 @@ describe.each(pairs)('$name', ({ p, jaw }) => {
     expect(drivenView(p, joined)).toEqual({ params: p, s: joined });
   });
 
-  it('the parked drawbar blocks the predicted path of a truck reversing past the eye', () => {
-    const sim = parkedSim(p, jaw, approach(p, 1.2 * jaw.width, 0, 3));
+  it('the funnel blocks the predicted path of a truck reversing beside the catch, at its mouth', () => {
+    const sim = parkedSim(p, jaw, approach(p, 1.05 * jaw.width, 0, 3));
     const s = sim.step(ctl({ gear: 'R', lever: 0.2 }));
     const rig = drivenRig(p, s, noContacts, jaw);
     expect(rig.reach).toBe(Infinity);
     const predicted = predictCombination(rig.params, s, rig.contacts);
     expect(predicted.blocked).toBe('contact');
-    expect(predicted.blockedAt).toBeGreaterThan(2.9);
-    expect(predicted.blockedAt).toBeLessThan(3.3);
+    expect(
+      Math.abs((predicted.blockedAt ?? Infinity) - (offset(s).depth - jaw.depth)),
+    ).toBeLessThan(0.01);
     // lined up inside the catch, the path ends at the eye, where it couples, and warns of nothing
     const lined = parkedSim(p, jaw, approach(p, 0.5 * jaw.width, 0, 3));
     const on = lined.step(ctl({ gear: 'R', lever: 0.2 }));
@@ -248,6 +381,12 @@ describe.each(pairs)('$name', ({ p, jaw }) => {
     expect(ahead.reach).toBeCloseTo(3, 2);
     expect(predictCombination(ahead.params, on, ahead.contacts, ahead.reach).blocked).toBeNull();
     expect(predictCombination(ahead.params, on, ahead.contacts).blocked).toBe('contact');
+    // the reach ends at the eye only where the jaw takes it
+    const shut = parkedSim(p, jaw, approach(p, 0, 0, 3), noContacts, { jawOpen: false });
+    const closed = shut.step(ctl({ gear: 'R', lever: 0.2 }));
+    const struck = drivenRig(p, closed, noContacts, jaw);
+    expect(struck.reach).toBe(Infinity);
+    expect(predictCombination(struck.params, closed, struck.contacts).blockedAt).toBeCloseTo(3, 1);
     // coupled, the rig is the whole combination again
     const coupled = parkedSim(p, jaw, approach(p, 0, 0, 0.5));
     const joined = reverse(coupled, 0.2);
@@ -272,12 +411,54 @@ it('drops a turntable stop with the trailer: uncoupled at the stop, the truck dr
   expect(Math.hypot(s.coupling.x - from.x, s.coupling.y - from.y)).toBeGreaterThan(0.5);
 });
 
-it('keeps the catch inside the frame end for every truck, so a clean approach meets no drawbar', () => {
-  for (const truck of trucks) {
-    const jaw = resolveJaw(truck);
-    const clearance = (truck.couplingOffset.value - truck.rearOverhang.value) / 1000;
-    expect((DRAWBAR_WIDTH / 2 + jaw.width) * Math.sin(jaw.angle), truck.id).toBeLessThan(clearance);
-  }
+describe("the frame end's limit", () => {
+  /** The most the funnel yaws the drawbar guiding an eye from the mouth's edge onto the axis. */
+  const yawOf = (p: VehicleParams, jaw: JawCatch): number =>
+    jaw.width / (p.drawbar * Math.cos(jaw.angle));
+
+  it.each(pairs)(
+    '$name: the catch angle and the funnel yaw stay inside it, and an eye at the pin meets the frame end only beyond it',
+    ({ p, jaw }) => {
+      const limit = frameEndLimit(p.couplingOffset - p.truckRear, jaw.shank);
+      expect(jaw.angle + yawOf(p, jaw)).toBeLessThanOrEqual(limit);
+      const overlaps = (angle: number): boolean => {
+        const s = parkedSim(p, jaw, approach(p, 0, angle, 0)).snapshot();
+        const { truck, drawbar } = frameEndAndAFrame(p, jaw, s);
+        return obbOverlap(truck, drawbar);
+      };
+      expect(overlaps(jaw.angle + yawOf(p, jaw))).toBe(false);
+      expect(overlaps(limit - DEG)).toBe(false);
+      expect(overlaps(limit + DEG)).toBe(true);
+    },
+  );
+
+  // a 150 mm shank brings the Arocs' limit (65 mm pin overhang) under the funnel wall's
+  const arocs = truckById('arocs-1835-ak');
+  const [krone] = trailers;
+  if (krone === undefined) throw new Error('no trailer');
+  const short = { ...krone, eye: { ...krone.eye, shank: estimate(150, 'test') } };
+  const p = resolveCombination(arocs, short);
+  const jaw = resolveCoupling(arocs, short);
+
+  it('narrows the catch angle where it binds', () => {
+    const [first] = pairs;
+    expect(jaw.angle).toBeLessThan((first?.jaw.angle ?? 0) - 4 * DEG);
+    expect(jaw.angle + yawOf(p, jaw)).toBeLessThanOrEqual(frameEndLimit(0.065, 0.15) + 1e-12);
+  });
+
+  it.each([
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1],
+  ])('keeps a clean approach at that catch angle (%i, %i) off the drawbar', (side, turn) => {
+    for (const lever of [0.2, 1]) {
+      const sim = parkedSim(p, jaw, approach(p, 0.95 * side * jaw.width, 0.95 * turn * jaw.angle));
+      const s = reverse(sim, lever);
+      expect(s.hitch?.coupled).toBe(true);
+      expect(s.contacts).toBe(0);
+    }
+  });
 });
 
 it('leaves a run without a parked trailer as it was: no hitch in its snapshot', () => {
@@ -291,6 +472,35 @@ it('leaves a run without a parked trailer as it was: no hitch in its snapshot', 
   const s = sim.step(ctl({ lever: 1, uncouple: true }));
   expect('hitch' in s).toBe(false);
   expect(s.control).toEqual({ steer: 0, lever: 1, brake: false, gear: 'D', uncouple: true });
+});
+
+describe('guided', () => {
+  const [pair] = pairs;
+  if (pair === undefined) throw new Error('no pair');
+  const { p, jaw } = pair;
+  // the eye at the origin on a drawbar heading 0
+  const dolly = { x: -p.drawbar, y: 0 };
+  /** The pin of a truck heading `angle` with the eye `depth` behind it and `lateral` to its left. */
+  const pinFor = (angle: number, depth: number, lateral: number) => {
+    const [c, s] = [Math.cos(angle), Math.sin(angle)];
+    return { x: depth * c + lateral * s, y: depth * s - lateral * c, heading: angle };
+  };
+
+  it('lays an eye past the wall onto it', () => {
+    const pin = pinFor(0, 0.06, 0.1);
+    const heading = guided(p, jaw, pin, dolly, 0);
+    if (heading === null) throw new Error('guided expected');
+    const eye = {
+      x: dolly.x + p.drawbar * Math.cos(heading),
+      y: dolly.y + p.drawbar * Math.sin(heading),
+    };
+    const { depth, lateral } = funnelOffset(pin, pin.heading, eye);
+    expect(lateral).toBeCloseTo((jaw.width * depth) / jaw.depth, 9);
+  });
+
+  it('jams an eye the far wall would push back out of the funnel', () => {
+    expect(guided(p, jaw, pinFor(-45 * DEG, 0.06, 0.1), dolly, 0)).toBeNull();
+  });
 });
 
 describe('linedUp', () => {
