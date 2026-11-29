@@ -33,8 +33,12 @@ function scripted(at: (step: number) => ControlVector): ControlSource {
   };
 }
 
-const tracker = (reachedAt: (s: SimSnapshot) => boolean): RunTracker => ({
+const tracker = (
+  reachedAt: (s: SimSnapshot) => boolean,
+  endedAt: (s: SimSnapshot) => boolean = () => false,
+): RunTracker => ({
   update: reachedAt,
+  ended: endedAt,
   goal: () => 'away',
   goalCue: () => ({ state: 'away', distance: 0, positionOk: false, angleOk: false }),
   waypointVisited: () => true,
@@ -127,6 +131,23 @@ describe('reaching the target', () => {
     expect(snapshot.step).toBe(7);
     expect(stepper.over()).toBe(true);
     expect(result().reached).toBe(true);
+  });
+
+  it('ends the run unreached on the step the tracker ends it, drawn before exit', () => {
+    const { stepper, result } = setup(
+      tracker(
+        () => false,
+        (s) => s.step >= 7,
+      ),
+    );
+    const snapshot = stepper.advance(
+      100,
+      scripted(() => DRIVE),
+      false,
+    );
+    expect(snapshot.step).toBe(7);
+    expect(stepper.over()).toBe(true);
+    expect(result().reached).toBe(false);
   });
 
   it('keeps running while the target is not reached', () => {

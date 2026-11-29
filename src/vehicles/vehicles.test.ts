@@ -3,7 +3,8 @@ import { TRAILER_IDS, TRUCK_IDS } from '../contracts/vehicle';
 import type { Param } from '../contracts/vehicle';
 import { trailerAnchors, truckAnchors } from './anchors';
 import { trailerById, trailers, truckById, trucks } from './registry';
-import { maxRoadWheelAngle, resolveCombination } from './resolve';
+import { maxRoadWheelAngle, resolveCombination, resolveCoupling } from './resolve';
+import { estimate } from './sources';
 import { validatePair, validateTrailer, validateTruck } from './validate';
 
 const man = truckById('man-le-18-280');
@@ -105,6 +106,13 @@ describe('resolution', () => {
     });
     expect(p.couplingLimit).toBeCloseTo((80 * Math.PI) / 180, 12);
     expect(p.turntableLimit).toBeCloseTo((85 * Math.PI) / 180, 12);
+  });
+
+  it('keeps the catch angle inside the funnel wall by the jaw friction angle', () => {
+    const wall = Math.atan2(0.126, 0.135);
+    expect(resolveCoupling(man, krone).angle).toBeCloseTo(wall - Math.atan(0.1), 12);
+    const greasy = { ...man, coupling: { ...man.coupling, friction: estimate(0.2, 'test') } };
+    expect(resolveCoupling(greasy, krone).angle).toBeCloseTo(wall - Math.atan(0.2), 12);
   });
 
   it('derives anchors from the data', () => {

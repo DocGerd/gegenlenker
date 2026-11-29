@@ -57,14 +57,12 @@ export const resolveRig = (truck: TruckSpec, trailer: TrailerSpec | null): RigPa
 export const frameEndLimit = (overhang: number, shank: number, half = DRAWBAR_WIDTH / 2): number =>
   Math.asin(Math.min(1, overhang / Math.hypot(half, shank))) + Math.atan2(shank, half);
 
-/** How far the catch angle stays inside the funnel wall's limit: near it the wall swings the drawbar many times faster than the truck closes. */
-const WALL_MARGIN = rad(5);
-
 /**
  * Outside `TruckParams`, which every run's fingerprint hashes: only runs that couple hash it. The catch
  * angle keeps three limits: the cap and the frame end's, each less the yaw the funnel adds guiding the
  * eye onto the axis, and the wall's, beyond which the far wall swings an eye off the axis out of the
- * funnel instead of in.
+ * funnel instead of in, less the wall's friction angle `atan(μ)`: inside it the wall's push no longer slides
+ * the eye along it, and near the limit the wall swings the drawbar many times faster than the truck closes.
  */
 export function resolveCoupling(truck: TruckSpec, trailer: TrailerSpec): JawCatch {
   const { coupling } = truck;
@@ -80,7 +78,7 @@ export function resolveCoupling(truck: TruckSpec, trailer: TrailerSpec): JawCatc
     angle: Math.min(
       rad(coupling.catchAngle.value) - yaw,
       frameEndLimit(overhang, shank) - yaw,
-      wall - WALL_MARGIN,
+      wall - Math.atan(coupling.friction.value),
     ),
     depth,
     height: m(coupling.height.value),
