@@ -265,6 +265,10 @@ describe.each(TRUCK_IDS)('coupling swap on %s', (id) => {
         jawOpen,
         strike: null,
         couplingSpeed: null,
+        checked: false,
+        connected: false,
+        next: null,
+        faults: { unchecked: 0, unconnected: 0 },
       },
     });
     const { bolt, lever } = parts(visual.object);
