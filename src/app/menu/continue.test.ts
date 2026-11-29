@@ -12,7 +12,7 @@ const log = (
   exerciseId: ExerciseId | null,
   role: InputLog['role'] = 'driver',
 ): InputLog => ({
-  version: 4,
+  version: 5,
   role,
   layoutId,
   exerciseId,

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { EinweiserTrack, InputLog } from '../contracts/exercise';
-import type { ContactQuery, ControlVector, SimSnapshot, StartState } from '../contracts/sim';
+import {
+  HITCH_TASKS,
+  type ContactQuery,
+  type ControlVector,
+  type SimSnapshot,
+  type StartState,
+} from '../contracts/sim';
 import { resolveCombination, resolveCoupling } from '../vehicles/resolve';
 import { trailerById, truckById } from '../vehicles/registry';
 import {
@@ -65,16 +71,23 @@ describe('replay', () => {
     expect(replayed).toEqual(live);
   });
 
-  it('a coupling run replays identically, the uncouple pulse included', () => {
+  it('a coupling run replays identically, its walk-round steps and the uncouple pulse included', () => {
+    const jaw = resolveCoupling(truckById('man-le-18-280'), trailerById('hueffermann-hpa-24-81-l'));
     const parked: StartState = {
       truck: { x: 5, y: 0, heading: 0 },
       parked: {
-        trailer: { eye: { x: 0, y: 0 }, heading: 0, turntable: 0 },
-        jaw: resolveCoupling(truckById('man-le-18-280'), trailerById('hueffermann-hpa-24-81-l')),
+        trailer: { eye: { x: 0, y: 0 }, heading: 0, turntable: 0, eyeHeight: jaw.height - 0.15 },
+        jaw,
+        jawOpen: false,
       },
     };
     const hitching = (i: number): ControlVector => {
+      if (i === 0) return ctl({ brake: true, task: 'open' });
+      if (i === 1) return ctl({ brake: true, task: 'height' });
       if (i < 1500) return ctl({ lever: 0.2, gear: 'R' });
+      if (i < 1520) return ctl({ brake: true });
+      if (i === 1520) return ctl({ brake: true, task: 'check' });
+      if (i === 1521) return ctl({ brake: true, task: 'connect' });
       if (i < 1800) return ctl({ lever: 0.6 });
       if (i < 1900) return ctl({ brake: true });
       if (i === 1900) return ctl({ brake: true, uncouple: true });
@@ -89,13 +102,22 @@ describe('replay', () => {
       live.push(sim.step(control));
     }
     expect(live.map((s) => s.hitch?.coupled)).toContain(true);
-    expect(live[live.length - 1]?.hitch?.coupled).toBe(false);
+    expect(live[live.length - 1]?.hitch).toMatchObject({
+      coupled: false,
+      faults: { unchecked: 0, unconnected: 0 },
+    });
     const fingerprint = (): string => 'data-a';
     const log = parseInputLog(
       serializeInputLog(recorder.finish(recorded, sim.snapshot().step), fingerprint),
       fingerprint,
     );
     expect(log?.changes.filter((c) => c.control.uncouple === true)).toHaveLength(1);
+    expect(log?.changes.flatMap((c) => c.control.task ?? [])).toEqual([
+      'open',
+      'height',
+      'check',
+      'connect',
+    ]);
     if (log === null) throw new Error('log expected to load');
     expect(replaySnapshots(log, createSimulation(params, parked, contacts))).toEqual(live);
   });
@@ -153,7 +175,7 @@ describe('replay', () => {
 
   it('rejects malformed logs', () => {
     const valid: InputLog = {
-      version: 4,
+      version: 5,
       ...recorded,
       steps: 10,
       changes: [
@@ -167,7 +189,7 @@ describe('replay', () => {
     expect(parse(null)).toBeNull();
     expect(parse('[]')).toBeNull();
     expect(parse('not json')).toBeNull();
-    expect(parse(json({ ...valid, version: 5 }))).toBeNull();
+    expect(parse(json({ ...valid, version: 6 }))).toBeNull();
     expect(parse(json({ ...valid, role: undefined }))).toBeNull();
     expect(parse(json({ ...valid, role: 'pilot' }))).toBeNull();
     expect(parse(json({ ...valid, lighting: 'dusk' }))).toBeNull();
@@ -194,7 +216,7 @@ describe('replay', () => {
   it('round-trips lighting and reads a version 1 log as day', () => {
     const fingerprint = (): string => 'data-a';
     const night: InputLog = {
-      version: 4,
+      version: 5,
       ...meta,
       lighting: 'night',
       mirrorsOnly: false,
@@ -224,7 +246,7 @@ describe('replay', () => {
   it('round-trips a mirror-only run and reads an older log as driven with the top view', () => {
     const fingerprint = (): string => 'data-a';
     const mirrors: InputLog = {
-      version: 4,
+      version: 5,
       ...recorded,
       mirrorsOnly: true,
       steps: 10,
@@ -255,11 +277,32 @@ describe('replay', () => {
     } as const;
     const parsed = parseInputLog(JSON.stringify({ ...v3, fingerprint: 'data-a' }), fingerprint);
     if (parsed === null) throw new Error('log expected');
-    expect(parsed).toEqual({ ...v3, version: 4, role: 'driver' });
+    expect(parsed).toEqual({ ...v3, version: 5, role: 'driver' });
     expect('einweiser' in parsed).toBe(false);
     expect(parseInputLog(serializeInputLog(parsed, fingerprint), fingerprint)).toEqual(parsed);
     const tagged = JSON.stringify({ ...v3, role: 'einweiser', fingerprint: 'data-a' });
     expect(parseInputLog(tagged, fingerprint)?.role).toBe('driver');
+  });
+
+  it('reads a version 4 log, its uncouple pulse included, and walk-round steps only from version 5', () => {
+    const fingerprint = (): string => 'data-a';
+    const parse = (o: object) =>
+      parseInputLog(JSON.stringify({ ...o, fingerprint: 'data-a' }), fingerprint);
+    const pulse = { ...ctl({ brake: true }), uncouple: true } as const;
+    const v4 = { version: 4, ...recorded, steps: 10, changes: [{ step: 0, control: pulse }] };
+    expect(parse(v4)).toEqual({ ...v4, version: 5 });
+    expect(parse({ ...v4, role: 'einweiser' })).toBeNull();
+    const stepped = (task: unknown, version = 5) => ({
+      ...v4,
+      version,
+      changes: [{ step: 0, control: { ...ctl({ brake: true }), task } }],
+    });
+    for (const task of HITCH_TASKS) {
+      expect(parse(stepped(task))?.changes[0]?.control.task).toBe(task);
+      expect(parse(stepped(task, 4))).toBeNull();
+    }
+    expect(parse(stepped('close'))).toBeNull();
+    expect(parse(stepped(true))).toBeNull();
   });
 
   it('round-trips an Einweiser log and its track, and checks the track', () => {
@@ -275,7 +318,7 @@ describe('replay', () => {
       ],
     };
     const log: InputLog = {
-      version: 4,
+      version: 5,
       ...recorded,
       role: 'einweiser',
       einweiser: track,
@@ -302,7 +345,7 @@ describe('replay', () => {
 
   it('round-trips a solo run, driven or guided', () => {
     const fingerprint = (): string => 'data-a';
-    const solo: InputLog = { version: 4, ...recorded, trailerId: null, steps: 10, changes: [] };
+    const solo: InputLog = { version: 5, ...recorded, trailerId: null, steps: 10, changes: [] };
     const parse = (o: object) =>
       parseInputLog(JSON.stringify({ ...o, fingerprint: 'data-a' }), fingerprint);
     expect(parseInputLog(serializeInputLog(solo, fingerprint), fingerprint)).toEqual(solo);
@@ -327,7 +370,7 @@ describe('replay', () => {
       throw new Error('a coupling run is driven, with a trailer');
     };
     const raw = JSON.stringify({
-      version: 4,
+      version: 5,
       ...recorded,
       steps: 1,
       changes: [],
@@ -337,7 +380,7 @@ describe('replay', () => {
   });
 
   it('accepts a log only for the data that produced it', () => {
-    const valid: InputLog = { version: 4, ...recorded, steps: 10, changes: [] };
+    const valid: InputLog = { version: 5, ...recorded, steps: 10, changes: [] };
     const seen: unknown[] = [];
     const fingerprint = (ids: unknown): string => {
       seen.push(ids);

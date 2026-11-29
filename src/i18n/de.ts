@@ -15,6 +15,7 @@ export const de: Record<MessageKey, string> = {
   exerciseCoupling: 'An- und Abkuppeln',
   exerciseCouplingOffcentre: 'Ankuppeln, Deichsel seitlich',
   exerciseCouplingAngled: 'Ankuppeln, Anhänger schräg',
+  exerciseCouplingProcedure: 'Ankuppeln Schritt für Schritt',
   exerciseDockRamp: 'An die Rampe setzen',
   exerciseSlalom: 'Slalom vor und zurück',
   briefStraightReverse: 'Geradeaus rückwärts in die markierte Bucht setzen und anhalten.',
@@ -27,6 +28,8 @@ export const de: Record<MessageKey, string> = {
     'An die seitlich ausgeschwenkte Deichsel ankuppeln, in der Bucht abkuppeln und wegfahren.',
   briefCouplingAngled:
     'An den schräg geparkten Anhänger ankuppeln, in der Bucht abkuppeln und wegfahren.',
+  briefCouplingProcedure:
+    'Kupplung öffnen, Zugöse auf Kupplungshöhe einstellen, ankuppeln, prüfen, anschließen, abkuppeln.',
   briefDockRamp: 'Rechtwinklig an die Rampe setzen und in der markierten Bucht anhalten.',
   briefSlalom:
     'Den Slalom vorwärts bis zum markierten Kreis fahren, dann zurücksetzen und in der markierten Bucht anhalten.',
@@ -64,7 +67,14 @@ export const de: Record<MessageKey, string> = {
   coupled: 'Gekuppelt',
   notCoupled: 'Nicht gekuppelt',
   uncouple: 'Abkuppeln',
+  stepOpen: 'Kupplung öffnen',
+  stepHeight: 'Zugöse auf Kupplungshöhe einstellen',
+  stepCheck: 'Kontrollstift prüfen',
+  stepConnect: 'Leitungen anschließen, Feststellbremse lösen',
+  couplingKey: 'Kupplung',
   couplingSpeed: 'Tempo beim Ankuppeln',
+  towedUnchecked: 'Kontrollstift nicht geprüft',
+  towedUnconnected: 'Leitungen nicht angeschlossen',
   best: 'Bestwert',
   withAids: 'mit Hilfen',
   noAids: 'ohne Hilfen',
@@ -194,6 +204,7 @@ export const de: Record<MessageKey, string> = {
   runOver: 'Einweiser überfahren: Die Fahrt ist beendet.',
   trailerNotLeft: 'Nicht beendet: Den Anhänger im Ziel abkuppeln, wegfahren und dann anhalten.',
   trailerNotCoupled: 'Nicht beendet: Den Anhänger ankuppeln, dann ins Ziel einweisen.',
+  stepsSkipped: 'Nicht beendet: Vor dem Losfahren Kontrollstift prüfen und Leitungen anschließen.',
   endedWithoutHalt:
     'Position und Winkel lagen in der Toleranz, aber die Fahrt endet erst mit dem Anhalten auf ein erkanntes Halt.',
   walkedBackwards: 'Halt geben, bei stehendem Fahrzeug umsetzen, dann weiter einweisen.',

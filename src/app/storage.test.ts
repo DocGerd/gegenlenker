@@ -24,7 +24,7 @@ const result: RunResult = {
 };
 
 const log: InputLog = {
-  version: 4,
+  version: 5,
   role: 'driver',
   layoutId: 'logistics',
   ...ids,

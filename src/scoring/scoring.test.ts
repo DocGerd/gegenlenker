@@ -9,7 +9,8 @@ import {
   recordBest,
   serializeBestResults,
 } from './best';
-import { criteria, deltasToBest, endedMoving } from './debrief';
+import { criteria, deltasToBest, endedMoving, stepLines, stepsSkipped } from './debrief';
+import { NO_FAULTS } from '../sim/checklist';
 import { DT } from '../sim/constants';
 import { createEventScanner, runStartStep } from './replay-events';
 import {
@@ -550,6 +551,40 @@ describe('debrief', () => {
     expect(endedMoving(result(), tolerances)).toBe(false);
   });
 
+  it('tells a procedure run that skipped a step, and lists the steps for the driver only', () => {
+    const skipped = result({
+      reached: false,
+      coupling: { speed: 0.2, left: true, faults: { unchecked: 1, unconnected: 0 } },
+    });
+    const procedure = { procedure: { eyeLow: 0.15 } };
+    expect(stepsSkipped(skipped, procedure)).toBe(true);
+    expect(stepsSkipped(skipped, {})).toBe(false);
+    expect(stepsSkipped({ ...skipped, reached: true }, procedure)).toBe(false);
+    const done = { ...skipped, coupling: { speed: 0.2, left: true, faults: NO_FAULTS } };
+    expect(stepsSkipped(done, procedure)).toBe(false);
+    const einweiser = {
+      runOver: false,
+      faults: {
+        inPath: 0,
+        tooClose: 0,
+        outOfSight: 0,
+        signOutOfSight: 0,
+        unclear: 0,
+        lateHalt: 0,
+        noAchtung: 0,
+      },
+      walkedBackwards: false,
+    };
+    const guided = { ...skipped, einweiser };
+    expect(stepsSkipped(guided, procedure)).toBe(false);
+    expect(stepLines(skipped)).toEqual([
+      { fault: 'unchecked', count: 1 },
+      { fault: 'unconnected', count: 0 },
+    ]);
+    expect(stepLines(guided)).toEqual([]);
+    expect(stepLines(result())).toEqual([]);
+  });
+
   it('reports a faster run as a negative time delta', () => {
     const d = deltasToBest(result({ time: 25, contacts: 1 }), result({ time: 30 }));
     expect(d?.time).toBe(-5);
@@ -586,7 +621,7 @@ describe('replay events', () => {
 describe('runStartStep', () => {
   const control = (gear: 'P' | 'D', lever: number) => ({ steer: 0, lever, brake: false, gear });
   const log = (changes: InputLog['changes']): InputLog => ({
-    version: 4,
+    version: 5,
     role: 'driver',
     layoutId: 'depot',
     exerciseId: null,

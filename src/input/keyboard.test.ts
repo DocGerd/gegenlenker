@@ -99,10 +99,15 @@ describe('keyboard', () => {
     expect(state.lever).toBe(0);
   });
 
-  it('asks to uncouple on U, which the next control vector carries', () => {
-    expect(toControlVector(state)).not.toHaveProperty('uncouple');
+  it("asks on U for the coupling's next step, which the next control vector carries", () => {
+    expect(toControlVector(state, 'uncouple')).not.toHaveProperty('uncouple');
     expect(down('KeyU')).toBe(true);
-    expect(toControlVector(state)).toMatchObject({ uncouple: true });
+    expect(toControlVector(state, 'uncouple')).toMatchObject({ uncouple: true });
+    expect(toControlVector(state, 'uncouple')).not.toHaveProperty('task');
+    expect(toControlVector(state, 'check')).toMatchObject({ task: 'check' });
+    expect(toControlVector(state, 'check')).not.toHaveProperty('uncouple');
+    const none = toControlVector(state, null);
+    expect([none.uncouple, none.task]).toEqual([undefined, undefined]);
   });
 
   it('keeps steering and resetting on key-repeat', () => {

@@ -62,7 +62,7 @@ describe('Einweiser track', () => {
     const { track, live } = drive(steps);
     const log: InputLog = {
       ...ids,
-      version: 4,
+      version: 5,
       einweiser: track,
       lighting: 'day',
       mirrorsOnly: false,

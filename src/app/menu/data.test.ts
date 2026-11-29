@@ -74,11 +74,11 @@ describe('menu options', () => {
       },
     );
     expect(offeredRoles(coupling)).toEqual(ROLES);
-    for (const id of ['coupling-offcentre', 'coupling-angled'] as const)
-      expect(offeredRoles({ ...coupling, id })).toEqual(['driver']);
+    const driven = ['coupling-offcentre', 'coupling-angled', 'coupling-procedure'] as const;
+    for (const id of driven) expect(offeredRoles({ ...coupling, id })).toEqual(['driver']);
     vi.unstubAllGlobals();
     expect(entriesOf('einweiser', 'exercise').map((e) => e.ref.id)).toEqual(
-      EXERCISE_IDS.filter((id) => id !== 'coupling-offcentre' && id !== 'coupling-angled'),
+      EXERCISE_IDS.filter((id) => !(driven as readonly string[]).includes(id)),
     );
     expect(nextExercise({ ...coupling, id: 'reverse-corner' })).toEqual(coupling);
     expect(nextExercise({ ...guided, id: 'reverse-corner' })).toEqual(guided);
