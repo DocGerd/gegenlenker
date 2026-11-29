@@ -6,6 +6,7 @@ import asphaltAlbedoUrl from './assets/asphalt-albedo.ktx2?url';
 import asphaltPackedUrl from './assets/asphalt-packed.ktx2?url';
 import concreteAlbedoUrl from './assets/concrete-albedo.ktx2?url';
 import concretePackedUrl from './assets/concrete-packed.ktx2?url';
+import couplingUrl from './assets/coupling.glb?url';
 import groundUrl from './assets/ground.ktx2?url';
 import hueffermannUrl from './assets/hueffermann-hpa-24-81-l-trailer.glb?url';
 import kroneUrl from './assets/krone-azw-18-trailer.glb?url';
@@ -35,6 +36,7 @@ export const ASSET_URLS: Readonly<Record<string, string>> = {
   'man-le-18-280-body': manBodyUrl,
   'hueffermann-hpa-24-81-l-trailer': hueffermannUrl,
   'krone-azw-18-trailer': kroneUrl,
+  coupling: couplingUrl,
   'arocs-1835-ak-interior': arocsInteriorUrl,
   'man-le-18-280-interior': manInteriorUrl,
   'yard-kit': kitUrl,

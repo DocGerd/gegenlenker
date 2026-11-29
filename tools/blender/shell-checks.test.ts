@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { TRAILER_IDS, TRUCK_IDS } from '../../src/contracts/vehicle';
 import type { bodyShellParams } from '../../src/render/body-dims';
 import type { cabShellParams } from '../../src/render/cab-dims';
+import type { CouplingShellParams } from '../../src/render/coupling-dims';
 import type {
   bodyLampParams,
   cabLampParams,
@@ -206,5 +207,31 @@ describe.skipIf(!python)('cab_shell.py geometry checks', () => {
       wideLeft: back(mirrors.wideLeft),
     };
     expect(cab({ ...arocs, mirrors: moved })).toMatch(/the mirrorLeft arms miss the A-pillar/);
+  });
+});
+
+describe.skipIf(!python)('coupling_shell.py geometry checks', () => {
+  const coupling = (params: CouplingShellParams): string => runScript('coupling_shell.py', params);
+  const committed = assetByKey('coupling').build() as unknown as CouplingShellParams;
+
+  it('pass the committed params', () => {
+    expect(coupling(committed)).toMatch(/passes$/);
+  });
+
+  it('refuse a bolt whose lift leaves it in the eye', () => {
+    const bolt = { ...committed.bolt, lift: 0.05 };
+    expect(coupling({ ...committed, bolt })).toMatch(
+      /the lifted bolt does not clear the eye's slot/,
+    );
+  });
+
+  it('refuse a lever that rises above the frame top', () => {
+    const lever = { ...committed.lever, arm: [0.12, 0.009] };
+    expect(coupling({ ...committed, lever })).toMatch(/lever rises above the frame top/);
+  });
+
+  it('refuse a funnel wider than the rails leave room for', () => {
+    const mouth = { ...committed.mouth, width: 0.72 };
+    expect(coupling({ ...committed, mouth })).toMatch(/housing reaches past the rails/);
   });
 });

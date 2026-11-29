@@ -132,9 +132,9 @@ describe('night twins', () => {
       .filter((m) => m.name === TWIN_NAME)
       .map((m) => (m.material as MeshBasicMaterial).color.getHex());
 
-  it('colours the truck twins from the night cab, chassis and body', () => {
+  it('colours the truck twins from the night cab, chassis (the coupling too) and body', () => {
     const colours = twinColours(proceduralTruck(truckById(TRUCK_IDS[0]), tones).object);
-    expect(colours.sort()).toEqual([0x111111, 0x222222, 0x333333]);
+    expect(colours.sort()).toEqual([0x111111, 0x222222, 0x333333, 0x333333]);
   });
 
   it('colours the trailer twins from the night body and chassis', () => {
