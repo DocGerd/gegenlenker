@@ -10,6 +10,7 @@ import {
   placeViewModelCamera,
   SIGN_BLEND,
   SIGN_CYCLE,
+  wristOf,
 } from './einweiser-arms';
 import {
   CHASE_LAYERS,
@@ -224,7 +225,7 @@ describe('Einweiser arms', () => {
     const show = (sign: SignId | null, phase: number): void => {
       arms.update({ pose: { x: 0, y: 0, heading: 0 }, pitch: 0, sign, phase });
     };
-    // per side: upper arm, forearm, glove
+    // per side: upper arm, forearm, hand (placed at the wrist)
     const glove = (): Vector3 => {
       const mesh = arms.object.children[2];
       if (mesh === undefined) throw new Error('no glove');
@@ -239,11 +240,11 @@ describe('Einweiser arms', () => {
     near(glove(), drawn);
     show('halt', SIGN_BLEND / 2);
     expect(glove().distanceTo(drawn)).toBeGreaterThan(0.02);
-    expect(glove().distanceTo(armPoints('halt', SIGN_BLEND / 2, 'left').hand)).toBeGreaterThan(
+    expect(glove().distanceTo(wristOf(armPoints('halt', SIGN_BLEND / 2, 'left')))).toBeGreaterThan(
       0.02,
     );
     show('halt', SIGN_BLEND);
-    near(glove(), armPoints('halt', SIGN_BLEND, 'left').hand);
+    near(glove(), wristOf(armPoints('halt', SIGN_BLEND, 'left')));
     // the same sign pressed again starts over from where it is drawn
     show('herkommen', 0.3);
     show('herkommen', 0.8);
@@ -252,7 +253,7 @@ describe('Einweiser arms', () => {
     near(glove(), again);
     arms.update(undefined);
     show('herkommen', 0);
-    near(glove(), armPoints('herkommen', 0, 'left').hand);
+    near(glove(), wristOf(armPoints('herkommen', 0, 'left')));
   });
 
   it('is in no other camera or shadow layer list', () => {

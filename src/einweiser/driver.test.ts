@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SignallingMode, SignId } from '../contracts/einweiser';
+import { SIGNALLING_MODES, type SignallingMode, type SignId } from '../contracts/einweiser';
 import type { Pose2, SimSnapshot, Vec2 } from '../contracts/sim';
 import { hasTrailer } from '../contracts/vehicle';
 import { wrapAngle } from '../sim/angle';
@@ -7,16 +7,18 @@ import { BRAKE_DECEL, DECEL, DT, V_MAX } from '../sim/constants';
 import { createSimulation } from '../sim/simulation';
 import { mirrorMounts } from '../vehicles/mirrors';
 import { trailers, trucks } from '../vehicles/registry';
+import { resolveJaw } from '../vehicles/resolve';
 import {
   CREEP_LEVER,
   createDriver,
   createPilot,
   type DriverStep,
+  type Refusal,
   signalledWheel,
   STEER_LITTLE,
 } from './driver';
 import { sightGeometry } from './sight';
-import { stoppingDistance } from './signs';
+import { CROSSWISE_HALF_ANGLE, stoppingDistance } from './signs';
 import { keysToward } from './gate-harness';
 import { startWalker, walkStep, type Walker } from './walk';
 
@@ -333,6 +335,58 @@ describe('steering signs', () => {
   });
 });
 
+describe('Links/Rechts fahren across the leading end’s motion', () => {
+  const truck = trucks[0];
+  const trailer = trailers[0];
+  if (truck === undefined || trailer === undefined)
+    throw new Error('a truck and a trailer expected');
+  const g = sightGeometry(truck, trailer);
+  const DEG = Math.PI / 180;
+
+  /** Ten metres from the eye at `bearing` (deg, truck frame), facing it. */
+  const at =
+    (bearing: number) =>
+    (s: SimSnapshot): Pose2 => {
+      const eye = toWorld(s, g.eye);
+      const point = {
+        x: eye.x + 10 * Math.cos(s.truck.heading + bearing * DEG),
+        y: eye.y + 10 * Math.sin(s.truck.heading + bearing * DEG),
+      };
+      return { ...point, heading: facing(point, eye) };
+    };
+
+  /** Creeping forward, then showing `sign` from `bearing` for a few metres. */
+  const shown = (sign: 'links' | 'rechts', bearing: number) => {
+    const place = at(bearing);
+    const mark: { x: number | null } = { x: null };
+    const { s, steps } = signal(
+      truck,
+      trailer,
+      (now) => {
+        if (mark.x === null && Math.abs(now.speed) > 0.1) mark.x = now.truck.x;
+        return { sign: mark.x === null ? 'herkommen' : sign, pose: place(now) };
+      },
+      (now, d) => d.reading.kind === 'unclear' || (mark.x !== null && now.truck.x - mark.x > 4),
+    );
+    return { s, kinds: steps.map((d) => d.reading.kind) };
+  };
+
+  it('gives no side-step sign within the band of square, and the guide’s side beyond it', () => {
+    const edge = CROSSWISE_HALF_ANGLE / DEG;
+    // facing the cab from the left at `bearing`, he faces `bearing` + 180°: square to the motion at 90°
+    for (const [sign, side] of [
+      ['links', -1],
+      ['rechts', 1],
+    ] as const) {
+      expect(shown(sign, 90 - edge + 1).kinds).toContain('unclear');
+      const outside = shown(sign, 90 - edge - 1);
+      expect(outside.kinds).not.toContain('unclear');
+      // facing the cab, his left is the driver's right
+      expect(Math.sign(outside.s.truck.heading)).toBe(side);
+    }
+  });
+});
+
 const pairs = trucks.flatMap((truck) => trailers.map((trailer) => ({ truck, trailer })));
 const DEG = Math.PI / 180;
 
@@ -340,7 +394,7 @@ describe.each(pairs)(
   'the steering refusal for $truck.id with $trailer.id',
   ({ truck, trailer }) => {
     const g = sightGeometry(truck, trailer);
-    type Run = { s: SimSnapshot; steers: number[]; travelled: number };
+    type Run = { s: SimSnapshot; steers: number[]; travelled: number; refusals: Set<Refusal> };
     /** Steers on `sign`, recognised at the first step, until it stands again or `steps` pass. */
     function hold(
       sim: ReturnType<typeof createSimulation>,
@@ -354,19 +408,21 @@ describe.each(pairs)(
       const steers: number[] = [];
       let moved = false;
       let travelled = 0;
+      const refusals = new Set<Refusal>();
       for (let step = 0; step < steps && !(moved && s.speed === 0); step++) {
         const reading =
           step === 0
             ? ({ kind: 'recognised', sign, station } as const)
             : ({ kind: 'none' } as const);
         const control = pilot.step(s, reading, pose);
+        refusals.add(pilot.refusal());
         if (s.speed !== 0) steers.push(Math.abs(control.steer));
         const next = sim.step(control);
         travelled += Math.hypot(next.truck.x - s.truck.x, next.truck.y - s.truck.y);
         s = next;
         moved ||= s.speed !== 0;
       }
-      return { s, steers, travelled };
+      return { s, steers, travelled, refusals };
     }
     const start = () =>
       createSimulation(g.params, { truck: { x: 0, y: 0, heading: 0 } }, () => null);
@@ -384,6 +440,8 @@ describe.each(pairs)(
       // full counter-lock undoes a reverse fold only up to about 30° coupling (all four pairs, measured)
       expect(Math.abs(folded.s.couplingAngle)).toBeGreaterThan(24 * DEG);
       expect(shrinks(folded.steers)).toBe(true);
+      expect(folded.refusals.has('halted')).toBe(true);
+      expect(pilot.refusal()).toBe('halted');
 
       const undone = hold(sim, pilot, 'lenkenRechtsVoll', 'behind', behind);
       expect(undone.s.control.gear).toBe('R');
@@ -414,7 +472,7 @@ describe.each(pairs)(
     it('drives a forward full lock without halting, and never raises a wheel it cut back', () => {
       const sim = start();
       const ahead = { x: 40, y: 0, heading: Math.PI };
-      const { s, steers } = hold(
+      const { s, steers, refusals } = hold(
         sim,
         createPilot(g.params, 'steering'),
         'lenkenLinksVoll',
@@ -426,6 +484,51 @@ describe.each(pairs)(
       expect(s.jackknifes).toBe(0);
       expect(shrinks(steers)).toBe(true);
       expect(steers[0]).toBe(1);
+      expect(refusals.has('halted')).toBe(false);
+      // a cut back wheel is a smaller one
+      if (refusals.has('cutBack')) expect(steers.at(-1)).toBeLessThan(1);
     });
   },
 );
+
+describe.each(pairs)('coupling for $truck.id with $trailer.id', ({ truck, trailer }) => {
+  const g = sightGeometry(truck, trailer);
+  // the parked trailer stands kinked at its turntable: coupled, the reverse law would steer against that
+  const parked = { eye: { x: 0, y: 0 }, heading: 0, turntable: 20 * DEG };
+  const jaw = resolveJaw(truck);
+
+  it.each(SIGNALLING_MODES)(
+    'reverses the truck alone onto the eye and halts as the jaw closes (%s)',
+    (mode) => {
+      const sim = createSimulation(
+        g.params,
+        {
+          truck: { x: 3 + g.params.couplingOffset, y: 0, heading: 0 },
+          parked: { trailer: parked, jaw },
+        },
+        () => null,
+      );
+      const pilot = createPilot(g.params, mode);
+      const pose = { x: 2, y: 4, heading: 0 };
+      let s = sim.snapshot();
+      const steers: number[] = [];
+      let coupledAt: number | null = null;
+      for (let step = 0; step < STEP_CAP && (coupledAt ?? Infinity) + 120 > step; step++) {
+        const reading =
+          step === 0
+            ? ({ kind: 'recognised', sign: 'abstand', station: 'behind' } as const)
+            : ({ kind: 'none' } as const);
+        const control = pilot.step(s, reading, pose);
+        if (coupledAt === null) steers.push(Math.abs(control.steer));
+        s = sim.step(control);
+        if (coupledAt === null && s.hitch?.coupled === true) coupledAt = step;
+      }
+      expect(coupledAt).not.toBeNull();
+      expect(Math.max(...steers)).toBeLessThan(0.01);
+      // the sign still shows, yet it stands for the next one
+      expect(s.speed).toBe(0);
+      expect(s.control.lever).toBe(0);
+      expect(s.contacts).toBe(0);
+    },
+  );
+});

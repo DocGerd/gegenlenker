@@ -27,7 +27,10 @@ export function createEventScanner(
   exercise: ExerciseDefinition | null,
   einweiser: EinweiserReplay | null = null,
 ): EventScanner {
-  const tracker = exercise === null ? null : createRunTracker(exercise);
+  const tracker =
+    exercise === null
+      ? null
+      : createRunTracker(exercise, einweiser === null ? 'driver' : 'einweiser');
   const events: ReplayEvent[] = [];
   let contacts = 0;
   let jackknifes = 0;

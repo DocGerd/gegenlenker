@@ -41,8 +41,7 @@ export function resolveRun(ids: RunIds): ResolvedRun {
   const pose = exercise?.start ?? layouts[ids.layoutId].start;
   const bend = trailer === null ? undefined : exercise?.startArticulation;
   const parked = exercise?.parkedTrailer;
-  if (parked !== undefined && (trailer === null || ids.role !== 'driver'))
-    throw new Error('a coupling run is driven, with a trailer');
+  if (parked !== undefined && trailer === null) throw new Error('a coupling run has a trailer');
   const jaw = parked === undefined ? undefined : resolveJaw(truck);
   let start: StartState =
     bend === undefined

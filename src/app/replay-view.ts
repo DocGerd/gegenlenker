@@ -97,7 +97,7 @@ export function startReplay(root: HTMLElement, log: InputLog, onExit: () => void
   // Scrubbing back rebuilds the run from step 0 across frames; the sim is deterministic, so it lands on the played state.
   let tracker: RunTracker | null = null;
   const cursor = createReplayCursor(log, makeSim, () => {
-    tracker = exercise === null ? null : createRunTracker(exercise);
+    tracker = exercise === null ? null : createRunTracker(exercise, log.role);
     return (snapshot) => tracker?.update(snapshot);
   });
   // One pass over the log finds the marked moments; it runs across frames after the first paint.

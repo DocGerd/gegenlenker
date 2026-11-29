@@ -33,6 +33,23 @@ const NORTH = { setback: 16, right: 92, bays: 16, doors: [2, 7, 12], bin: 4 };
 const WEST = { face: -9, top: 46, bays: 10, entrance: 4, depth: 8, hedge: -1 };
 const EAST = { wash: { x: 106, y: 25 }, face: 118, bottom: 6, bays: 12, doors: [2, 6, 10] };
 const SOUTH = { hedgeSetback: 1.4, treeSetback: 6, from: -26, to: 124, treePitch: 16 };
+/** A hedge behind the pavement west of the office, from `from` to `to`. */
+const WEST_HEDGE = { from: -38.5, to: -19, setback: 1.4 };
+/** Trees in the plots the kit leaves empty: west of the office, beyond the yard's north-east corner, south-east of the street. */
+const COPSES: readonly (readonly [number, number])[] = [
+  [-32, 8],
+  [-24, 8],
+  [-32, 21],
+  [-24, 27],
+  [108, 78],
+  [121, 76],
+  [132, 80],
+  [110, 91],
+  [124, 90],
+  [130, -24],
+  [124, -32],
+  [133, -33],
+];
 const HALL_BAY = 5;
 const HALL_DEPTH = 10;
 const OFFICE_BAY = 3;
@@ -98,6 +115,14 @@ function surroundings(yard: Rect2, kit: Placer): void {
     kit(TREES[i % TREES.length] ?? 'lime-a', x, treeY, 0);
   }
   for (const x of [-20, 10, 40, 70, 100]) kit('grass-tuft', x, hedgeY - 1, 0);
+
+  const plotEdge = STREET.kerbY + STREET.pavement;
+  for (let x = WEST_HEDGE.from; x <= WEST_HEDGE.to; x += HEDGE_PITCH) {
+    kit('hedge', x, plotEdge + WEST_HEDGE.setback, 0);
+  }
+  COPSES.forEach(([x, y], i) => {
+    kit(TREES[(i + 1) % TREES.length] ?? 'lime-a', x, y, 0);
+  });
 }
 
 export function plotDecor(yard: Rect2): Decor[] {

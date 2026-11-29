@@ -3,6 +3,7 @@ import type { ControlVector, Pose2, SimSnapshot, Vec2 } from '../contracts/sim';
 import { hasTrailer, type RigParams, type VehicleParams } from '../contracts/vehicle';
 import { wrapAngle } from '../sim/angle';
 import { V_MAX } from '../sim/constants';
+import { drivenView } from '../sim/hitch';
 import {
   couplingAngle,
   pivotViolation,
@@ -65,6 +66,7 @@ type Move = {
 /** `halt`: lever to 0, brake at standstill; `brake`: brake at once. */
 type Command = { readonly kind: 'halt' } | { readonly kind: 'brake' } | Move;
 
+export type Refusal = 'none' | 'cutBack' | 'halted';
 export type DriverStep = {
   readonly control: ControlVector;
   readonly perception: Perception;
@@ -77,6 +79,8 @@ export type Driver = {
 /** Acts on what the reader made of him: the commands, gear changes and steering. */
 export type Pilot = {
   step(s: SimSnapshot, reading: Reading, pose: Pose2): ControlVector;
+  /** Steering mode: whether it drives a signalled wheel in full, cut it back, or halted because none is safe. */
+  refusal(): Refusal;
   /** An independent copy in the same state, to look ahead with. */
   fork(): Pilot;
 };
@@ -93,6 +97,8 @@ type PilotState = {
   readonly sinceCheck: number;
   /** A refused wheel is checked once more at the standstill it halted to, turned as before moving off. */
   readonly restood: boolean;
+  /** The truck drove uncoupled at the last step: the jaw closing on the eye halts it. */
+  readonly uncoupled: boolean;
 };
 
 type Matrix = readonly (readonly number[])[];
@@ -173,15 +179,18 @@ export const createPilot = (p: RigParams, mode: SignallingMode = 'tail'): Pilot 
     share: 1,
     sinceCheck: 0,
     restood: false,
+    uncoupled: false,
   });
 
 function pilotFrom(
-  p: RigParams,
+  combination: RigParams,
   mode: SignallingMode,
   gains: readonly number[],
   from: PilotState,
 ): Pilot {
-  let { gear, command, ref, kappa, lead, given, share, sinceCheck, restood } = from;
+  let { gear, command, ref, kappa, lead, given, share, sinceCheck, restood, uncoupled } = from;
+  /** What drives this step: uncoupled, the truck solo (`drivenView`). */
+  let p = combination;
 
   const leadingHeading = (s: SimSnapshot): number =>
     gear === 'D' ? s.truck.heading : s.trailer.heading;
@@ -346,7 +355,18 @@ function pilotFrom(
   }
 
   return {
-    step(s, reading, pose) {
+    step(at, reading, pose) {
+      const view = drivenView(combination, at);
+      const s = view.s;
+      p = view.params;
+      if (uncoupled && at.hitch?.coupled === true) {
+        // the jaw closed: it stops for the next sign, and the trailer's rear now leads in reverse
+        command = { kind: 'halt' };
+        ref = leadingHeading(s);
+        kappa = 0;
+        lead = null;
+      }
+      uncoupled = at.hitch?.coupled === false;
       if (reading.kind === 'lost' || reading.kind === 'inPath') command = { kind: 'brake' };
       else if (reading.kind === 'unclear') command = { kind: 'halt' };
       else if (reading.kind === 'recognised') {
@@ -397,8 +417,13 @@ function pilotFrom(
       if (s.speed === 0 && Math.abs(s.steer - steer) > PRE_STEER) return hold(true);
       return { steer, lever: command.lever, brake: false, gear };
     },
+    refusal() {
+      if (mode !== 'steering' || command.kind !== 'move') return 'none';
+      if (share === null) return 'halted';
+      return share < 1 ? 'cutBack' : 'none';
+    },
     fork: () =>
-      pilotFrom(p, mode, gains, {
+      pilotFrom(combination, mode, gains, {
         gear,
         command,
         ref,
@@ -408,6 +433,7 @@ function pilotFrom(
         share,
         sinceCheck,
         restood,
+        uncoupled,
       }),
   };
 }

@@ -32,7 +32,7 @@ describe('continueEntry', () => {
       ex('coupling'),
     );
     expect(continueEntry(ex('reverse-bay'), ['reverse-bay', 'reverse-corner', 'coupling'])).toEqual(
-      ex('dock-ramp'),
+      ex('coupling-offcentre'),
     );
   });
 
@@ -44,7 +44,7 @@ describe('continueEntry', () => {
   it('skips a done exercise only by looking forward, not back', () => {
     expect(
       continueEntry(ex('reverse-corner'), ['reverse-corner', 'coupling', 'dock-ramp']),
-    ).toEqual(ex('slalom'));
+    ).toEqual(ex('coupling-offcentre'));
   });
 
   it('keeps the last exercise when all are done', () => {

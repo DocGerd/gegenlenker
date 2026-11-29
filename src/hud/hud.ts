@@ -129,6 +129,10 @@ export type EinweiserHud = {
   readonly sight: Sight;
   /** The driver just met a sign it could not read. */
   readonly unclear: boolean;
+  /** The driver halted, or cut a steering sign's wheel back (a moment after it did). */
+  readonly refusal: 'halted' | 'cutBack' | null;
+  /** The jaw just closed on the drawbar eye. */
+  readonly coupled: boolean;
 };
 
 export type HudOffers = {
@@ -1243,13 +1247,15 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
       if (signName === null) return;
       const sign = state?.sign ?? null;
       if (sign !== shownSign) showSign(sign);
-      const cue = state === null ? null : sightCue(state.sight, state.unclear);
+      const cue =
+        state === null ? null : sightCue(state.sight, state.unclear, state.refusal, state.coupled);
       if (cue === shownCue || sightBox === null || sightText === null) return;
       shownCue = cue;
       setHidden(sightBox, cue === null);
       if (cue === null) return;
       sightText.textContent = t(SIGHT_CUE_KEY[cue]);
-      sightBox.dataset['sight'] = cue === 'none' || cue === 'unclear' ? cue : 'seen';
+      const warns = cue === 'none' || cue === 'unclear' || cue === 'cutBack' || cue === 'halted';
+      sightBox.dataset['sight'] = warns ? cue : 'seen';
     },
     setMouseLocked(locked) {
       if (lockHint !== null) setHidden(lockHint, !locked);

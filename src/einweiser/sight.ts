@@ -1,6 +1,6 @@
 import type { Sight } from '../contracts/einweiser';
 import type { ResolvedLayout } from '../contracts/layout';
-import type { BodyId, Obb, Pose2, SimSnapshot, Vec2 } from '../contracts/sim';
+import type { BodyId, JawCatch, Obb, Pose2, SimSnapshot, Vec2 } from '../contracts/sim';
 import type {
   MirrorId,
   RigParams,
@@ -9,11 +9,11 @@ import type {
   Vec3,
   VehicleParams,
 } from '../contracts/vehicle';
-import { bodyFootprints } from '../sim/geometry';
+import { drawnFootprints } from '../sim/hitch';
 import { COUPLING_HEIGHT, truckAnchors } from '../vehicles/anchors';
 import { type CabGlass, cabGlass, metres } from '../vehicles/cab';
 import { mirrorMounts, mirrorOptics } from '../vehicles/mirrors';
-import { resolveRig } from '../vehicles/resolve';
+import { resolveJaw, resolveRig } from '../vehicles/resolve';
 
 /** A 2.5D box from the ground up to `height`, world frame. */
 export type Occluder = { readonly obb: Obb; readonly height: number };
@@ -50,6 +50,8 @@ export type SightGeometry<P extends RigParams = RigParams> = {
   readonly mirrors: readonly MirrorView[];
   /** Each body's top above the road; solo, the truck's only. */
   readonly heights: Readonly<Partial<Record<BodyId, number>>>;
+  /** With a trailer: where the jaw catches the eye of one parked (`couplingReach`). */
+  readonly jaw?: JawCatch;
 };
 
 /** Null trailer: the truck solo. */
@@ -78,6 +80,7 @@ export function sightGeometry(truck: TruckSpec, trailer: TrailerSpec | null): Si
       return { id, mount: mounts[id], yaw, pitch, roll, tanV, tanH: aspect * tanV };
     }),
     heights,
+    ...(trailer === null ? {} : { jaw: resolveJaw(truck) }),
   };
 }
 
@@ -90,12 +93,12 @@ export const layoutOccluders = ({
   ...decor.map(({ footprint, height }) => ({ obb: footprint, height })),
 ];
 
-type Bodies = Pick<SimSnapshot, 'truck' | 'coupling' | 'dolly' | 'trailer'>;
+type Bodies = Pick<SimSnapshot, 'truck' | 'coupling' | 'dolly' | 'trailer' | 'hitch'>;
 type BodyOccluder = Occluder & { readonly body: BodyId };
 
-/** The rig's bodies at `s`. */
+/** The rig's bodies at `s`, as drawn: uncoupled, the parked drawbar runs from its eye. */
 export const bodyOccluders = (g: SightGeometry, s: Bodies): BodyOccluder[] =>
-  bodyFootprints(g.params, s).map(({ body, obb }) => {
+  drawnFootprints(g.params, s).map(({ body, obb }) => {
     const height = g.heights[body];
     if (height === undefined) throw new Error(`no height for the ${body}`);
     return { body, obb, height };

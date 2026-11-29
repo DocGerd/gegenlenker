@@ -1,5 +1,47 @@
 [
   {
+    "version": "1.6.0",
+    "date": "2026-11-28",
+    "entries": [
+      {
+        "id": "633.changed",
+        "category": "changed",
+        "prs": [633],
+        "en": "In the Einweiser view, his hands are gloved hands whose palm and back differ in colour, so each sign shows whether the palm or the back of the hand faces the driver."
+      },
+      {
+        "id": "640.added",
+        "category": "added",
+        "prs": [640],
+        "en": "The ground guide's view tells you when the driver cut a steering signal back or halted because no wheel angle is safe."
+      },
+      {
+        "id": "642.added",
+        "category": "added",
+        "prs": [642],
+        "en": "Two new coupling exercises: one with the drawbar swung to the side and one with the whole trailer parked at an angle."
+      },
+      {
+        "id": "644.added",
+        "category": "added",
+        "prs": [644],
+        "en": "Looking steeply down from the farthest outside view at either end of the street or past the yard's north-east corner now shows trees and a hedge instead of bare ground."
+      },
+      {
+        "id": "646.changed",
+        "category": "changed",
+        "prs": [646],
+        "en": "As Einweiser, Links and Rechts fahren are now unclear, and the driver stops, when you face within 30 degrees of square to the way the vehicle moves, as the steering signs already are."
+      },
+      {
+        "id": "648.added",
+        "category": "added",
+        "prs": [648],
+        "en": "As Einweiser, you can now guide the truck onto the drawbar eye in the in-line coupling exercise, closing the last stretch with Closing distance, and guide the coupled trailer into the bay."
+      }
+    ]
+  },
+  {
     "version": "1.5.0",
     "date": "2026-11-28",
     "entries": [

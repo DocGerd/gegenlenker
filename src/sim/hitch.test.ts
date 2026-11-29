@@ -13,7 +13,7 @@ import { trailers, trucks } from '../vehicles/registry';
 import { wrapAngle } from './angle';
 import { createContactQuery, obbOverlap } from './collision';
 import { DRAWBAR_WIDTH, DT, V_MAX } from './constants';
-import { drawnFootprints, drivenRig, jawOffset } from './hitch';
+import { drawnFootprints, drivenRig, drivenView, jawOffset, truckOnly } from './hitch';
 import { predictCombination } from './predict';
 import { createSimulation } from './simulation';
 
@@ -209,6 +209,27 @@ describe.each(pairs)('$name', ({ p, jaw }) => {
     const back = { ...s, control: { ...s.control, gear: 'R' as const } };
     const rig = drivenRig(p, back, noContacts, jaw);
     expect(predictCombination(rig.params, back, rig.contacts).blockedAt).toBeGreaterThan(0.5);
+  });
+
+  it('views the uncoupled truck as a solo rig, and the coupled rig as it is', () => {
+    const sim = parkedSim(p, jaw, approach(p, 0.5, 0.1, 3));
+    const s = sim.step(ctl({ gear: 'R', lever: 0.2 }));
+    const view = drivenView(p, s);
+    expect(view.params).toEqual(truckOnly(p));
+    expect(view.s).toMatchObject({
+      truck: s.truck,
+      coupling: s.coupling,
+      dolly: { ...s.coupling, heading: s.truck.heading },
+      trailer: s.truck,
+      couplingAngle: 0,
+      turntableAngle: 0,
+      hitch: s.hitch,
+    });
+    const rear = Math.hypot(view.s.trailerRear.x - s.truck.x, view.s.trailerRear.y - s.truck.y);
+    expect(rear).toBeCloseTo(p.truckRear, 12);
+    expect(drivenView(p, view.s).s).toEqual(view.s);
+    const joined = reverse(parkedSim(p, jaw, approach(p, 0, 0, 0.5)), 0.2);
+    expect(drivenView(p, joined)).toEqual({ params: p, s: joined });
   });
 
   it('the parked drawbar blocks the predicted path of a truck reversing past the eye', () => {

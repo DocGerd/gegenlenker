@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { en } from '../src/i18n/en';
-import { exerciseEntry, openSetup, runOptionValue, startControl } from './menu-flow';
+import { exerciseEntry, openSetup, runOptionValue, startControl, startEntry } from './menu-flow';
 import { seedStorage } from './menu-seed';
+import { heavyAt } from './pinned-shoot';
 
 const COUPLE_MS = 30_000;
 
@@ -20,7 +21,7 @@ test('the truck couples to the parked trailer, uncouples by key and button, and 
   const entry = exerciseEntry('coupling');
   await openSetup(page, en, entry);
   const setup = page.locator('[data-screen="setup"]');
-  await expect(setup.locator('[data-menu="role"]')).toHaveCount(0);
+  await expect(setup.locator('[data-menu="role"] input[value="einweiser"]')).toHaveCount(1);
   await expect(setup.locator('[data-menu="trailer"] input[value="none"]')).toHaveCount(0);
   expect(await runOptionValue(page, en, 'trailer')).not.toBe('none');
   await startControl(page, en, entry).click();
@@ -80,3 +81,45 @@ test('the truck couples to the parked trailer, uncouples by key and button, and 
   await expect(page.locator('.hud-legend dt').filter({ hasText: /^C$/ })).toHaveCount(1);
   await expect(uncoupleKey(page)).toHaveCount(0);
 });
+
+test(
+  'the Einweiser guides onto the eye: no uncouple key or button, and a run never coupled says so',
+  heavyAt('low'),
+  async ({ page }) => {
+    await seedStorage(page, { settings: { graphics: 'low', solo: true } });
+    await page.goto('./');
+    await startEntry(page, en, { ...exerciseEntry('coupling'), role: 'einweiser' });
+    await expect(page.locator('.drive[data-role="einweiser"]')).toBeAttached();
+    await expect(page.locator('.drive')).not.toHaveAttribute('data-solo');
+    await expect(page.locator('[data-hud="goalTitle"]')).toHaveText(en.guideCoupling);
+    await expect(page.locator('[data-hud="hitch"]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: en.uncouple })).toHaveCount(0);
+    await expect(uncoupleKey(page)).toHaveCount(0);
+
+    await page.getByRole('button', { name: en.pause }).click();
+    await page
+      .getByRole('dialog', { name: en.paused })
+      .getByRole('button', { name: en.finish })
+      .click();
+    await expect(page.getByRole('heading', { name: en.targetMissed })).toBeVisible();
+    await expect(
+      page.locator('.result-reason').filter({ hasText: en.trailerNotCoupled }),
+    ).toBeVisible();
+    await expect(page.locator('.result-reason').filter({ hasText: en.trailerNotLeft })).toHaveCount(
+      0,
+    );
+  },
+);
+
+for (const id of ['coupling-offcentre', 'coupling-angled'] as const) {
+  test(`${id} starts uncoupled in front of the parked trailer, driven only`, async ({ page }) => {
+    await seedStorage(page, { settings: { graphics: 'low' } });
+    await page.goto('./');
+    const entry = exerciseEntry(id);
+    await openSetup(page, en, entry);
+    await expect(page.locator('[data-screen="setup"] [data-menu="role"]')).toHaveCount(0);
+    await startControl(page, en, entry).click();
+    await expect(page.locator('[data-hud="hitch"]')).toHaveText(en.notCoupled);
+    await expect(page.getByRole('button', { name: en.uncouple })).toBeDisabled();
+  });
+}

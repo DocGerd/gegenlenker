@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { SignId } from '../contracts/einweiser';
+import type { SimSnapshot } from '../contracts/sim';
 import { DT } from '../sim/constants';
+import { createSimulation } from '../sim/simulation';
+import { trailers, trucks } from '../vehicles/registry';
+import { sightGeometry } from './sight';
 import {
   createReader,
   CROSSWISE_HALF_ANGLE,
   crosswise,
   GRACE_CAP,
   type Judgement,
+  motionHeading,
   type Perception,
+  perceive,
   REACTION_TIME,
   type Reading,
   recognitionTime,
@@ -21,6 +27,7 @@ const seen = (station: Station = 'behind', judged: Partial<Judgement> = {}): Per
   station,
   inPath: false,
   crosswise: false,
+  crosswiseMotion: false,
   judge: () => ({ readable: true, facing: true, ...judged }),
 });
 const UNSEEN: Perception = { ...seen(), sight: { direct: false, mirrors: [] }, inSight: false };
@@ -107,6 +114,58 @@ describe('reading the Einweiser', () => {
     expect(reading('lenkenRechtsVoll')).toEqual(['unclear']);
     expect(reading('lenkenGerade')).toEqual(['recognised']);
     expect(reading('links')).toEqual(['recognised']);
+  });
+
+  it('finds Links/Rechts fahren unclear from the band across the motion, but not other signs', () => {
+    const across = { ...seen(), crosswiseMotion: true };
+    const reading = (sign: SignId) =>
+      read([{ sign, p: across, steps: steps(recognitionTime(sign)) }]).map(
+        ({ reading: r }) => r.kind,
+      );
+    expect(reading('links')).toEqual(['unclear']);
+    expect(reading('rechts')).toEqual(['unclear']);
+    expect(reading('lenkenLinks')).toEqual(['recognised']);
+    expect(reading('abstand')).toEqual(['recognised']);
+  });
+
+  it('takes the leading end’s motion from the truck forward and the trailer in reverse', () => {
+    const s = { speed: 1, truck: { heading: 0.1 }, trailer: { heading: 0.7 } } as SimSnapshot;
+    const at = (speed: number, station: Station): number => motionHeading({ ...s, speed }, station);
+    expect(at(1, 'behind')).toBe(0.1);
+    expect(at(-1, 'ahead')).toBe(0.7);
+    expect(at(0, 'ahead')).toBe(0.1);
+    expect(at(0, 'behind')).toBe(0.7);
+  });
+
+  it('bands the facing against the leading end’s motion, not the cab', () => {
+    const [truck, trailer] = [trucks[0], trailers[0]];
+    if (truck === undefined || trailer === undefined) throw new Error('a rig expected');
+    const g = sightGeometry(truck, trailer);
+    const DEG = Math.PI / 180;
+    const edge = CROSSWISE_HALF_ANGLE / DEG;
+    const base = createSimulation(g.params, { truck: { x: 0, y: 0, heading: 0 } }, () => null);
+    const s = (speed: number): SimSnapshot => ({
+      ...base.snapshot(),
+      speed,
+      truck: { x: 0, y: 0, heading: 0.3 },
+      trailer: { x: -9, y: 0, heading: 0.9 },
+    });
+    const across = (speed: number, motion: number): boolean[] =>
+      [-1, 1].flatMap((side) =>
+        [edge - 1, edge + 1].map(
+          (off) =>
+            perceive(
+              g,
+              s(speed),
+              { x: 5, y: 5, heading: motion + side * (90 - off) * DEG },
+              null,
+              [],
+            ).crosswiseMotion,
+        ),
+      );
+    // 1° inside the band's edge, then 1° outside it, on both sides of square
+    expect(across(1, 0.3)).toEqual([true, false, true, false]);
+    expect(across(-1, 0.9)).toEqual([true, false, true, false]);
   });
 
   it('reads the band reaching him while Herkommen is held as a stop, not as unclear', () => {

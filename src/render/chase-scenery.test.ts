@@ -21,7 +21,7 @@ import { sceneryBuildings } from './skyline-layout';
 
 /*
  * Issue #526: the chase view at its farthest, every yaw and pitch it allows, from every exercise's
- * start. Rays through the frame (the vehicle masked out) are cast at boxes standing for what a preset
+ * start and from anywhere on the driveable ground. Rays through the frame (the vehicle masked out) are cast at boxes standing for what a preset
  * draws around the yard, and at the ground plane.
  */
 
@@ -110,6 +110,20 @@ const deg = (d: number): number => (d * Math.PI) / 180;
 /** A sweep casts some hundred thousand rays: a loaded host outlasts the default timeout. */
 const SWEEP_TIMEOUT_MS = 30_000;
 
+/** Metres between the pivots sampled on the driveable ground. */
+const GRID = 20;
+/** Degrees between the grid's yaws: the orbit's yaw counts from the truck's heading, so this samples every heading as finely. */
+const GRID_YAW_STEP = 5;
+/** Most of a steep frame without scenery that may be bare verge: the open yard's edge, far below a plot left empty. */
+const MAX_STEEP_BARE = 0.3;
+
+/** Both ends of [`lo`, `hi`] and points `GRID` apart between them. */
+function samples(lo: number, hi: number): number[] {
+  const out: number[] = [];
+  for (let v = lo; v < hi; v += GRID) out.push(v);
+  return [...out, hi];
+}
+
 type Shot = { scenery: number; bare: number; drawn: number; beyond: number };
 
 describe('chase view scenery at the farthest orbit', () => {
@@ -197,6 +211,86 @@ describe('chase view scenery at the farthest orbit', () => {
         expect(mean, `${preset}: mean verge beyond the bounds`).toBeLessThanOrEqual(
           MAX_MEAN_BEYOND,
         );
+      }
+    },
+    SWEEP_TIMEOUT_MS,
+  );
+
+  /** Whether the frame shows scenery, else the share of it that is bare verge; stops at the first scenery hits enough. */
+  function covered(layout: ResolvedLayout, boxes: readonly Box[], pivot: Vector3): number | true {
+    frustum.setFromProjectionMatrix(
+      matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    const seen = boxes.filter((b) => frustum.intersectsBox(b.aabb));
+    const eye = camera.position;
+    // a share of every ray is at most that share of the drawn ones
+    const enough = Math.ceil(MIN_SCENERY * RAYS.across * RAYS.up);
+    let scenery = 0;
+    let bare = 0;
+    let drawn = 0;
+    for (let i = 0; i < RAYS.across; i++) {
+      for (let j = 0; j < RAYS.up; j++) {
+        ray.set(((i + 0.5) / RAYS.across) * 2 - 1, ((j + 0.5) / RAYS.up) * 2 - 1, 0.5);
+        ray.unproject(camera).sub(eye).normalize();
+        toPivot.subVectors(pivot, eye);
+        if (toPivot.addScaledVector(ray, -toPivot.dot(ray)).length() < masked) continue;
+        drawn++;
+        const ground = ray.y < 0 ? -eye.y / ray.y : Infinity;
+        const reach = Math.min(ground, camera.far);
+        if (seen.some((b) => hit(eye, ray, b) < reach)) {
+          if (++scenery >= enough) return true;
+        } else if (ground < camera.far) {
+          const [x, y] = [eye.x + ray.x * ground, -(eye.z + ray.z * ground)];
+          if (!layout.surfaces.some((s) => inside(s.rect, x, y))) bare++;
+        }
+      }
+    }
+    return drawn === 0 || scenery / drawn >= MIN_SCENERY ? true : bare / drawn;
+  }
+
+  it.each(Object.values(layouts))(
+    'shows scenery in every direction from anywhere on the driveable ground of $id',
+    (base) => {
+      const layout = resolveLayout(base, null);
+      const colliders = chaseColliders(layout);
+      // kerbs keep the vehicle off the pavements; the inset keeps its body on the surface
+      const inset = extent.halfWidth;
+      for (const { rect, kind } of layout.surfaces) {
+        if (kind === 'pavement') continue;
+        for (const x of samples(rect.minX + inset, rect.maxX - inset)) {
+          for (const y of samples(rect.minY + inset, rect.maxY - inset)) {
+            const centre = { x, y };
+            const pivot = new Vector3(x, middle, -y);
+            const rig = { truck: { x, y, heading: 0 }, centre, extent, face, colliders };
+            const open = { ...rig, colliders: [] };
+            for (const preset of ['balanced', 'high'] as const) {
+              const boxes = scenery(layout, preset);
+              for (const frame of FRAMES) {
+                for (const pitch of PITCHES) {
+                  for (let yaw = 0; yaw < 360; yaw += GRID_YAW_STEP) {
+                    const view = {
+                      zoom: CHASE_ZOOM.min,
+                      panX: deg(yaw) - CHASE_AZIMUTH.default,
+                      panY: deg(pitch) - CHASE_PITCH.default,
+                    };
+                    placeChaseCamera(camera, open, frame, view);
+                    const farthest = camera.position.distanceTo(pivot);
+                    placeChaseCamera(camera, rig, frame, view);
+                    if (camera.position.distanceTo(pivot) < farthest - 1e-6) continue;
+                    const bare = covered(layout, boxes, pivot);
+                    if (bare === true) continue;
+                    const label = `${preset} ${String(frame.width)}x${String(frame.height)} at (${String(x)}, ${String(y)}) pitch ${String(pitch)} yaw ${String(yaw)}`;
+                    // owner decision on #526: a steep look down at the open yard needs no scenery
+                    expect(
+                      pitch >= STEEP && bare <= MAX_STEEP_BARE,
+                      `${label}: no scenery, bare verge ${bare.toFixed(3)}`,
+                    ).toBe(true);
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     SWEEP_TIMEOUT_MS,

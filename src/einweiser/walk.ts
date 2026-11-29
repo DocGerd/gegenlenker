@@ -1,6 +1,7 @@
 import type { Rect2 } from '../contracts/layout';
 import type { Obb, Pose2, SimSnapshot, Vec2 } from '../contracts/sim';
 import { hasTrailer, type RigParams } from '../contracts/vehicle';
+import { drivenView } from '../sim/hitch';
 import type { Occluder } from './sight';
 
 /** Walker measures and speeds (estimates; walk after Weidmann's 1.34 m/s mean). */
@@ -11,7 +12,7 @@ export const JOG_SPEED = 3;
 export const WALK_RAMP = 0.2;
 /** Lower obstacles, such as kerbs, are stepped over. */
 export const STEP_HEIGHT = 0.3;
-/** He starts this far behind the rear end (the trailer's, solo the truck's), and this far outboard of its left side. */
+/** He starts this far behind the rear end (the trailer's, solo or uncoupled the truck's), and this far outboard of its left side. */
 export const START_BEHIND = 3;
 export const START_OUTBOARD = 1;
 
@@ -113,8 +114,12 @@ export function walkStep(
   return { x, y, heading: w.heading, vx, vy };
 }
 
-/** His start: behind the rear end, out to its left (the driver's side), facing along the rear body. */
-export function startWalker(params: RigParams, s: SimSnapshot): Walker {
+/**
+ * His start: behind the rear end of what drives, out to its left (the driver's side), facing along the
+ * rear body. Uncoupled, that is the truck's: outboard of it, never between it and the parked trailer.
+ */
+export function startWalker(rig: RigParams, at: SimSnapshot): Walker {
+  const { params, s } = drivenView(rig, at);
   const h = s.trailer.heading;
   const width = hasTrailer(params) ? params.trailerWidth : params.truckWidth;
   const out = width / 2 + START_OUTBOARD;
