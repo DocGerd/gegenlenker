@@ -962,12 +962,14 @@ function scripted(world: World, planned: readonly Leg[]) {
       ),
     );
   const keyOf = (c: Vec2): string => `${Math.round(c.x * 2)},${Math.round(c.y * 2)}`;
-  /** How far the leading end gets along the path (m) while `c` stays valid once he signals from it. */
+  /**
+   * How far the leading end gets along the path (m) while `c` stays valid once he signals from it;
+   * forward also only as far as it touches nothing, as no rescue backs it out.
+   */
   function reach(s: SimSnapshot, l: Leg, c: Vec2): { gain: number; whole: boolean } {
     const at = station(g, s.truck, c);
     const future = ahead(s, l, at, { ...c, heading: facing(s, c) });
-    // forward, where no rescue backs it out, also only as far as it touches nothing
-    const hits = l.gear === 'D' ? contactsNear(s) : null;
+    const hits = l.gear === 'D' ? world.contacts : null;
     let last = 0;
     while (
       last < future.length &&
@@ -1335,7 +1337,7 @@ function scripted(world: World, planned: readonly Leg[]) {
   /**
    * Pull straight forward along the truck heading until the combination is straight, then reverse
    * on a fresh loop-free arc–straight–arc path back onto `l`, as late as it reaches; null without
-   * room for either, except in steering mode with a trailer, which pulls forward anyway.
+   * room for either, except in steering mode with a trailer, which then pulls forward anyway.
    */
   function rescue(s: SimSnapshot, l: Leg): Leg[] | null {
     const inside = (q: Vec2, margin: number): boolean =>
@@ -1395,13 +1397,13 @@ function scripted(world: World, planned: readonly Leg[]) {
     }
     if (best === null) {
       // steering with a trailer: with no way back found, straighten forward and take up the leg again;
-      // with no room for that, pull forward back along the leg
+      // when that gets under `RESCUE_MIN` (already straight, or blocked), pull forward against the leg's travel
       if (art === null) return null;
-      const back = l.path[idx]?.h ?? s.trailer.heading + Math.PI;
+      const travel = l.path[idx]?.h ?? s.trailer.heading + Math.PI;
       const ahead =
         first >= RESCUE_MIN
           ? straight(frontOf(p, s), s.truck.heading, first)
-          : straight(frontOf(p, s), back + Math.PI, reachOf(p));
+          : straight(frontOf(p, s), travel + Math.PI, reachOf(p));
       return [
         {
           gear: 'D',
