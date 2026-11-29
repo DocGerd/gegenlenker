@@ -219,11 +219,11 @@ function resources(palette: ScenePalette, env?: VehicleEnvironment) {
       mesh.visible = glowOn && level > 0;
     }
   };
-  /** Puts each token and its twin on the layers the shell and night states call for. */
+  /** Puts each token and its twin on the layers the shell and night states call for; a hidden token hides its twin. */
   const syncTwins = (): void => {
     for (const { token, shelled, twin } of twins) {
       placeToken(token, shelled(), twinsOn);
-      twin.visible = twinsOn;
+      twin.visible = twinsOn && token.visible;
     }
   };
   const track = <M extends Material>(material: M): M => {
@@ -495,12 +495,12 @@ export function proceduralTruck(
     ),
     box([a.frontX - 0.12, a.frontX], [-(hw - 0.1), hw - 0.1], [RAIL_BOTTOM, FRAME_TOP]),
   ];
-  // its own mesh, so the Blender coupling can take its perspective drawing while top-down keeps it
-  const couplingToken = box(
-    [a.coupling.x - 0.05, Math.max(a.rearX, a.coupling.x) + 0.3],
-    [-0.12, 0.12],
-    [a.coupling.z - 0.08, a.coupling.z + 0.08],
-  );
+  const couplingToken = (): BufferGeometry =>
+    box(
+      [a.coupling.x - 0.05, Math.max(a.rearX, a.coupling.x) + 0.3],
+      [-0.12, 0.12],
+      [a.coupling.z - 0.08, a.coupling.z + 0.08],
+    );
 
   const floorTop = FLOOR_TOP;
   const body = [box([a.rearX, bodyFront], [-hw, hw], [FRAME_TOP, floorTop])];
@@ -580,8 +580,13 @@ export function proceduralTruck(
 
   const cabBox = res.mesh(merge(cab), cabMaterial);
   const cabFront = res.cabFront(detail.cabFront);
-  const chassisBox = res.mesh(merge(chassis), chassisMaterial);
-  const couplingBox = res.mesh(couplingToken, chassisMaterial);
+  // The coupling's box rides in the chassis until the Blender coupling shows; then the chassis drops
+  // it and a token of its own takes it top-down, so a preset without the glb draws what it always did.
+  const chassisWithCoupling = merge([...chassis.map((g) => g.clone()), couplingToken()]);
+  const chassisWithoutCoupling = res.own(merge(chassis));
+  const chassisBox = res.mesh(chassisWithCoupling, chassisMaterial);
+  const couplingBox = res.mesh(couplingToken(), chassisMaterial);
+  couplingBox.visible = false;
   const bodyBox = res.mesh(merge(body), bodyMaterial);
   const detailMesh = res.detail(detail.geometry);
   const rearWheelMesh = res.mesh(merge(rearWheels), wheelMaterial);
@@ -614,9 +619,10 @@ export function proceduralTruck(
   let rebaking = false;
   const night = nightPalette(palette);
   const nightChassis = res.material(night.chassis);
+  const chassisTwin = res.twin(chassisBox, nightChassis);
   group.add(
     res.twin(cabBox, res.material(night.cab), () => cabShown),
-    res.twin(chassisBox, nightChassis),
+    chassisTwin,
     res.twin(couplingBox, nightChassis, () => couplingShown),
     res.twin(bodyBox, res.material(night.body), () => bodyShown),
   );
@@ -794,6 +800,10 @@ export function proceduralTruck(
       for (const child of mount.children) child.castShadow = false;
     }
     couplingShown = next;
+    chassisBox.geometry = chassisTwin.geometry = next
+      ? chassisWithoutCoupling
+      : chassisWithCoupling;
+    couplingBox.visible = next;
     res.syncTwins();
     shells?.coupling?.attached(COUPLING_KEY, next);
   };

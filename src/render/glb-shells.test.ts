@@ -410,7 +410,8 @@ describe.each(TRUCK_IDS)('shell swap of %s', (id) => {
           const token = tokens[i];
           expect(token, label).toBeDefined();
           if (token === undefined) continue;
-          expect(topDown.includes(twin) && twin.visible, label).toBe(night);
+          // the coupling's pair draws only while its shell shows, which it does not here
+          expect(topDown.includes(twin) && twin.visible, label).toBe(night && i !== 2);
           expect(topDown.includes(token), label).toBe(!night);
           for (const view of ['cockpit', 'mirror', 'chase'] as const) {
             expect(seenBy(visual.object, sees[view]).includes(token), `${label} ${view}`).toBe(

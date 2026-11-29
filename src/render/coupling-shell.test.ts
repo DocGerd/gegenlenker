@@ -25,7 +25,7 @@ import {
   PERSPECTIVE_LAYER,
   TOP_DOWN_LAYERS,
 } from './seams';
-import { COUPLING_NAMES, proceduralTruck, TWIN_NAME } from './vehicle-visual';
+import { COUPLING_NAMES, proceduralTruck } from './vehicle-visual';
 
 const palette = Object.fromEntries(Object.keys(KEYS).map((k) => [k, 0x808080])) as ScenePalette;
 const params = couplingShellParams();
@@ -128,6 +128,19 @@ const meshesIn = (root: Object3D): Mesh[] => {
 };
 const seenBy = (root: Object3D, layers: Layers): Mesh[] =>
   meshesIn(root).filter((m) => m.visible && layers.test(m.layers));
+/** The visible meshes only the top-down camera draws. */
+const topDownOnly = (root: Object3D): number =>
+  meshesIn(root).filter((m) => m.visible && m.layers.mask === 1 << AIDS_LAYER).length;
+/** What the meshes draw, as their sorted vertex positions: the same ground whichever mesh carries it. */
+const drawnPoints = (meshes: readonly Mesh[]): string[] =>
+  meshes
+    .flatMap((m) => {
+      const p = m.geometry.getAttribute('position');
+      return Array.from({ length: p.count }, (_, i) =>
+        [p.getX(i), p.getY(i), p.getZ(i)].map((c) => c.toFixed(4)).join(' '),
+      );
+    })
+    .sort();
 
 /** A coupling shell that applies on demand, so a test sees the truck before and after the swap. */
 function deferred(shell: CouplingShell) {
@@ -181,8 +194,10 @@ describe.each(TRUCK_IDS)('coupling swap on %s', (id) => {
     d.apply();
     for (const night of [false, true]) {
       visual.setLook(look(false, night));
-      const topDownBefore = seenBy(visual.object, sees.topDown);
+      const topDownBefore = drawnPoints(seenBy(visual.object, sees.topDown));
       const mirrorBefore = seenBy(visual.object, sees.mirror);
+      const topDownOnlyBefore = topDownOnly(visual.object);
+      const mirrorPointsBefore = drawnPoints(mirrorBefore).length;
       visual.setLook(look(true, night));
       const added = meshesIn(mount);
       expect(added).toHaveLength(3);
@@ -191,12 +206,12 @@ describe.each(TRUCK_IDS)('coupling swap on %s', (id) => {
         for (const view of ['cockpit', 'chase', 'einweiser', 'mirror'] as const)
           expect(sees[view].test(mesh.layers), view).toBe(true);
       }
-      expect(seenBy(visual.object, sees.topDown)).toEqual(topDownBefore);
-      // the box the coupling replaces leaves the perspective views
-      const gone = mirrorBefore.filter((m) => !seenBy(visual.object, sees.mirror).includes(m));
-      expect(gone).toHaveLength(1);
-      expect(gone[0]?.name).not.toBe(TWIN_NAME);
-      if (!night) expect(gone[0]?.layers.mask).toBe(1 << AIDS_LAYER);
+      expect(drawnPoints(seenBy(visual.object, sees.topDown))).toEqual(topDownBefore);
+      // the chassis hands the coupling's box to a top-down token: the perspective views lose its vertices
+      const mirrorNow = seenBy(visual.object, sees.mirror).filter((m) => !added.includes(m));
+      expect(mirrorNow).toEqual(mirrorBefore);
+      expect(drawnPoints(mirrorNow).length).toBeLessThan(mirrorPointsBefore);
+      if (!night) expect(topDownOnly(visual.object)).toBe(topDownOnlyBefore + 1);
       visual.setLook(look(false, night));
       expect(meshesIn(mount)).toEqual([]);
       expect(seenBy(visual.object, sees.mirror)).toEqual(mirrorBefore);
