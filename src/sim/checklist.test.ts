@@ -11,6 +11,7 @@ import type {
 import type { VehicleParams } from '../contracts/vehicle';
 import { resolveCombination, resolveCoupling } from '../vehicles/resolve';
 import { trailers, trucks } from '../vehicles/registry';
+import { TOW_OFF_DISTANCE } from './checklist';
 import { createSimulation } from './simulation';
 
 const CAP = 20_000;
@@ -130,26 +131,36 @@ describe.each(pairs)('$name', ({ p, jaw }) => {
     expect(s.hitch).toMatchObject({ coupled: false, strike: 'eyeLow' });
   });
 
-  it('counts a step skipped when the coupled truck first pulls forward, not when it pushes back', () => {
+  it('counts a step skipped when the coupled truck first tows off, not on a pull test or pushing back', () => {
     const sim = parked(p, jaw);
-    expect(reverse(sim).hitch?.coupled).toBe(true);
-    let s = drive(sim, ctl({ gear: 'R', lever: 0.2 }), 60);
-    expect(s.speed).toBeLessThan(0);
+    let s = reverse(sim);
+    expect(s.hitch?.coupled).toBe(true);
+    const closedAt = s.coupling.x;
+    // a pull test short of towing off, twice, with a push back between
+    for (let i = 0; i < 2; i++) {
+      drive(sim, ctl({ lever: 0.3 }), 200);
+      s = standAndDo(sim);
+      expect(s.coupling.x - closedAt).toBeGreaterThan(TOW_OFF_DISTANCE - 0.5);
+      expect(s.coupling.x - closedAt).toBeLessThan(TOW_OFF_DISTANCE);
+      expect(s.hitch).toMatchObject({ faults: { unchecked: 0, unconnected: 0 }, next: 'check' });
+      s = drive(sim, ctl({ gear: 'R', lever: 0.2 }), 240);
+      expect(s.speed).toBeLessThan(0);
+    }
     s = standAndDo(sim, 'check');
     expect(s.hitch).toMatchObject({ checked: true, next: 'connect' });
-    s = drive(sim, ctl({ lever: 0.3 }), 120);
+    s = drive(sim, ctl({ lever: 0.3 }), 600);
     expect(s.hitch).toMatchObject({ faults: { unchecked: 0, unconnected: 1 }, next: 'uncouple' });
     // a late step does not undo the fault
     s = standAndDo(sim, 'connect');
     expect(s.hitch).toMatchObject({ connected: true, faults: { unchecked: 0, unconnected: 1 } });
-    s = drive(sim, ctl({ lever: 0.3 }), 120);
+    s = drive(sim, ctl({ lever: 0.3 }), 600);
     expect(s.hitch?.faults).toEqual({ unchecked: 0, unconnected: 1 });
     // uncoupling takes the lines off; the next coupling starts its checks again
     s = standAndDo(sim, 'uncouple');
     expect(s.hitch).toMatchObject({ coupled: false, checked: false, connected: false });
     s = reverse(sim);
     expect(s.hitch).toMatchObject({ coupled: true, next: 'check' });
-    s = drive(sim, ctl({ lever: 0.3 }), 120);
+    s = drive(sim, ctl({ lever: 0.3 }), 600);
     expect(s.hitch?.faults).toEqual({ unchecked: 1, unconnected: 2 });
   });
 });

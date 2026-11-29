@@ -60,14 +60,14 @@ test('the truck couples to the parked trailer, takes the steps and uncouples by 
   await expect(uncouple).toBeDisabled();
   await expect(uncouple).not.toHaveAttribute('data-coupled');
 
-  // The jaw stands at the eye: a creep back couples again. Pulled forward unchecked, the steps lapse
-  // into faults, and the button uncouples.
+  // The jaw stands at the eye: a creep back couples again. Towed off unchecked (past a pull test's
+  // travel), the steps lapse into faults, and the button uncouples.
   await page.keyboard.press('w');
   await expect(hitch).toHaveText(en.coupled);
   await page.keyboard.press('Space');
   await expect(uncouple).toHaveAccessibleName(en.stepCheck);
   await page.keyboard.press('4');
-  await page.keyboard.press('w');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('w');
   await expect(uncouple).toHaveAccessibleName(en.uncouple);
   await page.keyboard.press('Space');
   await uncouple.click();

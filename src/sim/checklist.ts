@@ -6,9 +6,17 @@ import type { CouplingFaults, HitchState, HitchStep } from '../contracts/sim';
  * drop, uncouple. A step is done at a standstill; the sim takes each one where its state allows it.
  */
 export type Checklist = Pick<HitchState, 'checked' | 'connected' | 'faults'> & {
-  /** The coupled truck has pulled forward since the jaw closed: the steps after coupling are over. */
+  /** The coupled truck has towed off since the jaw closed: the steps after coupling are over. */
   readonly towed: boolean;
+  /** How far ahead of where the jaw closed the coupled rig stands, m. */
+  readonly pulled: number;
 };
+
+/**
+ * Forward travel after coupling that tows off. The pull test before the checks (DGUV Information 214-080's
+ * Anfahrruck; Rockinger's remedy for a raised pin pulls about 1 m and backs again) stays short of it. Estimate.
+ */
+export const TOW_OFF_DISTANCE = 1.5;
 
 export const NO_FAULTS: CouplingFaults = { unchecked: 0, unconnected: 0 };
 
@@ -17,16 +25,23 @@ export const freshChecklist = (faults: CouplingFaults = NO_FAULTS): Checklist =>
   checked: false,
   connected: false,
   towed: false,
+  pulled: 0,
   faults,
 });
 
-/** Pulling forward coupled: the first time since the jaw closed, each step not done is a fault. */
-export function towOff(c: Checklist): Checklist {
+/**
+ * The coupled rig moved `travel` m (negative reversing): once it first stands `TOW_OFF_DISTANCE` ahead of
+ * where the jaw closed, each step not done is a fault.
+ */
+export function towOff(c: Checklist, travel: number): Checklist {
   if (c.towed) return c;
+  const pulled = Math.max(0, c.pulled + travel);
+  if (pulled < TOW_OFF_DISTANCE) return { ...c, pulled };
   const { unchecked, unconnected } = c.faults;
   return {
     ...c,
     towed: true,
+    pulled,
     faults: {
       unchecked: unchecked + (c.checked ? 0 : 1),
       unconnected: unconnected + (c.connected ? 0 : 1),

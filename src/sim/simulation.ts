@@ -351,7 +351,7 @@ export function createSimulation(
             parked = parkedFor(next);
           q = next;
           blocked = null;
-          if (hitch !== null && parked === null && speed > 0) checklist = towOff(checklist);
+          if (hitch !== null && parked === null) checklist = towOff(checklist, speed * DT);
           travelledSinceRejection += Math.abs(speed) * DT;
           if (travelledSinceRejection >= EVENT_CLEAR_DISTANCE) incident.clear();
           const sign = Math.sign(speed);
