@@ -16,7 +16,7 @@ One term per concept in `src/i18n/en.ts` (US spelling) and `src/i18n/de.ts`. Kee
 | Toast: the eye meets a closed jaw                | coupling closed                                                             | Kupplung geschlossen                                              |
 | Coupling button and key U, and its legend row    | coupling                                                                    | Kupplung                                                          |
 | Step: open the jaw before backing on             | open coupling                                                               | Kupplung öffnen                                                   |
-| Step: the drawbar's height adjuster sets the eye | set eye height                                                              | Zugösenhöhe einstellen                                            |
+| Step: the drawbar's height adjuster sets the eye | set eye height                                                              | Zugöse auf Kupplungshöhe einstellen                               |
 | Pin showing the bolt locked; step: look at it    | indicator pin; check indicator pin                                          | Kontrollstift; Kontrollstift prüfen                               |
 | Step: air, electrics, EBS, parking brake         | connect lines, release parking brake                                        | Leitungen anschließen, Feststellbremse lösen                      |
 | Result rows: a step skipped before towing off    | indicator pin not checked / lines not connected                             | Kontrollstift nicht geprüft / Leitungen nicht angeschlossen       |
