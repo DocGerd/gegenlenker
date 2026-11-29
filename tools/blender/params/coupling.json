@@ -22,7 +22,7 @@
     "bottom": -0.05,
     "top": 0.085,
     "head": { "radius": 0.026, "height": 0.015 },
-    "indicator": { "radius": 0.006, "proud": 0.003 },
+    "indicator": { "radius": 0.006, "proud": 0 },
     "lift": 0.075
   },
   "lever": {

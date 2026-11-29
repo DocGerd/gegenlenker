@@ -70,6 +70,21 @@ def ring(x, outline):
     return [(x, y, z) for y, z in outline]
 
 
+def collar(shape, z0, z1, bore, radius, colour, segments=ROUND):
+    """A ring about the vertical pin axis from z0 to z1: its bore stays open, so a pin can stand flush in it."""
+    unit = [(math.cos(2 * math.pi * i / segments), math.sin(2 * math.pi * i / segments)) for i in range(segments)]
+    for i in range(segments):
+        j = (i + 1) % segments
+        (ci, si), (cj, sj) = unit[i], unit[j]
+        outer = [(radius * ci, radius * si, z0), (radius * cj, radius * sj, z0), (radius * cj, radius * sj, z1), (radius * ci, radius * si, z1)]
+        inner = [(bore * ci, bore * si, z0), (bore * cj, bore * sj, z0), (bore * cj, bore * sj, z1), (bore * ci, bore * si, z1)]
+        mid = ((ci + cj) / 2, (si + sj) / 2, 0.0)
+        quad(shape, outer, mid, colour)
+        quad(shape, inner, (-mid[0], -mid[1], 0.0), colour)
+        quad(shape, [inner[3], inner[2], outer[2], outer[3]], (0.0, 0.0, 1.0), colour)
+        quad(shape, [inner[0], inner[1], outer[1], outer[0]], (0.0, 0.0, -1.0), colour)
+
+
 def funnel(p, shape, colour):
     """The Fangmaul: a walled octagonal funnel from the mouth's lip to the jaw's slot."""
     m, f, s = p["mouth"], p["funnel"], p["slot"]
@@ -114,7 +129,7 @@ def housing(p, shape, hues):
     cap = h["cap"]
     shape.box(cap["x"], (-cap["halfWidth"], cap["halfWidth"]), (top, cap["top"]), body)
     sleeve = h["sleeve"]
-    shape.tube((0.0, 0.0, cap["top"]), (0.0, 0.0, sleeve["top"]), sleeve["radius"], dark, ROUND)
+    collar(shape, cap["top"], sleeve["top"], p["bolt"]["indicator"]["radius"], sleeve["radius"], dark)
     px, py, pz = lv["pivot"]
     shape.tube((px, -hw, pz), (px, py + lv["hubWidth"] / 2, pz), lv["hubRadius"] / 2, dark, ROUND)
     shape.tube((0.0, 0.0, j["bottom"]), (0.0, 0.0, b["bottom"]), b["radius"], body, ROUND)
@@ -140,13 +155,13 @@ def mounting(p, shape, hues):
 
 
 def bolt(p, shape, hues):
-    """The bolt through the jaw with its head inside the housing, and the indicator pin up through the sleeve."""
+    """The bolt through the jaw with its head inside the housing, and the indicator pin up through the sleeve: flush with it while locked."""
     b, sleeve = p["bolt"], p["housing"]["sleeve"]
     head = b["head"]
     shape.tube((0.0, 0.0, b["bottom"]), (0.0, 0.0, b["top"] - head["height"]), b["radius"], hues["steel"], ROUND)
     shape.tube((0.0, 0.0, b["top"] - head["height"]), (0.0, 0.0, b["top"]), head["radius"], hues["steel"], ROUND)
     tip = sleeve["top"] + b["indicator"]["proud"]
-    shape.tube((0.0, 0.0, b["top"]), (0.0, 0.0, tip), b["indicator"]["radius"], hues["indicator"], 8)
+    shape.tube((0.0, 0.0, b["top"]), (0.0, 0.0, tip), b["indicator"]["radius"], hues["indicator"], ROUND)
 
 
 def lever(p, shape, hues):

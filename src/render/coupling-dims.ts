@@ -88,8 +88,8 @@ export function couplingShellParams() {
       bottom: -0.05,
       top: 0.085,
       head: { radius: 0.026, height: 0.015 },
-      // closed, its end stands just proud of the sleeve
-      indicator: { radius: 0.006, proud: 0.003 },
+      // closed and locked, its end is flush with the sleeve
+      indicator: { radius: 0.006, proud: 0 },
       lift: BOLT_LIFT,
     },
     lever: {
