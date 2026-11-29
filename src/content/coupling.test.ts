@@ -7,6 +7,7 @@ import { BRAKE_DECEL } from '../sim/constants';
 import { wrapAngle } from '../sim/angle';
 import { jawOffset } from '../sim/hitch';
 import { createSimulation } from '../sim/simulation';
+import { exerciseById } from './registry';
 import { resolveRun } from './run';
 
 const CAP = 20_000;
@@ -299,6 +300,15 @@ describe.each(procedures)('coupling-procedure, $truckId + $trailerId', (ids) => 
 
   it('does not end the run with every step done', () => {
     expect(walkRound(ids).ended).toBe(false);
+  });
+
+  it("ends no run but the driver's procedure run: not the Einweiser's, nor a coupling without the procedure", () => {
+    const { s } = walkRound(ids, ['check']);
+    const { exercise } = resolveRun(ids);
+    if (exercise === null) throw new Error('coupling exercise expected');
+    expect(createRunTracker(exercise).ended(s)).toBe(true);
+    expect(createRunTracker(exercise, 'einweiser').ended(s)).toBe(false);
+    expect(createRunTracker(exerciseById('coupling')).ended(s)).toBe(false);
   });
 
   it.each([
