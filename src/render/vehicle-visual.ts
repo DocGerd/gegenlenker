@@ -1037,13 +1037,13 @@ export function proceduralTrailer(
   /** The parts switch together or not at all; the shell counts as attached only while all show. */
   const showShell = (on: boolean, report = true): void => {
     if (applied === null || on === shown) return;
-    const halves = applied;
+    const parts = applied;
     try {
-      for (const half of halves) half.setEnabled(on);
+      for (const part of parts) part.setEnabled(on);
     } catch (error) {
       console.warn(`Shell ${key} could not be switched; keeping the previous state`, error);
       try {
-        for (const half of halves) half.setEnabled(shown);
+        for (const part of parts) part.setEnabled(shown);
       } catch (undoError) {
         console.warn(`Shell ${key} could not be restored`, undoError);
       }

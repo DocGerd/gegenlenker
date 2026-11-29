@@ -95,7 +95,7 @@ export type TrailerFrame = ReturnType<typeof trailerFrame>;
 /**
  * The pitch (rad, positive raises the eye) about the drawbar's hinge (`kink`, `plateMid`, lateral)
  * that puts the eye at `eyeHeight`; 0 at the eye's rest height. The bar is rigid, so off that height
- * the eye swings short of its rest reach in plan.
+ * the eye leaves its rest reach in plan.
  */
 export function drawbarPitch(f: TrailerFrame, eyeHeight: number): number {
   const reach = Math.hypot(f.a.eye.x - f.kink, f.a.eye.z - f.plateMid);
