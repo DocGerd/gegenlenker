@@ -105,6 +105,23 @@ describe.skipIf(!python)('trailer_shell.py geometry checks', () => {
     expect(run(short)).toMatch(/lamp tail-\d-\w+ has no surface/);
   });
 
+  it('refuse a drawbar head that reaches back to the hinge', () => {
+    const eye = { ...krone.drawbar.eye, shank: krone.dolly.eyeX - krone.dolly.kink };
+    expect(run({ ...krone, drawbar: { ...krone.drawbar, eye } })).toMatch(/reaches back/);
+  });
+
+  it('refuse a Haltefeder wider than the gap between the knuckles', () => {
+    const [, ...rest] = krone.drawbar.spring;
+    const drawbar = { ...krone.drawbar, spring: [0.2, ...rest] };
+    expect(run({ ...krone, drawbar })).toMatch(/Haltefeder does not fit/);
+  });
+
+  it('refuse a Haltefeder coil that rises above the plate behind the hinge', () => {
+    const [length, , wire, turns] = krone.drawbar.spring;
+    const drawbar = { ...krone.drawbar, spring: [length, 0.06, wire, turns] };
+    expect(run({ ...krone, drawbar })).toMatch(/rises into the trailer's swing/);
+  });
+
   it('refuse a lafette marker lens off the side guard', () => {
     expect(run({ ...krone, lenses: raise(krone.lenses, 'side-marker-0-left', 0.3) })).toMatch(
       /lamp side-marker-0-left has no surface/,

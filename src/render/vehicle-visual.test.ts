@@ -53,9 +53,14 @@ function meshes(root: Object3D): Mesh[] {
   return out;
 }
 
-const isSchematic = (m: Mesh): boolean => m.layers.mask === 1 << AIDS_LAYER && m.name !== TWIN_NAME;
-
-const schematicOf = (root: Object3D): Mesh[] => meshes(root).filter(isSchematic);
+/** Top-down only, and neither a night twin nor a token one stands in for (the trailer's dolly chassis is top-down only). */
+const schematicOf = (root: Object3D): Mesh[] => {
+  const all = meshes(root);
+  const twinned = new Set(all.filter((m) => m.name === TWIN_NAME).map((m) => m.geometry));
+  return all.filter(
+    (m) => m.layers.mask === 1 << AIDS_LAYER && m.name !== TWIN_NAME && !twinned.has(m.geometry),
+  );
+};
 
 describe.each([
   ['truck', TRUCK_IDS.map((id) => proceduralTruck(truckById(id), palette).object), 3],
@@ -339,7 +344,7 @@ describe('sun shadow', () => {
         m.name !== GLOW_NAME &&
         m.name !== TWIN_NAME &&
         !isPlate(m) &&
-        !isSchematic(m),
+        !schematicOf(root).includes(m),
     );
 
   it.each(visuals.map((v, i) => [i, v] as const))(

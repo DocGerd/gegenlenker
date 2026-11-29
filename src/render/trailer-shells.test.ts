@@ -3,9 +3,12 @@ import { join } from 'node:path';
 import { Box3, Color, Layers, Mesh, type Object3D, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import type { ScenePalette } from '../contracts/render';
+import type { SimSnapshot } from '../contracts/sim';
 import { TRAILER_IDS, TRUCK_IDS, type TrailerId } from '../contracts/vehicle';
 import { truckAnchors } from '../vehicles/anchors';
 import { trailerById, truckById } from '../vehicles/registry';
+import { resolveCombination } from '../vehicles/resolve';
+import { createSimulation } from '../sim/simulation';
 import { createMirror } from './mirror';
 import { REALISM_HUES } from './realism-hues';
 import {
@@ -28,7 +31,8 @@ import {
   TOP_DOWN_LAYERS,
 } from './seams';
 import {
-  EYE_BLOCK,
+  DRAWBAR_SHELL,
+  drawbarPitch,
   LAFETTE,
   lowLoaderDeck,
   PLATE_RADIUS,
@@ -38,7 +42,7 @@ import {
   trailerShellParams,
 } from './trailer-dims';
 import { trailerDetail } from './vehicle-detail';
-import { proceduralTrailer, TWIN_NAME } from './vehicle-visual';
+import { HINGE_NAME, proceduralTrailer, TWIN_NAME } from './vehicle-visual';
 
 const palette = Object.fromEntries(Object.keys(KEYS).map((k) => [k, 0x808080])) as ScenePalette;
 
@@ -49,7 +53,7 @@ const glb = (id: TrailerId): ArrayBuffer => {
 const load = (id: TrailerId): Promise<TrailerShell> => parseTrailerShell(glb(id));
 
 /** Well below what the shells have, so only a lost part trips it. */
-const MIN_VERTICES = { trailer: 600, dolly: 250 } as const;
+const MIN_VERTICES = { trailer: 600, dolly: 250, drawbar: 500 } as const;
 /** Meshopt quantisation moves positions by a couple of millimetres. */
 const TOLERANCE = 5e-3;
 const COLOUR_TOLERANCE = 1 / 255;
@@ -132,18 +136,9 @@ describe.each(TRAILER_IDS)('trailer shell asset of %s', (id) => {
     },
   );
 
-  it('keeps the dolly between its axle, the turntable and the drawbar eye', async () => {
-    const { mesh } = (await load(id)).dolly;
-    const box = new Box3().setFromObject(mesh);
+  /** Within the body's swing, behind the hinge, nothing rises above the plate, so it clears the deck. */
+  const expectBelowPlate = (mesh: Mesh): void => {
     const positions = mesh.geometry.getAttribute('position');
-    expect(positions.count).toBeGreaterThanOrEqual(MIN_VERTICES.dolly);
-    expect(box.min.x).toBeCloseTo(-PLATE_RADIUS, 2); // the turntable plate
-    expect(box.max.x).toBeLessThanOrEqual(f.a.eye.x + EYE_BLOCK.front + TOLERANCE);
-    expect(box.max.x).toBeCloseTo(f.a.eye.x + EYE_BLOCK.front, 2);
-    expect(Math.max(-box.min.z, box.max.z)).toBeCloseTo(f.track / 2, 2);
-    expect(box.min.y).toBeCloseTo(f.axleZ[0], 2);
-    expect(box.max.y).toBeCloseTo(Math.max(f.plateTop, f.a.eye.z + EYE_BLOCK.halfHeight), 2);
-    // within the body's swing the drawbar stays below the plate, so it clears the deck
     const point = new Vector3();
     for (let i = 0; i < positions.count; i++) {
       point.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld);
@@ -151,6 +146,49 @@ describe.each(TRAILER_IDS)('trailer shell asset of %s', (id) => {
         expect(point.y, `vertex ${i}`).toBeLessThanOrEqual(f.plateTop + TOLERANCE);
       }
     }
+  };
+
+  it('keeps the dolly between its axle, the turntable and the drawbar hinge', async () => {
+    const { mesh } = (await load(id)).dolly;
+    const box = new Box3().setFromObject(mesh);
+    expect(mesh.geometry.getAttribute('position').count).toBeGreaterThanOrEqual(MIN_VERTICES.dolly);
+    expect(box.min.x).toBeCloseTo(-PLATE_RADIUS, 2); // the turntable plate
+    const [knuckle] = DRAWBAR_SHELL.knuckle;
+    expect(box.max.x).toBeLessThanOrEqual(f.kink + knuckle + TOLERANCE);
+    expect(box.max.x).toBeCloseTo(f.kink + knuckle, 2);
+    expect(Math.max(-box.min.z, box.max.z)).toBeCloseTo(f.track / 2, 2);
+    expect(box.min.y).toBeCloseTo(f.axleZ[0], 2);
+    expect(box.max.y).toBeCloseTo(f.plateTop, 2);
+    expectBelowPlate(mesh);
+  });
+
+  it('keeps the drawbar between its hinge and the eye, which sits level at the jaw height', async () => {
+    const { mesh } = (await load(id)).drawbar;
+    const box = new Box3().setFromObject(mesh);
+    expect(mesh.geometry.getAttribute('position').count).toBeGreaterThanOrEqual(
+      MIN_VERTICES.drawbar,
+    );
+    const [, coil, wire] = DRAWBAR_SHELL.spring;
+    const rim = spec.eye.width.value / 2000;
+    // the Haltefeder wound about the hinge pin, and the eye's rim
+    expect(box.min.x).toBeGreaterThanOrEqual(f.kink - coil - wire - TOLERANCE);
+    expect(box.max.x).toBeLessThanOrEqual(f.a.eye.x + rim + TOLERANCE);
+    expect(box.max.x).toBeCloseTo(f.a.eye.x + rim, 2);
+    // ahead of the shank's end lies the ring alone
+    const ring = new Box3();
+    const positions = mesh.geometry.getAttribute('position');
+    const point = new Vector3();
+    for (let i = 0; i < positions.count; i++) {
+      point.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld);
+      if (point.x >= f.a.eye.x - rim + DRAWBAR_SHELL.shankOverlap + TOLERANCE) {
+        ring.expandByPoint(point);
+      }
+    }
+    const thickness = spec.eye.thickness.value / 1000;
+    expect(ring.min.y).toBeCloseTo(f.a.eye.z - thickness / 2, 2);
+    expect(ring.max.y).toBeCloseTo(f.a.eye.z + thickness / 2, 2);
+    expect(Math.max(-ring.min.z, ring.max.z)).toBeCloseTo(rim, 2);
+    expectBelowPlate(mesh);
   });
 
   it('keeps everything below the underside out of the swing of the dolly tyres', async () => {
@@ -189,7 +227,7 @@ describe.each(TRAILER_IDS)('trailer shell asset of %s', (id) => {
     expect(low).toBeGreaterThan(0);
   });
 
-  it.each(['trailer', 'dolly'] as const)(
+  it.each(['trailer', 'dolly', 'drawbar'] as const)(
     'keeps every %s vertex colour on a livery hue, linear as tint() does',
     async (name) => {
       const { mesh } = (await load(id))[name];
@@ -211,7 +249,7 @@ describe.each(TRAILER_IDS)('trailer shell asset of %s', (id) => {
           `${id} ${name} colour ${hex} is no livery hue`,
         ).toBe(true);
       }
-      // the trailer shows every hue the livery declares; the dolly at least the base colour
+      // the trailer shows every hue the livery declares; the dolly and drawbar at least the base colour
       for (const hue of name === 'trailer' ? hues : hues.slice(0, 1)) {
         expect(
           [...distinct.values()].some((c) => near(c, hue)),
@@ -268,34 +306,45 @@ const maskOf = (group: Object3D) => group.children.map((m) => [m, m.layers.mask]
 const stateOf = (root: Object3D) => root.children.map((part) => maskOf(part));
 const meshesOf = (group: Object3D): Mesh[] =>
   group.children.filter((m): m is Mesh => m instanceof Mesh);
+/** Every mesh below `root`, the drawbar's inside its hinge included. */
+const meshesIn = (root: Object3D): Mesh[] => {
+  const out: Mesh[] = [];
+  root.traverse((o) => {
+    if (o instanceof Mesh) out.push(o as Mesh);
+  });
+  return out;
+};
 const seenBy = (root: Object3D, layers: Layers): Object3D[] =>
-  root.children.flatMap((part) => meshesOf(part).filter((m) => layers.test(m.layers)));
+  meshesIn(root).filter((m) => layers.test(m.layers));
 const partsOf = (visual: { object: Object3D }) => {
   const [dolly, trailer] = visual.object.children;
-  if (dolly === undefined || trailer === undefined) throw new Error('trailer lacks its groups');
-  return { dolly, trailer };
+  const drawbar = dolly?.getObjectByName(HINGE_NAME)?.children[0];
+  if (dolly === undefined || trailer === undefined || drawbar === undefined)
+    throw new Error('trailer lacks its groups');
+  return { dolly, trailer, drawbar };
 };
 
 describe.each(TRAILER_IDS)('trailer shell swap of %s', (id) => {
   const spec = trailerById(id);
   const isBox = spec.body === 'box';
 
-  it('moves the procedural body, frame and dolly chassis to the top-down view and shows the shells to the perspective views', async () => {
+  it('moves the procedural body and frame to the top-down view, swaps the dolly and drawbar copies for the shells and shows them to the perspective views', async () => {
     const d = deferred(await load(id));
     const visual = proceduralTrailer(spec, palette, d.shells);
-    const before = stateOf(visual.object);
+    const { dolly, trailer, drawbar } = partsOf(visual);
+    const before = new Map(meshesIn(visual.object).map((m) => [m, m.layers.mask] as const));
     const topDownBefore = seenBy(visual.object, sees.topDown);
+    // the perspective casters of the dolly and drawbar: their frame, arms and rims
+    const copies = [dolly, drawbar].map((group) =>
+      meshesOf(group).filter((m) => m.castShadow && m.layers.mask === 1 << PERSPECTIVE_LAYER),
+    );
     d.apply();
 
-    const { dolly, trailer } = partsOf(visual);
-    for (const group of [trailer, dolly]) {
-      const index = visual.object.children.indexOf(group);
-      const moved = (before[index] ?? []).filter(
-        ([m, mask]) => group.children.includes(m) && m.layers.mask !== mask,
-      );
-      expect(moved.length).toBeGreaterThan(0);
-      for (const [m] of moved) expect(m.layers.mask).toBe(1 << AIDS_LAYER);
-      const added = meshesOf(group).filter((m) => !(before[index] ?? []).some(([b]) => b === m));
+    const moved = meshesOf(trailer).filter((m) => before.has(m) && before.get(m) !== m.layers.mask);
+    expect(moved.length).toBeGreaterThan(0);
+    for (const m of moved) expect(m.layers.mask).toBe(1 << AIDS_LAYER);
+    for (const group of [trailer, dolly, drawbar]) {
+      const added = meshesOf(group).filter((m) => !before.has(m));
       expect(added.length).toBeGreaterThan(0);
       for (const mesh of added) {
         expect(mesh.layers.mask).toBe(1 << PERSPECTIVE_LAYER);
@@ -305,6 +354,12 @@ describe.each(TRAILER_IDS)('trailer shell swap of %s', (id) => {
         expect(sees.topDown.test(mesh.layers)).toBe(false);
       }
     }
+    // the dolly's frame and the drawbar leave the perspective views to their shells
+    for (const [i, group] of [dolly, drawbar].entries()) {
+      const gone = copies[i] ?? [];
+      expect(gone.length).toBeGreaterThan(0);
+      expect(meshesOf(group).filter((m) => gone.includes(m))).toEqual([]);
+    }
     // what the top-down camera draws is the same set of meshes
     expect(seenBy(visual.object, sees.topDown)).toEqual(topDownBefore);
   });
@@ -313,10 +368,12 @@ describe.each(TRAILER_IDS)('trailer shell swap of %s', (id) => {
     const d = deferred(await load(id));
     const visual = proceduralTrailer(spec, palette, d.shells);
     d.apply();
-    const parts = [...visual.object.children].flatMap((g) => meshesOf(g));
+    const parts = meshesIn(visual.object);
     const twins = parts.filter((m) => m.name === TWIN_NAME);
     expect(twins).toHaveLength(3);
     const tokens = twins.map((t) => parts.find((m) => m !== t && m.geometry === t.geometry));
+    // the dolly chassis token keeps the drawbar at rest: perspective copies or the shell always stand in for it
+    const { dolly } = partsOf(visual);
     for (const shelled of [false, true]) {
       for (const night of [false, true]) {
         visual.setLook(
@@ -332,7 +389,7 @@ describe.each(TRAILER_IDS)('trailer shell swap of %s', (id) => {
           expect(topDown.includes(token), label).toBe(!night);
           for (const view of ['cockpit', 'mirror', 'chase'] as const) {
             expect(seenBy(visual.object, sees[view]).includes(token), `${label} ${view}`).toBe(
-              !shelled,
+              !shelled && token.parent !== dolly,
             );
             expect(sees[view].test(twin.layers)).toBe(false);
           }
@@ -489,7 +546,7 @@ describe.each(TRAILER_IDS)('trailer shell swap of %s', (id) => {
     expect(d.attached.slice(3)).toEqual([[key, false]]);
   });
 
-  it('rebakes both halves for the wheels the look shows, reporting no change of state', async () => {
+  it('rebakes every part for the wheels the look shows, reporting no change of state', async () => {
     const d = deferred(await load(id));
     const visual = proceduralTrailer(spec, palette, d.shells);
     visual.setLook(lookFor(BALANCED, 'day'));
@@ -506,7 +563,13 @@ describe.each(TRAILER_IDS)('trailer shell swap of %s', (id) => {
     const reported = [...d.attached];
     visual.setLook(lookFor({ ...BALANCED, wheelDetail: true }, 'day'));
     const detailed = skins();
-    detailed.forEach((count, i) => expect(count).toBeGreaterThan(discs[i] ?? Infinity));
+    // the trailer and dolly carry wheels; the drawbar has none to detail
+    const [trailerDiscs, dollyDiscs, drawbarDiscs] = discs;
+    expect(detailed).toEqual([
+      expect.toSatisfy((n: number) => n > (trailerDiscs ?? Infinity)),
+      expect.toSatisfy((n: number) => n > (dollyDiscs ?? Infinity)),
+      drawbarDiscs,
+    ]);
     visual.setLook(lookFor(BALANCED, 'day'));
     expect(skins()).toEqual(discs);
     expect(d.attached).toEqual(reported);
@@ -656,24 +719,103 @@ function glbOf(names: readonly string[]): ArrayBuffer {
 }
 
 describe('parseTrailerShell', () => {
-  it('accepts exactly a trailer and a dolly', async () => {
-    const shell = await parseTrailerShell(glbOf(['dolly', 'trailer']));
-    expect([shell.trailer.mesh.name, shell.dolly.mesh.name]).toEqual(['trailer', 'dolly']);
-    expect([shell.trailer.lens, shell.dolly.lens]).toEqual([null, null]);
+  it('accepts exactly a trailer, a dolly and a drawbar', async () => {
+    const shell = await parseTrailerShell(glbOf(['dolly', 'drawbar', 'trailer']));
+    expect([shell.trailer.mesh.name, shell.dolly.mesh.name, shell.drawbar.mesh.name]).toEqual([
+      'trailer',
+      'dolly',
+      'drawbar',
+    ]);
+    expect([shell.trailer.lens, shell.dolly.lens, shell.drawbar.lens]).toEqual([null, null, null]);
   });
 
   it('accepts a lens mesh for the trailer', async () => {
-    const shell = await parseTrailerShell(glbOf(['dolly', 'trailer', 'trailer-lens']));
+    const shell = await parseTrailerShell(glbOf(['dolly', 'drawbar', 'trailer', 'trailer-lens']));
     expect(shell.trailer.lens?.name).toBe('trailer-lens');
   });
 
   it.each([
     ['only a trailer', ['trailer']],
     ['only a dolly', ['dolly']],
-    ['an extra mesh', ['trailer', 'dolly', 'extra']],
-    ['a lens twice', ['trailer', 'dolly', 'trailer-lens', 'trailer-lens']],
+    ['no drawbar', ['trailer', 'dolly']],
+    ['an extra mesh', ['trailer', 'dolly', 'drawbar', 'extra']],
+    ['a lens twice', ['trailer', 'dolly', 'drawbar', 'trailer-lens', 'trailer-lens']],
     ['another asset', ['cab']],
   ])('rejects a glb with %s', async (_label, names) => {
-    await expect(parseTrailerShell(glbOf(names))).rejects.toThrow('expected [dolly, trailer]');
+    await expect(parseTrailerShell(glbOf(names))).rejects.toThrow(
+      'expected [dolly, drawbar, trailer]',
+    );
   });
+});
+
+/** Most the rigid drawbar's eye leaves its rest reach in plan over the eye's height range. */
+const PLAN_DRIFT = 0.2;
+
+describe.each(TRAILER_IDS)('drawbar pitch of %s', (id) => {
+  const spec = trailerById(id);
+  const f = trailerFrame(spec);
+  const range = spec.eye.heightRange.value / 1000;
+  const heights = [-range, -range / 3, 0, range / 3, range].map((dz) => f.a.eye.z + dz);
+  const base = createSimulation(
+    resolveCombination(truckById(TRUCK_IDS[0]), spec),
+    { truck: { x: 0, y: 0, heading: 0 } },
+    () => null,
+  ).snapshot();
+  const parked = (eyeHeight: number): SimSnapshot => ({
+    ...base,
+    hitch: {
+      coupled: false,
+      eye: base.coupling,
+      eyeHeight,
+      jawOpen: true,
+      strike: null,
+      couplingSpeed: null,
+    },
+  });
+  /** The rest eye centre, carried by the drawbar's pitch, in the dolly frame (three axes). */
+  const eyeIn = (dolly: Object3D, drawbar: Object3D): Vector3 => {
+    dolly.updateMatrixWorld(true);
+    return dolly.worldToLocal(
+      new Vector3(f.a.eye.x, f.a.eye.z, 0).applyMatrix4(drawbar.matrixWorld),
+    );
+  };
+
+  it('is level at the rest height and raises the eye to every height of its range', () => {
+    expect(drawbarPitch(f, f.a.eye.z)).toBe(0);
+    for (const h of heights) {
+      const pitch = drawbarPitch(f, h);
+      expect(Math.sign(pitch)).toBe(Math.sign(h - f.a.eye.z));
+      const [dx, dz] = [f.a.eye.x - f.kink, f.a.eye.z - f.plateMid];
+      expect(f.plateMid + dx * Math.sin(pitch) + dz * Math.cos(pitch)).toBeCloseTo(h, 9);
+    }
+  });
+
+  it.each([false, true])(
+    'pitches the drawbar (shell %s) to the hitch eye height and leaves the top-down view at rest',
+    async (shelled) => {
+      const d = deferred(await load(id));
+      const visual = proceduralTrailer(spec, palette, d.shells);
+      d.apply();
+      visual.setLook(lookFor({ ...BALANCED, vehicleGlb: shelled }, 'day'));
+      const { dolly, drawbar } = partsOf(visual);
+      const drawn = meshesOf(drawbar).filter((m) => sees.cockpit.test(m.layers));
+      expect(drawn).toHaveLength(1);
+      const topDown = (): number[][] => {
+        visual.object.updateMatrixWorld(true);
+        return seenBy(visual.object, sees.topDown).map((m) => [...m.matrixWorld.elements]);
+      };
+      visual.update(base);
+      const rest = topDown();
+      expect(eyeIn(dolly, drawbar).y).toBeCloseTo(f.a.eye.z, 9);
+      for (const h of heights) {
+        visual.update(parked(h));
+        const eye = eyeIn(dolly, drawbar);
+        expect(eye.y).toBeCloseTo(h, 9);
+        // a rigid bar: the eye swings on its arc about the hinge, off its rest reach in plan
+        expect(Math.abs(eye.x - f.a.eye.x)).toBeLessThan(PLAN_DRIFT);
+        expect(topDown()).toEqual(rest);
+      }
+      visual.dispose();
+    },
+  );
 });

@@ -1,6 +1,6 @@
 {
   "id": "hueffermann-hpa-24-81-l",
-  "schema": 3,
+  "schema": 4,
   "kind": "low-loader",
   "width": 2.55,
   "rearX": -2.22,
@@ -39,6 +39,16 @@
     "plateMid": 0.53,
     "postHalf": 0.15,
     "axleX": 0
+  },
+  "drawbar": {
+    "knuckle": [0.05, 0.065],
+    "hingeRadius": 0.025,
+    "head": [0.12, 0.08, 0.06],
+    "sleeve": [0.1, 0.04],
+    "shankRadius": 0.021,
+    "shankOverlap": 0.01,
+    "spring": [0.12, 0.04, 0.008, 4],
+    "eye": { "bore": 0.04, "thickness": 0.03, "width": 0.09, "shank": 0.5 }
   },
   "lowLoader": {
     "carrierX": -2.14,
