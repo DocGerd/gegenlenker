@@ -1,7 +1,7 @@
 import { exerciseById } from '../content/registry';
 import type { EinweiserFault, EinweiserResult } from '../contracts/einweiser';
 import type { RunResult } from '../contracts/exercise';
-import { COUPLING_FAULTS, type CouplingFault } from '../contracts/sim';
+import type { CouplingFault } from '../contracts/sim';
 import { formatNumber, formatSeconds, t } from '../i18n/i18n';
 import type { MessageKey } from '../i18n/en';
 import { isAction } from '../input/keymap';
@@ -10,11 +10,12 @@ import {
   deltasToBest,
   endedMoving,
   faultLines,
+  stepLines,
+  stepsSkipped,
   type Deltas,
   type FaultBasis,
 } from '../scoring/debrief';
 import { COUPLING_SPEED } from '../scoring/score';
-import { skippedAny } from '../sim/checklist';
 import { EXERCISE_TITLE } from './exercise-text';
 import { ignoreHeldBrakeKeys } from './held-keys';
 import './results.css';
@@ -188,9 +189,6 @@ export function showResult(
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-labelledby', title.id);
 
-  // the walk-round steps are the driver's: the Einweiser's driver tows off without them
-  const driven = result.einweiser === undefined;
-  const skipped = result.coupling !== undefined && skippedAny(result.coupling.faults);
   const header = element('header', 'result-header');
   header.append(
     element(
@@ -205,7 +203,7 @@ export function showResult(
     header.append(element('p', 'result-reason', t('runOver')));
   } else if (result.waypointMissed) {
     header.append(element('p', 'result-reason', t('waypointMissed')));
-  } else if (!result.reached && driven && exercise.procedure !== undefined && skipped) {
+  } else if (stepsSkipped(result, exercise)) {
     header.append(element('p', 'result-reason', t('stepsSkipped')));
   } else if (!result.reached && result.einweiser === undefined && result.coupling?.left === false) {
     header.append(element('p', 'result-reason', t('trailerNotLeft')));
@@ -249,20 +247,16 @@ export function showResult(
     );
   }
   if (result.coupling !== undefined) {
-    const { speed, faults } = result.coupling;
+    const { speed } = result.coupling;
     values.append(
       // a fault like a contact, not a criterion of reaching the target
       row('couplingSpeed', speed === null ? '–' : kmh(speed), {
         limit: kmh(COUPLING_SPEED),
         bad: speed !== null && speed > COUPLING_SPEED,
       }),
-      ...(driven
-        ? COUPLING_FAULTS.map((fault) =>
-            row(COUPLING_FAULT_LABEL[fault], formatNumber(faults[fault], 0), {
-              bad: faults[fault] > 0,
-            }),
-          )
-        : []),
+      ...stepLines(result).map(({ fault, count }) =>
+        row(COUPLING_FAULT_LABEL[fault], formatNumber(count, 0), { bad: count > 0 }),
+      ),
     );
   }
   values.append(

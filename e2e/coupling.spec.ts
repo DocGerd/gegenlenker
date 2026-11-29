@@ -126,6 +126,8 @@ test(
     await expect(page.locator('.result-reason').filter({ hasText: en.trailerNotLeft })).toHaveCount(
       0,
     );
+    // the walk-round steps are the driver's
+    await expect(page.locator('.result-row').filter({ hasText: en.towedUnchecked })).toHaveCount(0);
   },
 );
 
