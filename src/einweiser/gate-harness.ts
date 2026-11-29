@@ -1335,7 +1335,7 @@ function scripted(world: World, planned: readonly Leg[]) {
   /**
    * Pull straight forward along the truck heading until the combination is straight, then reverse
    * on a fresh loop-free arc–straight–arc path back onto `l`, as late as it reaches; null without
-   * room for either.
+   * room for either, except in steering mode with a trailer, which pulls forward anyway.
    */
   function rescue(s: SimSnapshot, l: Leg): Leg[] | null {
     const inside = (q: Vec2, margin: number): boolean =>
