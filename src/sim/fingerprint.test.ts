@@ -41,7 +41,7 @@ describe('data fingerprint', () => {
   // A coupling run also changes with its catch and COUPLING_REVISION, which no other run hashes.
   it('is pinned for one coupling run', () => {
     expect(resolveRun({ ...ids, layoutId: 'depot', exerciseId: 'coupling' }).fingerprint).toBe(
-      '144f6fb7',
+      '8d8c8703',
     );
   });
 

@@ -165,11 +165,11 @@ export function guided(
 
 /**
  * The parked drawbar and body as obstacles to the truck standing as `from`; a touch names the trailer's
- * part, against `self`. Its shank enters the funnel, so the truck's box meets the drawbar only behind it,
- * and the eye is judged against the funnel instead: it enters the mouth lined up at a height the mouth
- * takes, and the pin only with the jaw open. Uncoupled beyond the frame end's limit, the frame end stands
- * over the drawbar and drives off: the drawbar counts once the truck is clear of it, which it can then
- * never re-enter.
+ * part, against `self`. Its shank enters the funnel, so behind the eye the drawbar is only as wide as
+ * the eye up to the A-frame, and the eye is judged against the funnel: it enters the mouth lined up at a
+ * height the mouth takes, and the pin only with the jaw open. Uncoupled beyond the frame end's limit, the
+ * frame end stands over the drawbar and drives off: the drawbar counts once the truck is clear of it,
+ * which it can then never re-enter.
  */
 export function parkedContacts(
   p: VehicleParams,
@@ -178,10 +178,22 @@ export function parkedContacts(
   { eyeHeight, jawOpen }: Pick<HitchState, 'eyeHeight' | 'jawOpen'>,
 ): (from: readonly BodyFootprint[]) => ContactQuery {
   const eye = eyeOf(p, j.dolly);
-  const parts = bodyFootprints(p, {
-    ...j,
-    coupling: toward(eye, -jaw.shank, j.dolly.heading),
-  }).filter((b) => b.body !== 'truck');
+  const { heading } = j.dolly;
+  const middle = toward(eye, -jaw.shank / 2, heading);
+  const shank: BodyFootprint = {
+    body: 'drawbar',
+    obb: {
+      cx: middle.x,
+      cy: middle.y,
+      halfLength: jaw.shank / 2,
+      halfWidth: jaw.eyeWidth / 2,
+      heading,
+    },
+  };
+  const parts = [
+    shank,
+    ...bodyFootprints(p, { ...j, coupling: toward(eye, -jaw.shank, heading) }),
+  ].filter((b) => b.body !== 'truck');
   const body = parts.filter((b) => b.body !== 'drawbar');
   const drawbar = parts.filter((b) => b.body === 'drawbar');
   const touch = (
