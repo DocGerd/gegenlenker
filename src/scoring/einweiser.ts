@@ -75,7 +75,7 @@ export function createEinweiserTracker(g: SightGeometry, contacts: ContactQuery)
       couples ||= s.hitch !== undefined;
       const counted = faults.inPath;
       flag('inPath', moving && inPath(g, s, held));
-      if (faults.inPath > counted && s.hitch?.coupled === false) inPathCoupling += 1;
+      if (faults.inPath > counted && s.hitch?.coupled === false && s.speed < 0) inPathCoupling += 1;
       flag('tooClose', moving && clearance(g.params, s, held) < TOO_CLOSE);
       flag('outOfSight', reading.kind === 'lost' && s.speed !== 0);
       flag('signOutOfSight', signOutOfSight(previousSign, sign, inSight));
