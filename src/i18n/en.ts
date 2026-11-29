@@ -23,7 +23,7 @@ export const en = {
   briefCouplingOffcentre: 'Couple to the swung drawbar, uncouple in the bay and drive away.',
   briefCouplingAngled: 'Couple to the angled trailer, uncouple in the bay and drive away.',
   briefCouplingProcedure:
-    'Open the coupling, set the eye height, couple, check the pin and connect; uncouple in the bay and drive away.',
+    'Open the coupling, set the eye height, couple, check, connect, then uncouple.',
   briefDockRamp: 'Reverse square up to the ramp and stop in the marked bay.',
   briefSlalom:
     'Drive the slalom forward to the marked circle, then reverse back and stop in the marked bay.',

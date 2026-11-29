@@ -29,7 +29,7 @@ export const de: Record<MessageKey, string> = {
   briefCouplingAngled:
     'An den schräg geparkten Anhänger ankuppeln, in der Bucht abkuppeln und wegfahren.',
   briefCouplingProcedure:
-    'Kupplung öffnen, Zugösenhöhe einstellen, ankuppeln, Kontrollstift prüfen, anschließen; in der Bucht abkuppeln, wegfahren.',
+    'Kupplung öffnen, Zugösenhöhe einstellen, ankuppeln, prüfen, anschließen, abkuppeln.',
   briefDockRamp: 'Rechtwinklig an die Rampe setzen und in der markierten Bucht anhalten.',
   briefSlalom:
     'Den Slalom vorwärts bis zum markierten Kreis fahren, dann zurücksetzen und in der markierten Bucht anhalten.',
