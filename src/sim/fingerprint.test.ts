@@ -41,8 +41,15 @@ describe('data fingerprint', () => {
   // A coupling run also changes with its catch and COUPLING_REVISION, which no other run hashes.
   it('is pinned for one coupling run', () => {
     expect(resolveRun({ ...ids, layoutId: 'depot', exerciseId: 'coupling' }).fingerprint).toBe(
-      '8d8c8703',
+      'e4ef71d5',
     );
+  });
+
+  // the procedure differs from the in-line coupling it repeats only in its start and its required steps
+  it('hashes the coupling procedure apart from the coupling', () => {
+    const coupling = { ...ids, layoutId: 'depot', exerciseId: 'coupling' } as const;
+    const procedure = { ...coupling, exerciseId: 'coupling-procedure' } as const;
+    expect(resolveRun(procedure).fingerprint).not.toBe(resolveRun(coupling).fingerprint);
   });
 
   it('differs per vehicle pair, exercise and layout', () => {

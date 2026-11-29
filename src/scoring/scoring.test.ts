@@ -586,7 +586,7 @@ describe('replay events', () => {
 describe('runStartStep', () => {
   const control = (gear: 'P' | 'D', lever: number) => ({ steer: 0, lever, brake: false, gear });
   const log = (changes: InputLog['changes']): InputLog => ({
-    version: 4,
+    version: 5,
     role: 'driver',
     layoutId: 'depot',
     exerciseId: null,

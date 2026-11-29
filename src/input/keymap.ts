@@ -21,7 +21,7 @@ export type Action =
   | 'gearD'
   | 'lights'
   | 'hazard'
-  | 'uncouple'
+  | 'couplingStep'
   | 'escape'
   | 'viewFollow'
   | 'viewYard'
@@ -181,10 +181,10 @@ const KEYMAP: readonly (Binding | LegendOnly)[] = [
   { action: 'gearN', match: { by: 'code', values: ['Digit3', 'Numpad3'] }, scope: 'drive' },
   { action: 'gearD', match: { by: 'code', values: ['Digit4', 'Numpad4'] }, scope: 'drive' },
   {
-    action: 'uncouple',
+    action: 'couplingStep',
     match: { by: 'code', values: ['KeyU'] },
     scope: 'drive',
-    legend: { term: 'U', desc: 'uncouple', couplingOnly: true },
+    legend: { term: 'U', desc: 'couplingKey', couplingOnly: true },
   },
   {
     action: 'lights',

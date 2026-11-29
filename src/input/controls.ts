@@ -1,6 +1,6 @@
 import type { ControlSource } from '../contracts/control';
 import type { LampSwitches } from '../contracts/render';
-import type { Gear, SimSnapshot } from '../contracts/sim';
+import type { Gear, HitchStep, SimSnapshot } from '../contracts/sim';
 import { applyMessages, t } from '../i18n/i18n';
 import { leverPercent, leverValueText, steerPercent, steerValueText } from './control-text';
 import { createKeyboard } from './keyboard';
@@ -20,11 +20,11 @@ import {
 
 /** The manual source; `tick` draws the snapshot's rate-limited steer, which the centred cue waits for. */
 export type Controls = Omit<ControlSource, 'tick'> & {
-  tick(dt: number, snapshot: Pick<SimSnapshot, 'steer'>): void;
+  tick(dt: number, snapshot: Pick<SimSnapshot, 'steer' | 'hitch'>): void;
   /** The stop button and the lever column, for the HUD to keep its toolbar clear of. */
   pedalsBox(): DOMRect;
-  /** Asks to uncouple on the next sim step, as U does. */
-  uncouple(): void;
+  /** Asks for the coupling's next step on the next sim step, as U does. */
+  couplingStep(): void;
   dispose(): void;
 };
 
@@ -345,6 +345,8 @@ export function createControls(
   let shownLever = '';
   let shownBrake = false;
   let shownGear: Gear | null = null;
+  /** The step the coupling waits for at the last tick, which U and the coupling button take. */
+  let next: HitchStep | null = null;
   let lamps: LampSwitches = { lights: state.lights, hazard: state.hazard };
   const syncLamps = (): void => {
     if (state.lights === lamps.lights && state.hazard === lamps.hazard) return;
@@ -408,8 +410,8 @@ export function createControls(
   return {
     control() {
       syncBrake();
-      const control = toControlVector(state);
-      state.uncouple = false;
+      const control = toControlVector(state, next);
+      state.couplingStep = false;
       return control;
     },
     lamps() {
@@ -420,13 +422,14 @@ export function createControls(
       syncBrake();
       keyboard.tick(dt);
       stepReset(state, opts.steerRate, dt);
+      next = snapshot.hitch?.next ?? null;
       render(snapshot.steer);
     },
     pedalsBox() {
       return pedals.getBoundingClientRect();
     },
-    uncouple() {
-      state.uncouple = true;
+    couplingStep() {
+      state.couplingStep = true;
     },
     dispose() {
       clearInterval(valueTimer);

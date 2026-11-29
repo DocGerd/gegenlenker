@@ -48,8 +48,20 @@ export function resolveRun(ids: RunIds): ResolvedRun {
     bend === undefined
       ? { truck: pose }
       : { truck: pose, couplingAngle: bend.coupling, turntableAngle: bend.turntable };
-  if (parked !== undefined && jaw !== undefined)
-    start = { ...start, parked: { trailer: parked, jaw } };
+  const procedure = exercise?.procedure;
+  if (parked !== undefined && jaw !== undefined) {
+    start = {
+      ...start,
+      parked:
+        procedure === undefined
+          ? { trailer: parked, jaw }
+          : {
+              trailer: { ...parked, eyeHeight: jaw.height - procedure.eyeLow },
+              jaw,
+              jawOpen: false,
+            },
+    };
+  }
   // Driver runs hash exactly the driver thresholds, so their stored runs keep their fingerprints.
   let scoring: RunData['scoring'] =
     ids.role === 'einweiser'

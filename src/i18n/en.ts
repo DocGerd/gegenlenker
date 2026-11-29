@@ -13,6 +13,7 @@ export const en = {
   exerciseCoupling: 'Couple and uncouple',
   exerciseCouplingOffcentre: 'Couple, drawbar off-center',
   exerciseCouplingAngled: 'Couple, trailer at an angle',
+  exerciseCouplingProcedure: 'Couple step by step',
   exerciseDockRamp: 'Dock at a ramp',
   exerciseSlalom: 'Slalom forward and back',
   briefStraightReverse: 'Reverse straight back into the marked bay and stop.',
@@ -21,6 +22,8 @@ export const en = {
   briefCoupling: 'Couple up, uncouple in the bay and drive away.',
   briefCouplingOffcentre: 'Couple to the swung drawbar, uncouple in the bay and drive away.',
   briefCouplingAngled: 'Couple to the angled trailer, uncouple in the bay and drive away.',
+  briefCouplingProcedure:
+    'Open the coupling, set the eye height, couple, check the pin and connect; uncouple in the bay and drive away.',
   briefDockRamp: 'Reverse square up to the ramp and stop in the marked bay.',
   briefSlalom:
     'Drive the slalom forward to the marked circle, then reverse back and stop in the marked bay.',
@@ -57,7 +60,14 @@ export const en = {
   coupled: 'Coupled',
   notCoupled: 'Not coupled',
   uncouple: 'Uncouple',
+  stepOpen: 'Open coupling',
+  stepHeight: 'Set eye height',
+  stepCheck: 'Check indicator pin',
+  stepConnect: 'Connect lines, release parking brake',
+  couplingKey: 'Coupling',
   couplingSpeed: 'Coupling speed',
+  towedUnchecked: 'Indicator pin not checked',
+  towedUnconnected: 'Lines not connected',
   best: 'Best',
   withAids: 'with aids',
   noAids: 'no aids',
@@ -188,6 +198,7 @@ export const en = {
   trailerNotLeft:
     'Not finished: uncouple the trailer in the target, drive away from it, then stop.',
   trailerNotCoupled: 'Not finished: couple the trailer, then guide it into the target.',
+  stepsSkipped: 'Not finished: check the indicator pin and connect the lines before towing off.',
   endedWithoutHalt:
     'Position and angle were within tolerance, but the run ends only on a stop after a recognized Halt.',
   walkedBackwards: 'Signal Halt, reposition while it stands, then guide on.',
