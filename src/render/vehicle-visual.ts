@@ -1099,6 +1099,8 @@ export function proceduralTrailer(
           },
           { material, enabled: false },
         ),
+      );
+      parts.push(
         applyShell(
           drawbar,
           shell.drawbar,
