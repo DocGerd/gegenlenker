@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { TRAILER_IDS, TRUCK_IDS, type TrailerId, type TruckId } from '../../src/contracts/vehicle';
 import { bodyShellParams } from '../../src/render/body-dims';
 import { cabShellParams } from '../../src/render/cab-dims';
+import { couplingShellParams } from '../../src/render/coupling-dims';
 import { interiorShellParams } from '../../src/render/interior-dims';
 import { bodyLampParams, cabLampParams, trailerLampParams } from '../../src/render/lamp-layout';
 import { TRUCK_LOOKS } from '../../src/render/livery';
@@ -19,7 +20,7 @@ export const LAMP_COMMON_SCRIPT = 'tools/blender/lamp_common.py';
 export const KIT_COMMON_SCRIPT = 'tools/blender/kit_common.py';
 export const OPTIMISE_SCRIPT = 'scripts/glb-optimise.mjs';
 
-export type AssetKind = 'cab' | 'body' | 'trailer' | 'interior' | 'kit';
+export type AssetKind = 'cab' | 'body' | 'trailer' | 'interior' | 'coupling' | 'kit';
 
 /** One run of a Blender script on one params file. */
 export type Run = {
@@ -33,13 +34,13 @@ export type Run = {
 };
 
 export type Asset = Run & {
-  /** `<vehicle id>-<kind>` names the glb and its manifest; the kit is `yard-kit`. */
+  /** `<vehicle id>-<kind>` names the glb and its manifest; the kit is `yard-kit`, the shared coupling `coupling`. */
   readonly kind: AssetKind;
   readonly glb: string;
   readonly manifest: string;
 };
 
-const SCRIPTS: Readonly<Record<Exclude<AssetKind, 'kit'>, string>> = {
+const SCRIPTS: Readonly<Record<Exclude<AssetKind, 'kit' | 'coupling'>, string>> = {
   cab: 'tools/blender/cab_shell.py',
   body: 'tools/blender/body_shell.py',
   trailer: 'tools/blender/trailer_shell.py',
@@ -47,11 +48,11 @@ const SCRIPTS: Readonly<Record<Exclude<AssetKind, 'kit'>, string>> = {
 };
 
 const SHELL_HELPERS = { commonSha256: COMMON_SCRIPT, lampCommonSha256: LAMP_COMMON_SCRIPT };
-const INTERIOR_HELPERS = { commonSha256: COMMON_SCRIPT };
+const COMMON_HELPERS = { commonSha256: COMMON_SCRIPT };
 
 const asset = (
   vehicleId: TruckId | TrailerId,
-  kind: Exclude<AssetKind, 'kit'>,
+  kind: Exclude<AssetKind, 'kit' | 'coupling'>,
   build: () => Json,
 ): Asset => {
   const key = `${vehicleId}-${kind}`;
@@ -60,7 +61,7 @@ const asset = (
     kind,
     script: SCRIPTS[kind],
     params: `tools/blender/params/${vehicleId}.${kind}.json`,
-    helpers: kind === 'interior' ? INTERIOR_HELPERS : SHELL_HELPERS,
+    helpers: kind === 'interior' ? COMMON_HELPERS : SHELL_HELPERS,
     glb: `src/render/assets/${key}.glb`,
     manifest: `src/render/assets/${key}.manifest.json`,
     build,
@@ -98,6 +99,16 @@ export const ASSETS: readonly Asset[] = [
       ...trailerLampParams(trailerById(id)),
     })),
   ),
+  {
+    key: 'coupling',
+    kind: 'coupling',
+    script: 'tools/blender/coupling_shell.py',
+    params: 'tools/blender/params/coupling.json',
+    helpers: COMMON_HELPERS,
+    glb: 'src/render/assets/coupling.glb',
+    manifest: 'src/render/assets/coupling.manifest.json',
+    build: couplingShellParams,
+  },
   {
     ...YARD_KIT_RUN,
     kind: 'kit',

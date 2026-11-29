@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "mouth": { "width": 0.36, "height": 0.215, "depth": 0.126 },
+  "funnel": { "wall": 0.012, "chamfer": 0.05, "throatX": -0.05, "throatChamfer": 0.01 },
+  "slot": { "halfWidth": 0.05, "halfHeight": 0.02, "back": 0.06 },
+  "jaw": { "back": 0.09, "halfWidth": 0.08, "bottom": -0.06, "top": 0.07 },
+  "housing": {
+    "x": [-0.045, 0.075],
+    "halfWidth": 0.055,
+    "top": 0.15,
+    "cap": { "x": [-0.03, 0.06], "halfWidth": 0.045, "top": 0.165 },
+    "sleeve": { "radius": 0.01, "top": 0.18 }
+  },
+  "boss": { "radius": 0.035, "bottom": -0.095, "nutRadius": 0.024, "nutBottom": -0.115 },
+  "shank": { "radius": 0.055, "flange": 0.177 },
+  "flange": { "thickness": 0.018, "halfWidth": 0.1, "halfHeight": 0.07 },
+  "bolts": { "halfY": 0.08, "halfZ": 0.05, "radius": 0.013, "length": 0.012 },
+  "spring": { "collar": [0.045, 0.04], "can": [0.065, 0.05], "cap": [0.05, 0.02] },
+  "crossmember": { "thickness": 0.02, "halfWidth": 0.35, "bottom": -0.09, "top": 0.2 },
+  "bolt": {
+    "radius": 0.019,
+    "bottom": -0.05,
+    "top": 0.085,
+    "head": { "radius": 0.026, "height": 0.015 },
+    "indicator": { "radius": 0.006, "proud": 0 },
+    "lift": 0.075
+  },
+  "lever": {
+    "pivot": [0.065, -0.07, 0.09],
+    "hubRadius": 0.018,
+    "hubWidth": 0.02,
+    "tilt": 0.261799,
+    "arm": [0.075, 0.009],
+    "knob": [0.03, 0.016]
+  },
+  "hues": { "body": "#293133", "dark": "#101214", "steel": "#a5a5a5", "indicator": "#d0201c" }
+}

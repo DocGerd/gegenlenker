@@ -13,6 +13,7 @@ import {
 import type { TrailerId, TruckId } from '../contracts/vehicle';
 import hueffermannUrl from './assets/hueffermann-hpa-24-81-l-trailer.glb?url';
 import kroneUrl from './assets/krone-azw-18-trailer.glb?url';
+import couplingUrl from './assets/coupling.glb?url';
 import arocsBodyUrl from './assets/arocs-1835-ak-body.glb?url';
 import arocsCabUrl from './assets/arocs-1835-ak-cab.glb?url';
 import manBodyUrl from './assets/man-le-18-280-body.glb?url';
@@ -44,6 +45,9 @@ export const TRAILER_SHELL_URLS = {
   'hueffermann-hpa-24-81-l-trailer': hueffermannUrl,
   'krone-azw-18-trailer': kroneUrl,
 } as const satisfies Record<`${TrailerId}-trailer`, string>;
+
+/** The bolt coupling every truck shares (`coupling-dims.ts`). */
+export const COUPLING_URLS = { coupling: couplingUrl } as const;
 
 /** Mesh prototypes carrying the glTF node transforms; visuals share their geometry. */
 export type Shell = {
@@ -160,6 +164,24 @@ export function trailerShellFrom(meshes: readonly Mesh[]): TrailerShell {
   return { trailer: find('trailer'), dolly: find('dolly'), drawbar: find('drawbar') };
 }
 
+/** The coupling's rigid groups: the static housing, the bolt that lifts and the lever that swings. */
+export type CouplingShell = {
+  readonly housing: Shell;
+  readonly bolt: Shell;
+  readonly lever: Shell;
+};
+
+/** The housing, bolt and lever shells among already decoded meshes. */
+export function couplingShellFrom(meshes: readonly Mesh[]): CouplingShell {
+  const groups = groupMeshes(meshes, ['housing', 'bolt', 'lever']);
+  const find = (name: string): Shell => {
+    const shell = groups.get(name);
+    if (shell === undefined) throw new Error(`coupling shell lacks "${name}"`);
+    return shell;
+  };
+  return { housing: find('housing'), bolt: find('bolt'), lever: find('lever') };
+}
+
 async function fetchShell(url: string, key: string): Promise<Shell> {
   return shellFrom(await loadGlb(url), key.endsWith('-cab') ? 'cab' : 'body');
 }
@@ -176,7 +198,11 @@ export interface Shells<S = Shell> {
   setEnabled(on: boolean): void;
 }
 
-export type TruckShells = { readonly cab: Shells; readonly body: Shells };
+export type TruckShells = {
+  readonly cab: Shells;
+  readonly body: Shells;
+  readonly coupling?: Shells<CouplingShell>;
+};
 
 type StartOptions<S> = {
   load?: (url: string, key: string) => Promise<S>;

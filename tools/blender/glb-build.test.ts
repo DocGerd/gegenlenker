@@ -98,11 +98,12 @@ describe('helper load scan', () => {
 });
 
 describe('glb shell assets', () => {
-  it('give every truck a cab, a body and an interior, every trailer a trailer shell, and the yard a kit', () => {
+  it('give every truck a cab, a body and an interior, every trailer a trailer shell, the trucks one coupling, and the yard a kit', () => {
     expect(ASSETS.map((a) => a.key).sort()).toEqual(
       [
         ...TRUCK_IDS.flatMap((id) => [`${id}-body`, `${id}-cab`, `${id}-interior`]),
         ...TRAILER_IDS.map((id) => `${id}-trailer`),
+        'coupling',
         'yard-kit',
       ].sort(),
     );

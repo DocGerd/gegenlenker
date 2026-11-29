@@ -392,9 +392,9 @@ describe.each(TRUCK_IDS)('shell swap of %s', (id) => {
     const visual = proceduralTruck(spec, palette, d.shells);
     applyAll(d);
     const all = meshesOf(visual.object);
-    // cab, chassis, body: no shell takes the chassis, so it keeps the perspective views
+    // cab, chassis, coupling, body: no shell takes the chassis, and the coupling's shell is not loaded here
     const twins = all.filter((m) => m.name === TWIN_NAME);
-    expect(twins).toHaveLength(3);
+    expect(twins).toHaveLength(4);
     const tokens = twins.map((t) => all.find((m) => m !== t && m.geometry === t.geometry));
     for (const shelled of [false, true]) {
       for (const night of [false, true]) {
@@ -410,11 +410,12 @@ describe.each(TRUCK_IDS)('shell swap of %s', (id) => {
           const token = tokens[i];
           expect(token, label).toBeDefined();
           if (token === undefined) continue;
-          expect(topDown.includes(twin) && twin.visible, label).toBe(night);
+          // the coupling's pair draws only while its shell shows, which it does not here
+          expect(topDown.includes(twin) && twin.visible, label).toBe(night && i !== 2);
           expect(topDown.includes(token), label).toBe(!night);
           for (const view of ['cockpit', 'mirror', 'chase'] as const) {
             expect(seenBy(visual.object, sees[view]).includes(token), `${label} ${view}`).toBe(
-              i === 1 || !shelled,
+              i === 1 || i === 2 || !shelled,
             );
             expect(sees[view].test(twin.layers)).toBe(false);
           }

@@ -16,6 +16,7 @@ export const ASSET_REGISTRY: Readonly<
   'man-le-18-280-body': { kind: 'glb', flag: 'vehicleGlb' },
   'hueffermann-hpa-24-81-l-trailer': { kind: 'glb', flag: 'vehicleGlb' },
   'krone-azw-18-trailer': { kind: 'glb', flag: 'vehicleGlb' },
+  coupling: { kind: 'glb', flag: 'couplingGlb' },
   'arocs-1835-ak-interior': { kind: 'glb', flag: 'interiorGlb' },
   'man-le-18-280-interior': { kind: 'glb', flag: 'interiorGlb' },
   'yard-kit': { kind: 'glb', flag: 'yardKit' },
@@ -65,6 +66,7 @@ export const ATTACHMENTS = {
     flags: ['cockpitInterior', 'interiorGlb'],
     ready: (v) => v === 'on',
   },
+  coupling: { marker: 'data-coupling', flags: ['couplingGlb'], ready: (v) => v === 'on' },
   pbr: { marker: 'data-vehicle-pbr', flags: ['pbr'], ready: (v) => v === 'on' },
   sky: { marker: 'data-sky-hdri', flags: ['hdriSky'], ready: (v) => v === 'on' },
   grade: {

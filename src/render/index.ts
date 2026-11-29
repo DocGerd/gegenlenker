@@ -13,6 +13,8 @@ import { proceduralEnvironment } from './environment';
 import {
   BODY_SHELL_URLS,
   CAB_SHELL_URLS,
+  COUPLING_URLS,
+  couplingShellFrom,
   startGlbAsset,
   startShells,
   trailerShellFrom,
@@ -97,10 +99,16 @@ export function createSceneRenderer(backend?: BackendRequest): SceneRenderer {
     else attached.delete(key);
     publishShells(attached.size > 0 ? [...attached].sort().join(' ') : null);
   };
+  // `on` while a truck wears the Blender coupling; its own marker, so solo runs and the shells' count stay apart.
+  const publishCoupling = publishState('coupling');
   const shells = {
     cab: startShells(CAB_SHELL_URLS, { onAttached, enabled: false }),
     body: startShells(BODY_SHELL_URLS, { onAttached, enabled: false }),
     trailer: startGlbAsset(TRAILER_SHELL_URLS, trailerShellFrom, { onAttached, enabled: false }),
+    coupling: startGlbAsset(COUPLING_URLS, couplingShellFrom, {
+      onAttached: (_key, on) => publishCoupling(on ? 'on' : null),
+      enabled: false,
+    }),
   };
   // `on` while the Blender cockpit interior replaces the flat overlay.
   const publishInterior = publishState('interior');
@@ -237,6 +245,7 @@ export function createSceneRenderer(backend?: BackendRequest): SceneRenderer {
       shells.cab.setEnabled(flags.cabGlb);
       shells.body.setEnabled(flags.vehicleGlb);
       shells.trailer.setEnabled(flags.vehicleGlb);
+      shells.coupling.setEnabled(flags.couplingGlb);
       interiorShells.setEnabled(flags.cockpitInterior && flags.interiorGlb);
       groundTextures.setEnabled(flags.groundTexture);
       groundPbr.setEnabled(flags.groundTexture && flags.groundPbr);

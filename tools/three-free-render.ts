@@ -8,6 +8,7 @@ export const THREE_FREE_RENDER = [
   'cab-dims',
   'cab-sight',
   'cockpit-band',
+  'coupling-dims',
   'follow-framing',
   'free-look',
   'gpu-backend',
