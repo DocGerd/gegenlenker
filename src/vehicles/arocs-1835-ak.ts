@@ -12,8 +12,6 @@ const mirrorArms =
 const mirrorPillar =
   'arms meet the cab between its front corner and the side window, so the heads stand beside the A-pillar (render model); no source found';
 const typical = 'typical for the vehicle class, no source found';
-const jawCatch =
-  'catch of an automatic drawbar coupling, kept tight enough that the frame end clears the drawbar inside it; no source found';
 const couplingHeight =
   'jaw centre of the render model, inside the drawbar eye height range of UN R55 (released drawbar at least 200 mm above ground); no source found';
 const catchAngleBasis =
@@ -34,7 +32,6 @@ export const arocs1835Ak: TruckSpec = {
   frontTrack: estimate(2050, typical),
   rearTrack: estimate(1850, typical),
   couplingOffset: estimate(1500, 'frame end plus coupling crossmember, no source found'),
-  jaw: { catchWidth: estimate(50, jawCatch), catchAngle: estimate(6, jawCatch) },
   coupling: {
     mouthWidth: sourced(360, SOURCES.RF4040),
     mouthHeight: sourced(215, SOURCES.RF4040),

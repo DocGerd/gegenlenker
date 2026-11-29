@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { exerciseById } from '../content/registry';
 import { resolveRun } from '../content/run';
-import { HOLD_STEPS, type EinweiserResult, type SignId } from '../contracts/einweiser';
+import {
+  EINWEISER_FAULTS,
+  HOLD_STEPS,
+  type EinweiserResult,
+  type SignId,
+} from '../contracts/einweiser';
 import type { SimSnapshot } from '../contracts/sim';
 import { layoutOccluders, sightGeometry } from '../einweiser/sight';
 import type { Reading } from '../einweiser/signs';
@@ -15,6 +20,7 @@ import {
   type EinweiserFacts,
   type EinweiserTracker,
 } from './einweiser';
+import { faultLines } from './debrief';
 import { createEventScanner } from './replay-events';
 
 const yard: RunIds = {
@@ -254,5 +260,54 @@ describe("an Einweiser replay's reached marker", () => {
   it('is not set on the step he is run over: the live run ends there unreached', () => {
     expect(reachedAfterHalt(false)).toBe(true);
     expect(reachedAfterHalt(true)).toBe(false);
+  });
+});
+
+describe('a coupling run', () => {
+  const { run, g, contacts } = scene({ ...yard, exerciseId: 'coupling' });
+  const sim = createSimulation(run.params, run.start, run.contacts);
+  const uncoupled = sim.snapshot();
+  let coupled = uncoupled;
+  for (let i = 0; i < 5000 && coupled.hitch?.coupled !== true; i++)
+    coupled = sim.step({ steer: 0, lever: 0.2, brake: false, gear: 'R' });
+  /** He stands `ahead` m along the truck's axis from its rear axle, while it moves at `speed`. */
+  const at = (s: SimSnapshot, speed: number, ahead: number): EinweiserFacts => {
+    const { x, y, heading } = s.truck;
+    const gear = speed < 0 ? ('R' as const) : ('D' as const);
+    const moving = { ...s, speed, control: { ...s.control, gear } };
+    const held = { x: x + ahead * Math.cos(heading), y: y + ahead * Math.sin(heading), heading };
+    return {
+      before: moving,
+      after: moving,
+      held,
+      moved: 0,
+      sign: null,
+      inSight: true,
+      reading: { kind: 'none' },
+    };
+  };
+
+  it('cites §40(2) only for his stand in the path of the uncoupled approach to the eye', () => {
+    const tracker = createEinweiserTracker(g, contacts);
+    // behind the reversing truck, ahead of it pulling forward uncoupled, then ahead of the coupled rig
+    // towing off, clear between each
+    tracker.update(at(uncoupled, -0.5, 0.3 - run.params.truckRear));
+    tracker.update(at(uncoupled, -0.5, 30));
+    tracker.update(at(uncoupled, 0.5, run.params.truckFront - 0.3));
+    tracker.update(at(uncoupled, 0.5, -30));
+    tracker.update(at(coupled, 0.5, run.params.truckFront - 0.3));
+    const result = tracker.result();
+    expect(result.faults.inPath).toBe(3);
+    expect(result.inPathCoupling).toBe(1);
+    expect(faultLines(result, true).filter((l) => l.fault === 'inPath')).toEqual([
+      { fault: 'inPath', count: 1, basis: 'dguv70Coupling', coupling: true },
+      { fault: 'inPath', count: 2, basis: 'trainer' },
+    ]);
+  });
+
+  it('keeps one line per fault kind in a run that does not couple', () => {
+    const result = createEinweiserTracker(g, contacts).result();
+    expect('inPathCoupling' in result).toBe(false);
+    expect(faultLines(result).map((l) => l.fault)).toEqual(EINWEISER_FAULTS);
   });
 });

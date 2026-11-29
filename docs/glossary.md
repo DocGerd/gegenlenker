@@ -11,6 +11,9 @@ One term per concept in `src/i18n/en.ts` (US spelling) and `src/i18n/de.ts`. Kee
 | Truck-to-drawbar angle                          | coupling angle                                                              | Kupplungswinkel                                                   |
 | Join truck and trailer / part them              | couple / uncouple                                                           | ankuppeln / abkuppeln                                             |
 | Ring at the drawbar's front end                 | drawbar eye                                                                 | Zugöse                                                            |
+| The truck's automatic drawbar coupling          | coupling                                                                    | Kupplung                                                          |
+| Toast: the eye above / below the funnel mouth   | drawbar eye too high / too low                                              | Zugöse zu hoch / zu tief                                          |
+| Toast: the eye meets a closed jaw               | coupling closed                                                             | Kupplung geschlossen                                              |
 | Drawbar-to-trailer angle                        | turntable angle                                                             | Drehschemelwinkel                                                 |
 | Angle reached its limit                         | limit stop                                                                  | Anschlag (am Anschlag)                                            |
 | Steer the other way to ease an angle            | countersteer                                                                | gegenlenken                                                       |
@@ -101,6 +104,7 @@ One term per concept in `src/i18n/en.ts` (US spelling) and `src/i18n/de.ts`. Kee
 | Blocked-vehicle toast: advice to the Einweiser  | signal the other way                                                        | Gegenrichtung zeigen                                              |
 | Vehicle hits the Einweiser: the run ends        | run over                                                                    | überfahren                                                        |
 | Einweiser fault: inside the swept path          | in the vehicle's path                                                       | im Fahrweg                                                        |
+| The same as the truck backs onto the eye        | in the vehicle's path while coupling                                        | im Fahrweg beim Ankuppeln                                         |
 | Einweiser fault: out of the driver's sight      | out of sight                                                                | außer Sicht                                                       |
 | Contact after the warning under a moving sign   | halt too late                                                               | Halt zu spät                                                      |
 | Moving sign before the first Achtung            | no Attention signal first                                                   | ohne Achtung begonnen                                             |

@@ -16,11 +16,12 @@ import { SELF_OBSTACLE_ID } from './collision';
 import { bodyFootprints } from './geometry';
 import {
   eyeOf,
-  jawOffset,
-  linedUp,
+  funnelOffset,
+  guided,
   parkedContacts,
   parkedDolly,
   parkedJoints,
+  takes,
   truckOnly,
 } from './hitch';
 import {
@@ -89,21 +90,36 @@ export function createSimulation(
     hasTrailer(params) && start.parked !== undefined
       ? { params, truck: truckOnly(params), ...start.parked }
       : null;
-  /** While uncoupled, where the parked trailer's turntable stands, and the truck's contacts with it (`parkedContacts`). */
-  let parked: {
+  type Parked = {
     readonly dolly: Vec2;
+    /** The drawbar heading `contacts` stands at. */
+    readonly heading: number;
     readonly contacts: (from: readonly BodyFootprint[]) => ContactQuery;
-  } | null = null;
+  };
+  /** While uncoupled, where the parked trailer's turntable stands, and the truck's contacts with it (`parkedContacts`). */
+  let parked: Parked | null = null;
   let couplingSpeed: number | null = null;
+  let eyeHeight = hitch === null ? 0 : (hitch.trailer.eyeHeight ?? hitch.jaw.height);
+  let jawOpen = hitch?.jawOpen ?? true;
+  const parkedAt = (state: KinematicState, dolly: Vec2): Parked => {
+    if (hitch === null) throw new Error('a parked trailer needs a hitch');
+    const j = parkedJoints(hitch.params, state, dolly);
+    const contacts = parkedContacts(hitch.params, j, hitch.jaw, { eyeHeight, jawOpen });
+    return { dolly, heading: state.th1, contacts };
+  };
   if (hitch !== null) {
     const { heading, turntable } = hitch.trailer;
     q = { ...q, th1: wrapAngle(heading), th2: wrapAngle(heading - turntable) };
-    const dolly = parkedDolly(hitch.params, hitch.trailer);
-    parked = {
-      dolly,
-      contacts: parkedContacts(hitch.params, parkedJoints(hitch.params, q, dolly)),
-    };
+    parked = parkedAt(q, parkedDolly(hitch.params, hitch.trailer));
   }
+  /** The parked trailer's contacts with its drawbar at `state.th1`, as the funnel guides it. */
+  let guidedAt: Parked | null = null;
+  const parkedFor = (state: KinematicState): Parked => {
+    if (parked === null) throw new Error('uncoupled only');
+    if (state.th1 === parked.heading) return parked;
+    if (guidedAt?.heading !== state.th1) guidedAt = parkedAt(state, parked.dolly);
+    return guidedAt;
+  };
 
   // Uncoupled, the truck drives alone and the trailer's headings stand still.
   const integrate = (from: KinematicState, v: number, delta: number): KinematicState =>
@@ -145,7 +161,8 @@ export function createSimulation(
       hit = contacts(bodyFootprints(params, joints(params, next)));
     } else {
       const bodies = bodyFootprints(hitch.truck, jointsOf(next));
-      hit = contacts(bodies) ?? parked.contacts(bodyFootprints(hitch.truck, jointsOf(q)))(bodies);
+      const from = bodyFootprints(hitch.truck, jointsOf(q));
+      hit = contacts(bodies) ?? parkedFor(next).contacts(from)(bodies);
     }
     return hit === null
       ? null
@@ -153,7 +170,7 @@ export function createSimulation(
   };
 
   /**
-   * Coupled as `next` brings the jaw onto the eye, within the catch: the drawbar swings about the
+   * Coupled as `next` brings the pin onto the eye where the jaw takes it: the drawbar swings about the
    * turntable onto the jaw, the truck and the trailer's heading stay, and the turntable moves at most one
    * step's travel along the drawbar. Null where it does not catch, or the coupled rig would be rejected.
    */
@@ -161,12 +178,43 @@ export function createSimulation(
     if (hitch === null || parked === null) return null;
     const { dolly } = parked;
     const j = parkedJoints(hitch.params, next, dolly);
-    const { along, lateral } = jawOffset(j.coupling, eyeOf(hitch.params, j.dolly), next.th1);
-    if (along > 0 || along < -V_MAX * DT || !linedUp(hitch.jaw, lateral, next.th0, next.th1)) {
-      return null;
-    }
+    const eye = eyeOf(hitch.params, j.dolly);
+    const at = funnelOffset(j.coupling, next.th0, eye);
+    if (at.depth > 0 || at.depth < -V_MAX * DT) return null;
+    if (!takes(hitch.jaw, { eyeHeight, jawOpen }, at, next.th0, next.th1)) return null;
     const joined = { ...next, th1: Math.atan2(j.coupling.y - dolly.y, j.coupling.x - dolly.x) };
     return rejection(joined, true) === null ? joined : null;
+  };
+
+  /** Uncoupled, `next` with the drawbar yawed so the eye stays inside the funnel (`guided`); null where it jams. */
+  const guide = (next: KinematicState): KinematicState | null => {
+    if (hitch === null || parked === null) return next;
+    const pin = { ...jointsOf(next).coupling, heading: next.th0 };
+    const th1 = guided(hitch.params, hitch.jaw, pin, parked.dolly, next.th1);
+    if (th1 === null) return null;
+    return th1 === next.th1 ? next : { ...next, th1 };
+  };
+
+  /** `moved` as the funnel leaves it, and what rejects it: a jam in the funnel, or `rejection`. */
+  const settle = (
+    moved: KinematicState,
+  ): { next: KinematicState; rejected: ReturnType<typeof rejection> } => {
+    const next = guide(moved);
+    if (next !== null) return { next, rejected: rejection(next) };
+    if (hitch === null) throw new Error('only a parked drawbar jams');
+    const eye = eyeOf(hitch.params, jointsOf(moved).dolly);
+    const contact = { body: 'drawbar', obstacleId: SELF_OBSTACLE_ID, point: eye } as const;
+    return {
+      next: moved,
+      rejected: { reason: 'contact', key: `contact:drawbar:${SELF_OBSTACLE_ID}`, contact },
+    };
+  };
+
+  /** The pin's closing rate along the drawbar of `at` at speed `v` and road-wheel angle `delta`, m/s. */
+  const closingRate = (at: KinematicState, v: number, delta: number): number => {
+    const phi = at.th0 - at.th1;
+    const turn = (params.couplingOffset * Math.tan(delta)) / params.wheelbase;
+    return -v * (Math.cos(phi) + turn * Math.sin(phi));
   };
 
   const snapshot = (): SimSnapshot => {
@@ -199,6 +247,9 @@ export function createSimulation(
             hitch: {
               coupled: parked === null,
               eye: parked === null ? at.coupling : eyeOf(hitch.params, at.dolly),
+              eyeHeight,
+              jawOpen,
+              strike: (blocked === 'contact' ? blockedContact?.strike : undefined) ?? null,
               couplingSpeed,
             },
           }),
@@ -216,11 +267,12 @@ export function createSimulation(
         ...(input.uncouple === true ? { uncouple: true as const } : {}),
       };
       if (control.uncouple === true && hitch !== null && parked === null && speed === 0) {
-        const j = joints(hitch.params, q);
-        parked = {
-          dolly: { x: j.dolly.x, y: j.dolly.y },
-          contacts: parkedContacts(hitch.params, j),
-        };
+        // opened to leave the eye, which the support holds at the jaw's height
+        jawOpen = true;
+        eyeHeight = hitch.jaw.height;
+        const { dolly } = joints(hitch.params, q);
+        parked = parkedAt(q, { x: dolly.x, y: dolly.y });
+        guidedAt = null;
         // a pivot stop belongs to the coupled rig
         if (blocked !== null && blocked !== 'contact') blocked = null;
       }
@@ -232,15 +284,15 @@ export function createSimulation(
         // step left and re-trigger, so the block lifts only when a full-speed step is valid and,
         // at a pivot, also eases the fold rather than merely slowing it.
         const probe = integrate(q, blockedSign * V_MAX, delta);
-        held = rejection(probe) !== null || !easesPivot(blocked, probe, q);
+        held = settle(probe).rejected !== null || !easesPivot(blocked, probe, q);
         if (!held) blocked = null;
       }
       if (!held) speed = nextSpeed(speed, control);
       if (!held && speed !== 0) {
         const moved = integrate(q, speed, delta);
         const joined = speed < 0 ? caught(moved) : null;
-        const next = joined ?? moved;
-        const rejected = joined === null ? rejection(next) : null;
+        const { next, rejected } =
+          joined === null ? settle(moved) : { next: joined, rejected: null };
         if (rejected !== null) {
           if (!incident.has(rejected.key)) {
             incident.add(rejected.key);
@@ -253,6 +305,9 @@ export function createSimulation(
           blockedSign = Math.sign(speed);
           speed = 0;
         } else {
+          const closing = joined === null ? 0 : closingRate(moved, speed, delta);
+          if (parked !== null && joined === null && next.th1 !== parked.heading)
+            parked = parkedFor(next);
           q = next;
           blocked = null;
           travelledSinceRejection += Math.abs(speed) * DT;
@@ -260,10 +315,12 @@ export function createSimulation(
           const sign = Math.sign(speed);
           if (lastSign !== 0 && sign !== lastSign) directionChanges += 1;
           lastSign = sign;
-          if (joined !== null) {
+          if (joined !== null && hitch !== null) {
             // the jaw closes on the braked trailer, which stops the truck
             parked = null;
-            couplingSpeed = Math.max(couplingSpeed ?? 0, Math.abs(speed));
+            jawOpen = false;
+            eyeHeight = hitch.jaw.height;
+            couplingSpeed = Math.max(couplingSpeed ?? 0, closing);
             speed = 0;
           }
         }

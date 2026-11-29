@@ -1715,7 +1715,7 @@ export function runGate(
       ...world,
       g: { ...g, params: view.params, heights: { truck: g.heights.truck ?? 0 } },
       occluders: [...occluders, ...parked],
-      contacts: drivenRig(run.params, s, run.contacts).contacts,
+      contacts: drivenRig(run.params, s, run.contacts, g.jaw).contacts,
       recover: null,
     };
     return scripted(soloWorld, coupling?.approach({ ...setup(view.s), params: view.params }) ?? []);

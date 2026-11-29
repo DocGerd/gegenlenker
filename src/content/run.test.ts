@@ -134,7 +134,7 @@ describe('run behaviour pin', () => {
   it('depot coupling', () => {
     expect(pinned('depot', 'coupling', 'krone-azw-18', COUPLING_LOG)).toEqual({
       SIM_REVISION: 2,
-      digest: '32e6fe84',
+      digest: 'ee4811c2',
     });
   });
 });
@@ -282,7 +282,7 @@ describe('Einweiser run pin', () => {
   // A change here without an EINWEISER_REVISION bump keeps stored Einweiser runs that would replay with other faults.
   it('depot', () => {
     expect(pinnedEinweiser('depot', 'slalom')).toEqual({
-      EINWEISER_REVISION: 4,
+      EINWEISER_REVISION: 5,
       digest: '4d55ab0a',
       result: {
         runOver: false,
@@ -302,7 +302,7 @@ describe('Einweiser run pin', () => {
 
   it('logistics', () => {
     expect(pinnedEinweiser('logistics', 'reverse-bay')).toEqual({
-      EINWEISER_REVISION: 4,
+      EINWEISER_REVISION: 5,
       digest: 'a29c260e',
       result: {
         runOver: false,
@@ -325,7 +325,7 @@ describe('Einweiser run pin', () => {
     expect(
       pinnedEinweiser('depot', 'coupling', 'krone-azw-18', COUPLING_EINWEISER_LOG, COUPLING_TRACK),
     ).toEqual({
-      EINWEISER_REVISION: 4,
+      EINWEISER_REVISION: 5,
       digest: 'd83f2daa',
       result: {
         runOver: false,
@@ -338,6 +338,7 @@ describe('Einweiser run pin', () => {
           lateHalt: 0,
           noAchtung: 0,
         },
+        inPathCoupling: 0,
         walkedBackwards: true,
       },
     });
@@ -345,7 +346,7 @@ describe('Einweiser run pin', () => {
 
   it('logistics solo', () => {
     expect(pinnedEinweiser('logistics', 'reverse-bay', null)).toEqual({
-      EINWEISER_REVISION: 4,
+      EINWEISER_REVISION: 5,
       digest: 'f5a56a86',
       result: {
         runOver: false,

@@ -10,10 +10,10 @@ import type {
   VehicleParams,
 } from '../contracts/vehicle';
 import { drawnFootprints } from '../sim/hitch';
-import { COUPLING_HEIGHT, truckAnchors } from '../vehicles/anchors';
+import { truckAnchors } from '../vehicles/anchors';
 import { type CabGlass, cabGlass, metres } from '../vehicles/cab';
 import { mirrorMounts, mirrorOptics } from '../vehicles/mirrors';
-import { resolveJaw, resolveRig } from '../vehicles/resolve';
+import { resolveCoupling, resolveRig } from '../vehicles/resolve';
 
 /** A 2.5D box from the ground up to `height`, world frame. */
 export type Occluder = { readonly obb: Obb; readonly height: number };
@@ -66,7 +66,7 @@ export function sightGeometry(truck: TruckSpec, trailer: TrailerSpec | null): Si
     const deck = metres(trailer.deckHeight);
     heights = {
       truck: top,
-      drawbar: COUPLING_HEIGHT,
+      drawbar: truckAnchors(truck).coupling.z,
       trailer: trailer.swapBodyHeight === undefined ? deck : deck + metres(trailer.swapBodyHeight),
     };
   }
@@ -80,7 +80,7 @@ export function sightGeometry(truck: TruckSpec, trailer: TrailerSpec | null): Si
       return { id, mount: mounts[id], yaw, pitch, roll, tanV, tanH: aspect * tanV };
     }),
     heights,
-    ...(trailer === null ? {} : { jaw: resolveJaw(truck) }),
+    ...(trailer === null ? {} : { jaw: resolveCoupling(truck, trailer) }),
   };
 }
 

@@ -8,7 +8,7 @@ import type {
 } from '../contracts/render';
 import type { SignallingMode, Sight, SignId } from '../contracts/einweiser';
 import type { Role } from '../contracts/exercise';
-import type { BlockReason, BodyId, Gear, SimSnapshot } from '../contracts/sim';
+import type { BlockReason, BodyId, Gear, SimSnapshot, Strike } from '../contracts/sim';
 import { isDrivingInput, type GoalCue } from '../scoring/score';
 import { applyMessages, formatNumber, formatSeconds, t } from '../i18n/i18n';
 import type { MessageKey } from '../i18n/en';
@@ -157,6 +157,12 @@ const BLOCKED_KEY: Record<Exclude<BlockReason, 'contact'>, MessageKey> = {
   turntable: 'blockedTurntable',
 };
 
+const STRIKE_KEY: Record<Strike, MessageKey> = {
+  eyeHigh: 'blockedEyeHigh',
+  eyeLow: 'blockedEyeLow',
+  jawClosed: 'blockedJawClosed',
+};
+
 /** The Einweiser cannot drive: a blocked vehicle's advice to him is to signal the other direction. */
 const GUIDE_KEY: Partial<Record<MessageKey, MessageKey>> = {
   blockedContactTruck: 'blockedContactTruckGuide',
@@ -165,6 +171,9 @@ const GUIDE_KEY: Partial<Record<MessageKey, MessageKey>> = {
   blockedContactSelf: 'blockedContactSelfGuide',
   blockedCoupling: 'blockedCouplingGuide',
   blockedTurntable: 'blockedTurntableGuide',
+  blockedEyeHigh: 'blockedEyeHighGuide',
+  blockedEyeLow: 'blockedEyeLowGuide',
+  blockedJawClosed: 'blockedJawClosedGuide',
 };
 
 const blockedKey = (key: MessageKey, driver: boolean): MessageKey =>
@@ -173,15 +182,16 @@ const blockedKey = (key: MessageKey, driver: boolean): MessageKey =>
 type ToastLevel = 'warn' | 'danger';
 
 /** Two stages: a predicted contact or limit stop warns, a blocked vehicle states what stopped it. */
-function toastFor(
+export function toastFor(
   s: SimSnapshot,
   ahead: Ahead,
   started: boolean,
   driver: boolean,
 ): { key: MessageKey; level: ToastLevel } | null {
   if (s.blocked === 'contact') {
+    const strike = s.hitch?.strike ?? null;
     return {
-      key: blockedKey(contactKey(s.contact), driver),
+      key: blockedKey(strike === null ? contactKey(s.contact) : STRIKE_KEY[strike], driver),
       level: 'danger',
     };
   }

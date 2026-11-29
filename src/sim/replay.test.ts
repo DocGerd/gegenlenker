@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EinweiserTrack, InputLog } from '../contracts/exercise';
 import type { ContactQuery, ControlVector, SimSnapshot, StartState } from '../contracts/sim';
-import { resolveCombination } from '../vehicles/resolve';
+import { resolveCombination, resolveCoupling } from '../vehicles/resolve';
 import { trailerById, truckById } from '../vehicles/registry';
 import {
   createInputRecorder,
@@ -70,7 +70,7 @@ describe('replay', () => {
       truck: { x: 5, y: 0, heading: 0 },
       parked: {
         trailer: { eye: { x: 0, y: 0 }, heading: 0, turntable: 0 },
-        jaw: { width: 0.05, angle: 0.1 },
+        jaw: resolveCoupling(truckById('man-le-18-280'), trailerById('hueffermann-hpa-24-81-l')),
       },
     };
     const hitching = (i: number): ControlVector => {
