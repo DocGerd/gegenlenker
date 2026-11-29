@@ -177,11 +177,12 @@ describe.each(TRUCK_IDS)('coupling swap on %s', (id) => {
     expect(mount.position.distanceTo(new Vector3(a.coupling.x, a.coupling.z, -a.coupling.y))).toBe(
       0,
     );
+    // loaded while the flag is off: nothing shows until a look asks for it
+    d.apply();
     for (const night of [false, true]) {
       visual.setLook(look(false, night));
       const topDownBefore = seenBy(visual.object, sees.topDown);
       const mirrorBefore = seenBy(visual.object, sees.mirror);
-      d.apply();
       visual.setLook(look(true, night));
       const added = meshesIn(mount);
       expect(added).toHaveLength(3);
