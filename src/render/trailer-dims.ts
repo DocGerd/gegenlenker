@@ -34,6 +34,20 @@ export const AXLE_HALF_THICKNESS = 0.07;
 export const SWING_MARGIN = 0.1;
 /** The drawbar eye's block, in the dolly frame: reach behind and ahead of the eye, half width and half height. */
 export const EYE_BLOCK = { back: 0.15, front: 0.05, halfWidth: 0.1, halfHeight: 0.07 } as const;
+/**
+ * The shell drawbar's render estimates (m), not Params: hinge knuckles (radius, half width) and pin,
+ * head (length, half width, half height), damper sleeve (length, radius), shank, and the Haltefeder
+ * wound about the pin (length, coil radius, wire radius, turns).
+ */
+export const DRAWBAR_SHELL = {
+  knuckle: [0.05, 0.065],
+  hingeRadius: 0.025,
+  head: [0.12, 0.08, 0.06],
+  sleeve: [0.1, 0.04],
+  shankRadius: 0.021,
+  shankOverlap: 0.01,
+  spring: [0.12, 0.04, 0.008, 4],
+} as const;
 
 /**
  * Dimensions both the procedural trailer and its shell derive from the Params. Body frame: the
@@ -74,6 +88,20 @@ export function trailerFrame(spec: TrailerSpec) {
     plateMid,
     kink,
   };
+}
+
+export type TrailerFrame = ReturnType<typeof trailerFrame>;
+
+/**
+ * The pitch (rad, positive raises the eye) about the drawbar's hinge (`kink`, `plateMid`, lateral)
+ * that puts the eye at `eyeHeight`; 0 at the eye's rest height. The bar is rigid, so off that height
+ * the eye leaves its rest reach in plan.
+ */
+export function drawbarPitch(f: TrailerFrame, eyeHeight: number): number {
+  const reach = Math.hypot(f.a.eye.x - f.kink, f.a.eye.z - f.plateMid);
+  const elevation = (z: number): number =>
+    Math.asin(Math.min(1, Math.max(-1, (z - f.plateMid) / reach)));
+  return elevation(eyeHeight) - elevation(f.a.eye.z);
 }
 
 /**
@@ -163,7 +191,7 @@ export function trailerShellParams(spec: TrailerSpec, look: TrailerLook = TRAILE
   const { a } = f;
   return {
     id: spec.id,
-    schema: 3,
+    schema: 4,
     kind: look.kind,
     width: metres(spec.width),
     rearX: round(a.rearX),
@@ -210,6 +238,15 @@ export function trailerShellParams(spec: TrailerSpec, look: TrailerLook = TRAILE
       plateMid: round(f.plateMid),
       postHalf: POST_HALF_WIDTH,
       axleX: round(a.frontAxle.x),
+    },
+    drawbar: {
+      ...DRAWBAR_SHELL,
+      eye: {
+        bore: metres(spec.eye.bore),
+        thickness: metres(spec.eye.thickness),
+        width: metres(spec.eye.width),
+        shank: metres(spec.eye.shank),
+      },
     },
     ...(look.kind === 'low-loader' ? { lowLoader: lowLoaderDeck(spec) } : {}),
     ...(look.kind === 'lafette'

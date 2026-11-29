@@ -52,8 +52,12 @@ export type Shell = {
   readonly lens: Mesh | null;
 };
 
-/** A trailer asset holds two rigid groups: the body, and the dolly with its drawbar. */
-export type TrailerShell = { readonly trailer: Shell; readonly dolly: Shell };
+/** A trailer asset holds three rigid groups: the body, the dolly, and the drawbar that pitches on its hinge. */
+export type TrailerShell = {
+  readonly trailer: Shell;
+  readonly dolly: Shell;
+  readonly drawbar: Shell;
+};
 
 /** A vertex attribute a glb must carry on every mesh. */
 export type GlbAttribute = 'color' | 'uv';
@@ -140,20 +144,20 @@ export function shellFrom(meshes: readonly Mesh[], kind: ShellKind): Shell {
   return shell;
 }
 
-/** Decodes a trailer asset: the meshes `trailer` and `dolly`, and their lenses. */
+/** Decodes a trailer asset: the meshes `trailer`, `dolly` and `drawbar`, and their lenses. */
 export async function parseTrailerShell(data: ArrayBuffer): Promise<TrailerShell> {
   return trailerShellFrom(await parseMeshes(data));
 }
 
-/** The trailer and dolly shells among already decoded meshes. */
+/** The trailer, dolly and drawbar shells among already decoded meshes. */
 export function trailerShellFrom(meshes: readonly Mesh[]): TrailerShell {
-  const groups = groupMeshes(meshes, ['trailer', 'dolly']);
+  const groups = groupMeshes(meshes, ['trailer', 'dolly', 'drawbar']);
   const find = (name: string): Shell => {
     const shell = groups.get(name);
     if (shell === undefined) throw new Error(`trailer shell lacks "${name}"`);
     return shell;
   };
-  return { trailer: find('trailer'), dolly: find('dolly') };
+  return { trailer: find('trailer'), dolly: find('dolly'), drawbar: find('drawbar') };
 }
 
 async function fetchShell(url: string, key: string): Promise<Shell> {
