@@ -10,6 +10,9 @@ export const SOURCES = {
   RF4040:
     'https://www.ringfeder-rf.com/globalassets/inriver/resources/ringfeder-coupling-4040-g150-a---info-drawing-14996314.pdf',
   RO50: 'https://www.traficom.fi/sites/default/files/20808-RO_50_MuB_ZDE19988252_04-2014_GB.pdf',
+  TGM_4X4_BB:
+    'https://storage.mtender.gov.md/get/bb1e0d48-1f75-4a63-936c-a6af847942d0-1769697605097',
+  THW_TGM: 'https://www.eurotransport.de/fahrzeuge/lkw/einsatzfahrzeuge-thw-setzt-auf-man/',
   STVZO43: 'https://www.gesetze-im-internet.de/stvzo_2012/__43.html',
 } as const;
 

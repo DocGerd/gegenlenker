@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TRAILER_IDS, TRUCK_IDS, type TrailerSpec } from '../contracts/vehicle';
 import { trailerAnchors, truckAnchors } from '../vehicles/anchors';
 import { trailerById, truckById } from '../vehicles/registry';
-import { FLOOR_TOP, TARP_TOP, TIPPER_RIM, TIPPER_SHELL } from './body-dims';
+import { BOX_TOP, FLOOR_TOP, TARP_TOP, TIPPER_RIM, TIPPER_SHELL } from './body-dims';
 import { CAB_LENGTH, FRAME_TOP, round } from './cab-dims';
 import {
   type Lamp,
@@ -57,10 +57,11 @@ function truckVehicle(id: (typeof TRUCK_IDS)[number], cabLength: number): Vehicl
     rear: a.rearX,
     windscreenTop: FRAME_TOP + (cab.glassSill.value + cab.glassHeight.value) / 1000,
     // the tipper's corner posts, above its drop sides; the tarpaulin's top
-    rearTop:
-      TRUCK_LOOKS[id].body.kind === 'tipper'
-        ? FLOOR_TOP + TIPPER_SHELL.wallHeight + TIPPER_RIM
-        : TARP_TOP,
+    rearTop: {
+      tipper: FLOOR_TOP + TIPPER_SHELL.wallHeight + TIPPER_RIM,
+      tarp: TARP_TOP,
+      box: BOX_TOP,
+    }[TRUCK_LOOKS[id].body.kind],
     lamps: truckLamps(spec, cabLength).lamps,
   };
 }
