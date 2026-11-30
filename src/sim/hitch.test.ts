@@ -8,6 +8,7 @@ import type {
   SimSnapshot,
   StartState,
 } from '../contracts/sim';
+import type { Obstacle } from '../contracts/layout';
 import type { VehicleParams } from '../contracts/vehicle';
 import { frameEndLimit, resolveCombination, resolveCoupling } from '../vehicles/resolve';
 import { trailers, truckById, trucks } from '../vehicles/registry';
@@ -696,5 +697,47 @@ describe.each(rigidPairs)('rigid: $name', ({ p, jaw }) => {
         trailer: { ...PARKED, turntable: 0.1 },
       }),
     ).toThrow('in line');
+  });
+});
+
+describe('a parked rigid trailer the funnel swings', () => {
+  const p = rigidParams(truckById('man-le-18-280'), 'single');
+  const jaw = resolveCoupling(truckById('man-le-18-280'), rigidSpec('single'));
+  const half = 0.1;
+  /** Bollards just outside either side of the body, level with its rear corners. */
+  const posts: Obstacle[] = [1, -1].map((side) => ({
+    id: `post-${side}`,
+    kind: 'bollard',
+    obb: {
+      cx: -p.drawbar - p.trailerRearOverhang + 0.3,
+      cy: side * (p.trailerWidth / 2 + 0.04 + half),
+      halfLength: half,
+      halfWidth: half,
+      heading: 0,
+    },
+    height: 1,
+  }));
+  const corner = (): StartState['truck'] => {
+    const angle = catchAngle(jaw, 0.95 * jaw.width, 1);
+    return approach(p, 0.95 * jaw.width, 0.95 * angle);
+  };
+
+  it('couples clear of the yard, and stops at an obstacle its swing meets, naming it', () => {
+    const clear = reverse(parkedSim(p, jaw, corner()), 0.2);
+    expect(clear.hitch?.coupled).toBe(true);
+    expect(clear.contacts).toBe(0);
+
+    const query = createContactQuery(posts);
+    let named: string | null = null;
+    const spy: ContactQuery = (bodies) => {
+      const hit = query(bodies);
+      if (hit !== null && hit.obstacleId !== 'self') named = hit.obstacleId;
+      return hit;
+    };
+    const s = reverse(parkedSim(p, jaw, corner(), spy), 0.2);
+    expect(s.hitch?.coupled).toBe(false);
+    expect(s).toMatchObject({ blocked: 'contact', contacts: 1 });
+    expect(s.contact).toMatchObject({ body: 'trailer', self: false });
+    expect(named).toMatch(/^post-/);
   });
 });

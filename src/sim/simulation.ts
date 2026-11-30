@@ -10,7 +10,7 @@ import type {
   StartState,
   Vec2,
 } from '../contracts/sim';
-import { hasTrailer, hasTurntable, type RigParams } from '../contracts/vehicle';
+import { hasTrailer, hasTurntable, type RigParams, type VehicleParams } from '../contracts/vehicle';
 import { wrapAngle } from './angle';
 import { ACCEL, BRAKE_DECEL, DECEL, DT, EVENT_CLEAR_DISTANCE, V_MAX } from './constants';
 import { adjustedEye, freshChecklist, nextStep, towOff } from './checklist';
@@ -163,6 +163,14 @@ export function createSimulation(
   const incident = new Set<string>();
   let travelledSinceRejection = 0;
 
+  /** The parked trailer's drawbar from its eye, and its body, at `state`. */
+  const standingBodies = (p: VehicleParams, state: KinematicState): BodyFootprint[] => {
+    const j = jointsOf(state);
+    return bodyFootprints(p, { ...j, coupling: eyeOf(p, j.dolly) }).filter(
+      (b) => b.body !== 'truck',
+    );
+  };
+
   /** Coupled, the whole combination; uncoupled, the truck alone against the obstacles and the parked trailer. */
   const rejection = (
     next: KinematicState,
@@ -179,7 +187,10 @@ export function createSimulation(
     } else {
       const bodies = bodyFootprints(hitch.truck, jointsOf(next));
       const from = bodyFootprints(hitch.truck, jointsOf(q));
-      hit = contacts(bodies) ?? parkedFor(next).contacts(from)(bodies);
+      // the funnel swings a rigid body about its axle, which the yard has not checked it at
+      const swung =
+        rigid && next.th1 !== q.th1 ? contacts(standingBodies(hitch.params, next)) : null;
+      hit = contacts(bodies) ?? swung ?? parkedFor(next).contacts(from)(bodies);
     }
     return hit === null
       ? null
