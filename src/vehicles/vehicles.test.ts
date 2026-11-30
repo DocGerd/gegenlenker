@@ -200,6 +200,10 @@ describe('rigid trailer', () => {
     expect(validateTrailer(long)).toEqual([
       'krone-azw-18: drawbar and rear overhang do not add up to length to eye',
     ]);
+    const tight = { ...spec, drawbar: { ...spec.drawbar, value: 500 } };
+    expect(validatePair(man, tight)).toEqual([
+      'man-le-18-280 + krone-azw-18: rear clearance 50 mm is below 500 mm',
+    ]);
     const open = { ...spec, couplingLimit: estimate(90, 'test') };
     expect(validateTrailer(open)).toEqual([
       'krone-azw-18: coupling limit must be between 0 and 90 degrees',

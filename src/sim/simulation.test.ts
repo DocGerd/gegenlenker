@@ -963,15 +963,18 @@ describe('rigid drawbar', () => {
       }
     });
 
-    it('settles a forward circle at the coupling angle of the drawbar length', () => {
-      const sim = createSimulation(p, origin, noContacts);
-      settleSteer(sim, 0.5);
-      const end = last(driveDistance(sim, ctl({ steer: 0.5, lever: 1 }), 150).snaps);
-      const R1 = p.wheelbase / Math.tan(end.roadWheelAngle);
-      const R2 = Math.sqrt(R1 ** 2 + p.couplingOffset ** 2 - p.drawbar ** 2);
-      const expected = Math.atan(p.couplingOffset / R1) + Math.atan(p.drawbar / R2);
-      expect(end.couplingAngle).toBeCloseTo(expected, 3);
-    });
+    it.each([0.5, -0.5])(
+      'settles a forward circle at steer %f at the coupling angle of the drawbar length',
+      (steer) => {
+        const sim = createSimulation(p, origin, noContacts);
+        settleSteer(sim, steer);
+        const end = last(driveDistance(sim, ctl({ steer, lever: 1 }), 150).snaps);
+        const R1 = p.wheelbase / Math.tan(Math.abs(end.roadWheelAngle));
+        const R2 = Math.sqrt(R1 ** 2 + p.couplingOffset ** 2 - p.drawbar ** 2);
+        const expected = Math.atan(p.couplingOffset / R1) + Math.atan(p.drawbar / R2);
+        expect(end.couplingAngle).toBeCloseTo(Math.sign(steer) * expected, 3);
+      },
+    );
 
     it('jackknifes only at the coupling: full lock in reverse folds it, and no turntable stops it', () => {
       const sim = createSimulation(p, origin, noContacts);

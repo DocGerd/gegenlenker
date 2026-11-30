@@ -26,9 +26,9 @@ import type {
   Vec2,
 } from '../contracts/sim';
 import {
-  eyeToRear,
   hasTrailer,
   hasTurntable,
+  rigReach,
   type RigParams,
   type TrailerId,
   type TruckId,
@@ -612,7 +612,7 @@ const pathError = (p: Pt, at: Vec2, motion: number) => ({
 
 /** From the front bumper to the rear end, straight. */
 const reachOf = (p: RigParams): number =>
-  hasTrailer(p) ? p.truckFront + p.couplingOffset + eyeToRear(p) : p.truckFront + p.truckRear;
+  hasTrailer(p) ? rigReach(p) : p.truckFront + p.truckRear;
 
 const frontOf = (p: RigParams, s: SimSnapshot): Vec2 => ({
   x: s.truck.x + p.truckFront * Math.cos(s.truck.heading),
@@ -2085,7 +2085,12 @@ const LEGS: Partial<Record<ExerciseId, (setup: Setup) => Leg[]>> = {
     const out = pursue(params, startState, contacts, [...SLALOM_VIA, waypoint], within(2.4));
     const forward = resample(out.map((s) => frontOf(params, s)));
     const target = exerciseById('slalom').target.pose;
-    const reach = hasTrailer(params) ? params.couplingOffset + eyeToRear(params) : params.truckRear;
+    const reach = hasTrailer(params)
+      ? params.trailerRearOverhang +
+        (hasTurntable(params) ? params.trailerWheelbase : 0) +
+        params.drawbar +
+        params.couplingOffset
+      : params.truckRear;
     const back = pursue(
       params,
       { truck: { x: target.x + reach, y: target.y, heading: 0 } },

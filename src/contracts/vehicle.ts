@@ -167,9 +167,13 @@ export type VehicleParams = TurntableVehicleParams | RigidVehicleParams;
 export type RigParams = VehicleParams | TruckParams;
 export const hasTrailer = (p: RigParams): p is VehicleParams => 'drawbar' in p;
 export const hasTurntable = (p: RigParams): p is TurntableVehicleParams => 'turntableLimit' in p;
-/** From the drawbar eye to the body rear, straight. */
-export const eyeToRear = (p: VehicleParams): number =>
-  p.drawbar + (hasTurntable(p) ? p.trailerWheelbase : 0) + p.trailerRearOverhang;
+/** From the bumper to the body rear, straight. */
+export const rigReach = (p: VehicleParams): number =>
+  p.truckFront +
+  p.couplingOffset +
+  p.drawbar +
+  (hasTurntable(p) ? p.trailerWheelbase : 0) +
+  p.trailerRearOverhang;
 /** A mirror on the truck, named by the mount its camera sits at. */
 export type MirrorId = 'mirrorLeft' | 'mirrorRight' | 'wideLeft' | 'wideRight' | 'front' | 'close';
 export type Vec3 = { readonly x: number; readonly y: number; readonly z: number };
