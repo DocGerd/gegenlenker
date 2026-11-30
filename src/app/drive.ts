@@ -12,7 +12,7 @@ import {
   type RenderFrame,
   type TopDownMode,
 } from '../contracts/render';
-import { hasTrailer, type TrailerId, type TruckId } from '../contracts/vehicle';
+import { hasTrailer, hasTurntable, type TrailerId, type TruckId } from '../contracts/vehicle';
 import { createHud } from '../hud/hud';
 import { t } from '../i18n/i18n';
 import type { MessageKey } from '../i18n/en';
@@ -335,9 +335,11 @@ export function startDrive(
   });
   live.push(() => viewInput.dispose());
   const hud = createHud(stage, {
-    ...(hasTrailer(params)
-      ? { couplingLimit: params.couplingLimit, turntableLimit: params.turntableLimit }
-      : { solo: true as const }),
+    ...(!hasTrailer(params)
+      ? { solo: true as const }
+      : hasTurntable(params)
+        ? { couplingLimit: params.couplingLimit, turntableLimit: params.turntableLimit }
+        : { couplingLimit: params.couplingLimit }),
     mode: exercise === null ? 'yard' : 'exercise',
     exercise:
       exercise === null

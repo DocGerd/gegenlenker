@@ -1,5 +1,5 @@
 import type { BlockReason, Pose2, Vec2 } from '../contracts/sim';
-import { hasTrailer, type RigParams } from '../contracts/vehicle';
+import { hasTrailer, hasTurntable, type RigParams } from '../contracts/vehicle';
 import { wrapAngle } from './angle';
 
 /** Truck rear-axle centre and the truck, dolly and trailer headings. */
@@ -27,6 +27,9 @@ function derivative(p: RigParams, q: KinematicState, v: number, delta: number): 
   const phi1 = q.th0 - q.th1;
   const w1 = (v * Math.sin(phi1) - p.couplingOffset * w0 * Math.cos(phi1)) / p.drawbar;
   const v1 = v * Math.cos(phi1) + p.couplingOffset * w0 * Math.sin(phi1);
+  // rigid: the body turns with the drawbar about the effective axle
+  if (!hasTurntable(p))
+    return { x: v * Math.cos(q.th0), y: v * Math.sin(q.th0), th0: w0, th1: w1, th2: w1 };
   const w2 = (v1 * Math.sin(q.th1 - q.th2)) / p.trailerWheelbase;
   return { x: v * Math.cos(q.th0), y: v * Math.sin(q.th0), th0: w0, th1: w1, th2: w2 };
 }
@@ -68,14 +71,15 @@ export const turntableAngle = (q: KinematicState): number => wrapAngle(q.th1 - q
 export function pivotViolation(p: RigParams, q: KinematicState): BlockReason | null {
   if (!hasTrailer(p)) return null;
   if (Math.abs(couplingAngle(q)) > p.couplingLimit) return 'coupling';
-  if (Math.abs(turntableAngle(q)) > p.turntableLimit) return 'turntable';
+  if (hasTurntable(p) && Math.abs(turntableAngle(q)) > p.turntableLimit) return 'turntable';
   return null;
 }
 
 /**
  * Positions are derived from the state, so the joints hold by construction. Solo, the rear body is
  * the truck: the dolly is the coupling at the truck's heading, the trailer the truck's rear axle, and
- * the trailer rear its rear end.
+ * the trailer rear its rear end. Rigid, the dolly is the point the drawbar heading turns about, the
+ * effective axle, where the trailer stands; `th2` is `th1`.
  */
 export function joints(p: RigParams, q: KinematicState): Joints {
   const back = (from: Vec2, length: number, heading: number): Vec2 => ({
@@ -94,7 +98,8 @@ export function joints(p: RigParams, q: KinematicState): Joints {
     };
   }
   const dolly = back(coupling, p.drawbar, q.th1);
-  const trailer = back(dolly, p.trailerWheelbase, q.th2);
+  // rigid: the dolly is the effective axle, which is also the trailer's reference point
+  const trailer = hasTurntable(p) ? back(dolly, p.trailerWheelbase, q.th2) : dolly;
   return {
     truck,
     coupling,

@@ -34,8 +34,19 @@ export function resolveTruck(truck: TruckSpec): TruckParams {
 }
 
 export function resolveCombination(truck: TruckSpec, trailer: TrailerSpec): VehicleParams {
+  const base = resolveTruck(truck);
+  if (trailer.joint === 'rigid') {
+    return {
+      ...base,
+      drawbar: m(trailer.drawbar.value),
+      trailerFrontOverhang: m(trailer.frontOverhang.value),
+      trailerRearOverhang: m(trailer.rearOverhang.value),
+      trailerWidth: m(trailer.width.value),
+      couplingLimit: rad(trailer.couplingLimit.value),
+    };
+  }
   return {
-    ...resolveTruck(truck),
+    ...base,
     drawbar: m(trailer.drawbar.value),
     trailerWheelbase: m(trailer.wheelbase.value),
     trailerFrontOverhang: m(trailer.frontOverhang.value),

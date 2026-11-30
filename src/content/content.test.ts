@@ -10,7 +10,7 @@ import { wrapAngle } from '../sim/angle';
 import { bodyFootprints } from '../sim/geometry';
 import { createSimulation } from '../sim/simulation';
 import { targetError, WAYPOINT_RADIUS } from '../scoring/score';
-import { hasTrailer, type RigParams } from '../contracts/vehicle';
+import { hasTrailer, hasTurntable, type RigParams } from '../contracts/vehicle';
 import { resolveCombination, resolveRig } from '../vehicles/resolve';
 import { trailers, trucks } from '../vehicles/registry';
 import { BARRIER_X, LANE } from './exercises/slalom';
@@ -169,7 +169,7 @@ describe.each(cases)('$name', ({ resolved, start, ids, exercise, pairs }) => {
           const h = target.pose.heading;
           const reach = hasTrailer(params)
             ? params.trailerRearOverhang +
-              params.trailerWheelbase +
+              (hasTurntable(params) ? params.trailerWheelbase : 0) +
               params.drawbar +
               params.couplingOffset
             : params.truckRear;
@@ -559,7 +559,10 @@ it('reversing into a real wall raises one contact and recovers forward', () => {
   if (!truck || !trailer) throw new Error('no vehicles');
   const params = resolveCombination(truck, trailer);
   const reach =
-    params.couplingOffset + params.drawbar + params.trailerWheelbase + params.trailerRearOverhang;
+    params.couplingOffset +
+    params.drawbar +
+    (hasTurntable(params) ? params.trailerWheelbase : 0) +
+    params.trailerRearOverhang;
   const wall: Obstacle = {
     id: 'test-wall',
     kind: 'wall',

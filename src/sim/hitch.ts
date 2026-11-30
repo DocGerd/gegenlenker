@@ -13,6 +13,7 @@ import type {
 } from '../contracts/sim';
 import {
   hasTrailer,
+  hasTurntable,
   type RigParams,
   type TruckParams,
   type VehicleParams,
@@ -51,17 +52,17 @@ export const truckOnly = ({
   truckWidth,
 });
 
-/** The turntable centre of a trailer parked as `t`. */
+/** The point the drawbar heading turns about for a trailer parked as `t`: its turntable centre, rigid its effective axle. */
 export const parkedDolly = (p: VehicleParams, t: ParkedTrailer): Vec2 =>
   toward(t.eye, -p.drawbar, t.heading);
 
 export const eyeOf = (p: VehicleParams, dolly: Pose2): Vec2 =>
   toward(dolly, p.drawbar, dolly.heading);
 
-/** The truck from `q`; the trailer stands with its turntable at `dolly`, at the headings `q.th1` and `q.th2`. */
+/** The truck from `q`; the trailer stands with its turntable (rigid: effective axle) at `dolly`, at the headings `q.th1` and `q.th2`. */
 export function parkedJoints(p: VehicleParams, q: KinematicState, dolly: Vec2): Joints {
   const { truck, coupling } = joints(truckOnly(p), q);
-  const trailer = toward(dolly, -p.trailerWheelbase, q.th2);
+  const trailer = hasTurntable(p) ? toward(dolly, -p.trailerWheelbase, q.th2) : dolly;
   return {
     truck,
     coupling,

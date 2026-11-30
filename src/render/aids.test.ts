@@ -16,6 +16,7 @@ import { predictCombination } from '../sim/predict';
 import { createSimulation } from '../sim/simulation';
 import { resolveCombination } from '../vehicles/resolve';
 import { trailerById, truckById } from '../vehicles/registry';
+import { rigidParams, rigidSpec } from '../vehicles/rigid-fixture';
 import { dashSegments, proceduralAids } from './aids';
 import { lookFor } from './look';
 import { KEYS } from './palette';
@@ -313,5 +314,47 @@ describe('the aids layer at night', () => {
     layer.setLook(lookFor(QUALITY_FLAGS.low, 'day'));
     expect(strokes()).toEqual([0x101010, 0xff0000, 0x0000ff]);
     layer.dispose();
+  });
+});
+
+describe('the aids layer pivots', () => {
+  const palette = Object.fromEntries(Object.keys(KEYS).map((k) => [k, 0x808080])) as ScenePalette;
+  const views = {
+    cockpit: null,
+    mirrorLeft: null,
+    mirrorRight: null,
+    wideLeft: null,
+    wideRight: null,
+    front: null,
+    close: null,
+    topDown: { x: 0, y: 0, width: 1, height: 1 },
+  };
+  const none: Prediction = { lead: null, left: [], right: [], blocked: null, blockedAt: null };
+
+  /** The segments the pivots ribbon draws: two rays per pivot. */
+  const rays = (
+    spec: Parameters<typeof proceduralAids>[1],
+    params: Parameters<typeof createSimulation>[0],
+  ) => {
+    const layer = proceduralAids(truck, spec, resolveLayout(layouts.depot, null), palette);
+    const snapshot = createSimulation(
+      params,
+      { truck: { x: 0, y: 0, heading: 0 } },
+      () => null,
+    ).snapshot();
+    const aids = { pivots: true, path: false, tracks: false, ghost: false };
+    layer.update({ snapshot, views, topDown: 'follow', aids, predicted: none });
+    const pivots = layer.object.children[5] as unknown as { children: Mesh[]; visible: boolean };
+    const core = pivots.children[1];
+    if (core === undefined) throw new Error('no pivots ribbon');
+    const drawn = core.geometry.drawRange.count / 6;
+    layer.dispose();
+    return { drawn, visible: pivots.visible };
+  };
+
+  it('draws a turntable trailer two pivots, and a rigid one the coupling alone', () => {
+    expect(rays(trailer, resolved)).toEqual({ drawn: 4, visible: true });
+    const rigid = rigidSpec('single');
+    expect(rays(rigid, rigidParams(truck, 'single'))).toEqual({ drawn: 2, visible: true });
   });
 });

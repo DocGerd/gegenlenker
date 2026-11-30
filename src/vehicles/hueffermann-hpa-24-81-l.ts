@@ -1,4 +1,4 @@
-import type { TrailerSpec } from '../contracts/vehicle';
+import type { TurntableTrailerSpec } from '../contracts/vehicle';
 import { SOURCES, estimate, sourced } from './sources';
 
 const typical = 'typical for the vehicle class, no source found';
@@ -8,10 +8,11 @@ const heightBasis =
   "UN R55 annex 5 5.3.2 requires at least 300 mm up and down; the trailer's own range is not published";
 const limitBasis = 'mechanical stop near 90°: drawbar meets frame or truck rear corner';
 
-export const hueffermannHpa2481L: TrailerSpec = {
+export const hueffermannHpa2481L: TurntableTrailerSpec = {
   id: 'hueffermann-hpa-24-81-l',
   name: 'Hüffermann HPA 24.81 L',
   body: 'low-loader',
+  joint: 'turntable',
   drawbar: estimate(2600, 'from comparable model HPA 20.67 LT'),
   eye: {
     bore: estimate(40, 'standard drawbar eye of ISO 8755 / DIN 74054; no datasheet found'),

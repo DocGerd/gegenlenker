@@ -1,6 +1,6 @@
 import type { SignallingMode, SignId } from '../contracts/einweiser';
 import type { ControlVector, Pose2, SimSnapshot, Vec2 } from '../contracts/sim';
-import { hasTrailer, type RigParams, type VehicleParams } from '../contracts/vehicle';
+import { hasTrailer, hasTurntable, type RigParams, type VehicleParams } from '../contracts/vehicle';
 import { wrapAngle } from '../sim/angle';
 import { V_MAX } from '../sim/constants';
 import { drivenView } from '../sim/hitch';
@@ -33,8 +33,9 @@ const FORWARD_GAIN = 1;
 const PRE_STEER = 0.05;
 /** Reverse: the wheel command leads the planned wheel rate by this distance (m). */
 const WHEEL_LEAD = 0.3;
-/** Reverse state weights (heading, turntable, coupling, wheel) and the wheel-rate weight. */
+/** Reverse state weights (heading, turntable, coupling, wheel; rigid: no turntable) and the wheel-rate weight. */
 const REVERSE_WEIGHTS = [1, 1, 1, 0.1] as const;
+const RIGID_REVERSE_WEIGHTS = [1, 1, 0.1] as const;
 const REVERSE_RATE_WEIGHT = 1;
 /** The wheel (normalised) for the steering signs: a little (owner), full lock. */
 export const STEER_LITTLE = 0.5;
@@ -110,24 +111,44 @@ const transpose = (a: Matrix): number[][] =>
   (a[0] ?? []).map((_, j) => a.map((row) => row[j] ?? 0));
 
 /**
- * State feedback for reversing, per metre of travel: an LQR on the articulation linearised about a
- * steady curve, with the wheel angle as a state and its rate as the input, so the gains respect the
- * steering rate. The state is the error in trailer heading, turntable, coupling and wheel angle.
+ * The articulation reversing, linearised about a steady curve, per metre of travel: state error in
+ * trailer heading, turntable, coupling and wheel angle, the wheel's rate the input. A rigid trailer has
+ * no turntable, and the coupling turns its heading directly.
+ */
+export function reverseModel(p: VehicleParams): {
+  readonly A: Matrix;
+  readonly B: readonly number[];
+  readonly weights: readonly number[];
+} {
+  const { wheelbase: L, couplingOffset: a, drawbar: D } = p;
+  const h = 0.05;
+  const A: Matrix = hasTurntable(p)
+    ? [
+        [1, -h / p.trailerWheelbase, 0, 0],
+        [0, 1 + h / p.trailerWheelbase, -h / D, (h * a) / (L * D)],
+        [0, 0, 1 + h / D, (-h * (D + a)) / (L * D)],
+        [0, 0, 0, 1],
+      ]
+    : [
+        [1, -h / D, (h * a) / (L * D)],
+        [0, 1 + h / D, (-h * (D + a)) / (L * D)],
+        [0, 0, 1],
+      ];
+  const weights: readonly number[] = hasTurntable(p) ? REVERSE_WEIGHTS : RIGID_REVERSE_WEIGHTS;
+  return { A, B: weights.map((_, i) => (i === weights.length - 1 ? h : 0)), weights };
+}
+
+/**
+ * State feedback for reversing, per metre of travel: an LQR on `reverseModel`, with the wheel angle as
+ * a state and its rate as the input, so the gains respect the steering rate.
  */
 export function reverseGains(p: VehicleParams): number[] {
-  const { wheelbase: L, couplingOffset: a, drawbar: D, trailerWheelbase: L2 } = p;
+  const { A, B, weights } = reverseModel(p);
   const h = 0.05;
-  const A: Matrix = [
-    [1, -h / L2, 0, 0],
-    [0, 1 + h / L2, -h / D, (h * a) / (L * D)],
-    [0, 0, 1 + h / D, (-h * (D + a)) / (L * D)],
-    [0, 0, 0, 1],
-  ];
-  const B = [0, 0, 0, h];
-  const Q = REVERSE_WEIGHTS.map((q, i) => REVERSE_WEIGHTS.map((_, j) => (i === j ? q * h : 0)));
+  const Q = weights.map((q, i) => weights.map((_, j) => (i === j ? q * h : 0)));
   const r = REVERSE_RATE_WEIGHT * h;
   let P: number[][] = Q.map((row) => [...row]);
-  let K = [0, 0, 0, 0];
+  let K = weights.map(() => 0);
   // Joseph form: stays symmetric and positive definite where the plain recursion loses precision
   for (let i = 0; i < 4000; i++) {
     const PB = P.map((row) => row.reduce((sum, x, k) => sum + x * (B[k] ?? 0), 0));
@@ -260,7 +281,7 @@ function pilotFrom(
     hasTrailer(p)
       ? Math.max(
           Math.abs(couplingAngle(q)) / p.couplingLimit,
-          Math.abs(turntableAngle(q)) / p.turntableLimit,
+          hasTurntable(p) ? Math.abs(turntableAngle(q)) / p.turntableLimit : 0,
         )
       : 0;
 
@@ -345,7 +366,7 @@ function pilotFrom(
     const wheel = -Math.atan(kappa * p.wheelbase);
     const error = [
       wrapAngle(s.trailer.heading - ref),
-      s.turntableAngle + kappa * p.trailerWheelbase,
+      ...(hasTurntable(p) ? [s.turntableAngle + kappa * p.trailerWheelbase] : []),
       s.couplingAngle + kappa * (p.drawbar + p.couplingOffset),
       s.roadWheelAngle - wheel,
     ];

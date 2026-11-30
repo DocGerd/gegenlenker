@@ -978,6 +978,11 @@
   }
 }
 
+/* A rigid trailer has the coupling gauge only. */
+.hud-topdown[data-short] .hud-gauges[data-single] {
+  flex-basis: calc(var(--hud-dial) + 2 * var(--space-2) + 2px);
+}
+
 /* The counters stand beside the angle gauges: the gauges take only what their dials need, the counters their text. A row too narrow for both still wraps; never `nowrap`, which hud.ts's panel measure cannot see. */
 .hud-topdown[data-short] .hud-gauges {
   --hud-dial: 84px;

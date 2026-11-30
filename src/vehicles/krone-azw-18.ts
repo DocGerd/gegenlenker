@@ -1,4 +1,4 @@
-import type { TrailerSpec } from '../contracts/vehicle';
+import type { TurntableTrailerSpec } from '../contracts/vehicle';
 import { SOURCES, estimate, sourced } from './sources';
 
 const typical = 'typical for the vehicle class, no source found';
@@ -8,10 +8,11 @@ const heightBasis =
   "UN R55 annex 5 5.3.2 requires at least 300 mm up and down; the trailer's own range is not published";
 const limitBasis = 'mechanical stop near 90°: drawbar meets frame or truck rear corner';
 
-export const kroneAzw18: TrailerSpec = {
+export const kroneAzw18: TurntableTrailerSpec = {
   id: 'krone-azw-18',
   name: 'Krone AZW 18',
   body: 'box',
+  joint: 'turntable',
   drawbar: sourced(2200, SOURCES.K),
   eye: {
     bore: sourced(40, SOURCES.K),
