@@ -11,6 +11,7 @@ import {
   BODY_SHELL,
   markingBand,
   TARP_TOP,
+  BOX_TOP,
   TIPPER_RIM,
   TIPPER_SHELL,
   TIPPER_WALL_TOP,
@@ -149,13 +150,18 @@ export const WORK_LAMP = {
 } as const;
 
 /**
- * The height the truck's work lamps stand on: a tarp's roof, or a tipper's wall top, which is also
- * above its shell's headboard rim. `glb-shells.test.ts` holds both to the shells.
+ * The height the truck's work lamps stand on: a tarp's or a box's roof, or a tipper's wall top, which
+ * is also above its shell's headboard rim. `glb-shells.test.ts` holds both to the shells.
  */
 export function truckWorkSill(spec: TruckSpec): number {
-  return TRUCK_LOOKS[spec.id].body.kind === 'tarp'
-    ? TARP_TOP
-    : Math.max(TIPPER_WALL_TOP, FLOOR_TOP + TIPPER_SHELL.headboardHeight + TIPPER_RIM);
+  switch (TRUCK_LOOKS[spec.id].body.kind) {
+    case 'tarp':
+      return TARP_TOP;
+    case 'box':
+      return BOX_TOP;
+    case 'tipper':
+      return Math.max(TIPPER_WALL_TOP, FLOOR_TOP + TIPPER_SHELL.headboardHeight + TIPPER_RIM);
+  }
 }
 
 /**
@@ -177,10 +183,11 @@ function truckRearCorner(spec: TruckSpec): {
   setback: number;
 } {
   const hw = metres(spec.width) / 2;
-  if (TRUCK_LOOKS[spec.id].body.kind === 'tipper') {
+  const kind = TRUCK_LOOKS[spec.id].body.kind;
+  if (kind === 'tipper' || kind === 'box') {
     // on the corner post, outboard of it
     return {
-      top: FLOOR_TOP + TIPPER_SHELL.wallHeight + TIPPER_RIM,
+      top: kind === 'box' ? BOX_TOP : FLOOR_TOP + TIPPER_SHELL.wallHeight + TIPPER_RIM,
       edge: hw + BODY_SHELL.postProud,
       reach: 0,
       setback: 0,

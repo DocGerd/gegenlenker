@@ -5,7 +5,7 @@ export type Param = {
   readonly status: ParamStatus;
   readonly source: string; // URL if sourced, basis if estimated
 };
-export const TRUCK_IDS = ['man-le-18-280', 'arocs-1835-ak'] as const;
+export const TRUCK_IDS = ['man-le-18-280', 'arocs-1835-ak', 'man-tgm-18-290-gkw'] as const;
 export const TRAILER_IDS = ['krone-azw-18', 'hueffermann-hpa-24-81-l'] as const;
 export type TruckId = (typeof TRUCK_IDS)[number];
 export type TrailerId = (typeof TRAILER_IDS)[number];
@@ -21,7 +21,7 @@ export type TailLampSpec = {
   readonly sill: Param; // lower edge from the reference face, negative below it
   readonly height: Param;
 };
-export type TruckBody = 'platform' | 'tipper';
+export type TruckBody = 'platform' | 'tipper' | 'box';
 export type TrailerBody = 'box' | 'low-loader';
 export type TruckSpec = {
   readonly id: TruckId;

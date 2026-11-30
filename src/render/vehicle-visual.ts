@@ -25,6 +25,7 @@ import {
   RAIL_WIDTH,
   rearTyreSet,
   TIPPER_WALL_TOP,
+  BOX_TOP,
   TRUCK_WHEEL_WIDTH,
   TWIN_OFFSET,
   TWIN_WHEEL_WIDTH,
@@ -520,6 +521,8 @@ export function proceduralTruck(
       box([bodyFront - WALL_THICKNESS, bodyFront], [-hw, hw], [floorTop, TIPPER_WALL_TOP]),
       box([a.rearX, a.rearX + WALL_THICKNESS], [-hw, hw], [floorTop, TIPPER_WALL_TOP]),
     );
+  } else if (spec.body === 'box') {
+    body.push(box([a.rearX, bodyFront], [-hw, hw], [floorTop, BOX_TOP]));
   }
 
   // the wheel mesh is hidden under the body top-down, where the schematic draws twins for every look
