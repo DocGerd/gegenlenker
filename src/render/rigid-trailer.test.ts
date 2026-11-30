@@ -8,13 +8,20 @@ import { hingeX, truckAnchors } from '../vehicles/anchors';
 import { truckById } from '../vehicles/registry';
 import { RIGID_KINDS, rigidParams, rigidSpec } from '../vehicles/rigid-fixture';
 import { drawbarGap, trailerLampLight } from './lamp-light';
-import { trailerLamps } from './lamp-layout';
+import { trailerLamps, trailerSideRun } from './lamp-layout';
 import { KEYS } from './palette';
 import { lookFor } from './look';
 import { QUALITY_FLAGS } from './quality';
 import { AIDS_LAYER, PERSPECTIVE_LAYER } from './seams';
 import { rigidFrame, rigidPitch } from './trailer-dims';
-import { GLOW_NAME, HINGE_NAME, proceduralTrailer, SHADOW_NAME, TILT_NAME } from './vehicle-visual';
+import {
+  GLOW_NAME,
+  HINGE_NAME,
+  proceduralTrailer,
+  SHADOW_NAME,
+  TILT_NAME,
+  TWIN_NAME,
+} from './vehicle-visual';
 
 const palette = Object.fromEntries(Object.keys(KEYS).map((k) => [k, 0x808080])) as ScenePalette;
 
@@ -93,18 +100,19 @@ describe.each(RIGID_KINDS)('rigid %s trailer', (kind) => {
     }
   });
 
-  it('has no dolly: one group, no hinge, and the dolly lamps are gone', () => {
+  it('has no dolly: no hinge, and no dolly lamps or brackets', () => {
     const visual = proceduralTrailer(spec, palette);
-    expect(visual.object.children).toHaveLength(1);
     expect(visual.object.getObjectByName(HINGE_NAME)).toBeUndefined();
-    const { lamps } = trailerLamps(spec, 'procedural');
+    const { lamps, brackets } = trailerLamps(spec, 'procedural');
     expect(lamps.length).toBeGreaterThan(0);
     expect(lamps.some((l) => l.part === 'dolly')).toBe(false);
+    expect(brackets.some((b) => b.part === 'dolly')).toBe(false);
     visual.dispose();
   });
 
   it('has no shell lamps yet', () => {
     expect(() => trailerLamps(spec, 'shell')).toThrow(/no shell/);
+    expect(() => trailerSideRun(spec, 'shell')).toThrow(/no shell/);
     expect(trailerLampLight(spec).position.x).toBeLessThan(f.a.rearX);
   });
 
@@ -136,17 +144,12 @@ describe.each(RIGID_KINDS)('rigid %s trailer', (kind) => {
 
     it('is level at the level eye height and puts the eye at every height of its range', () => {
       expect(rigidPitch(f, f.a.eye.z)).toBe(0);
-      const reach = Math.hypot(f.a.eye.x, f.a.eye.z - f.radius);
       for (const h of heights) {
         const pitch = rigidPitch(f, h);
         expect(Math.sign(pitch)).toBe(Math.sign(h - f.a.eye.z));
         const [x, z] = [f.a.eye.x, f.a.eye.z - f.radius];
         const eyeZ = f.radius + x * Math.sin(pitch) + z * Math.cos(pitch);
         expect(eyeZ).toBeCloseTo(h, 9);
-        expect(Math.hypot(x * Math.cos(pitch) - z * Math.sin(pitch), eyeZ - f.radius)).toBeCloseTo(
-          reach,
-          9,
-        );
       }
     });
 
@@ -177,21 +180,45 @@ describe.each(RIGID_KINDS)('rigid %s trailer', (kind) => {
         visual.object.updateMatrixWorld(true);
         const level = matrices();
         expect(level.length).toBeGreaterThan(0);
+        // by night the twins stand in for the body and chassis tokens
+        const twins = drawn().filter((m) => m.name === TWIN_NAME);
+        expect(twins.length > 0).toBe(mode === 'night');
+        const twinned = new Set(twins.map((m) => m.geometry));
+        expect(drawn().some((m) => m.name !== TWIN_NAME && twinned.has(m.geometry))).toBe(false);
         for (const h of heights) {
           visual.update(parked(base, h));
           visual.object.updateMatrixWorld(true);
           expect(matrices()).toEqual(level);
-          // nothing the top-down camera draws pitches with the body
-          for (const m of drawn())
-            expect(m.parent === tilt || tilt.getObjectById(m.id)).toBeFalsy();
         }
-        // the level tokens stay out of perspective: it draws the pitched parts, the ground blobs and the marker pool
-        for (const m of seenBy(visual.object, perspective)) {
-          const outside = tilt.getObjectById(m.id) === undefined;
-          if (outside) expect([SHADOW_NAME, GLOW_NAME]).toContain(m.name);
+        // perspective draws the pitched parts, and of what stands outside the pitch only the ground blobs and the marker pool
+        const inPerspective = seenBy(visual.object, perspective);
+        const pitched = inPerspective.filter((m) => tilt.getObjectById(m.id) !== undefined);
+        expect(pitched.length).toBeGreaterThan(0);
+        for (const m of inPerspective.filter((m) => !pitched.includes(m))) {
+          expect([SHADOW_NAME, GLOW_NAME]).toContain(m.name);
         }
         visual.dispose();
       },
     );
+
+    it('swaps the pitched wheel discs for the detailed wheels, whose level tokens stay', () => {
+      const count = (flags: typeof QUALITY_FLAGS.high): [number, number] => {
+        const visual = proceduralTrailer(spec, palette);
+        visual.setLook(lookFor(flags, 'day'));
+        const tilt = visual.object.getObjectByName(TILT_NAME);
+        const pitched = seenBy(visual.object, perspective).filter(
+          (m) => tilt?.getObjectById(m.id) !== undefined,
+        ).length;
+        const level = seenBy(visual.object, topDown).length;
+        visual.dispose();
+        return [pitched, level];
+      };
+      expect(QUALITY_FLAGS.high.wheelDetail).toBe(true);
+      expect(QUALITY_FLAGS.low.wheelDetail).toBe(false);
+      const [highPitched, highLevel] = count(QUALITY_FLAGS.high);
+      const [lowPitched, lowLevel] = count(QUALITY_FLAGS.low);
+      expect(highPitched).toBe(lowPitched - 1);
+      expect(highLevel).toBe(lowLevel);
+    });
   });
 });

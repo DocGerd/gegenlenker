@@ -675,36 +675,37 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
     sideMarkers(sink, 'side-marker', run, hw, FLASHING_MARKER, 'trailer', false);
   }
   // a rigid drawbar belongs to the body, whose own side markers cover its length
-  const dollyFrame = spec.joint === 'turntable' ? trailerFrame(spec) : null;
-  const xc = (dollyFrame?.kink ?? 0) - DOLLY_MARKER.behindKink;
-  const armY = DRAWBAR_SPREAD * (1 - xc / a.eye.x) + ARM_WIDTH / 2;
-  for (const side of SIDES) {
-    if (dollyFrame === null) break;
-    const outer = armY + DOLLY_MARKER.bracket;
-    const halfBracket = MARKER_LENGTH / 2 + 0.02;
-    const halfZ = MARKER_HEIGHT / 2;
-    sink.brackets.push({
-      part: 'dolly',
-      box: boxOf([xc - halfBracket, xc + halfBracket], lateral(side, armY, outer), [
-        dollyFrame.plateMid - halfZ - 0.01,
-        dollyFrame.plateMid + halfZ + 0.01,
-      ]),
-      shell: false,
-    });
-    lamp({
-      id: `side-marker-dolly-${sideName(side)}`,
-      fns: FLASHING_MARKER,
-      side,
-      part: 'dolly',
-      facing: side > 0 ? 'left' : 'right',
-      box: boxOf(
-        [xc - MARKER_LENGTH / 2, xc + MARKER_LENGTH / 2],
-        lateral(side, outer, outer + DOLLY_MARKER.relief),
-        [dollyFrame.plateMid - halfZ, dollyFrame.plateMid + halfZ],
-      ),
-      hue: HUE.sideMarker,
-      seat: 'detail',
-    });
+  if (spec.joint === 'turntable') {
+    const dollyFrame = trailerFrame(spec);
+    const xc = dollyFrame.kink - DOLLY_MARKER.behindKink;
+    const armY = DRAWBAR_SPREAD * (1 - xc / a.eye.x) + ARM_WIDTH / 2;
+    for (const side of SIDES) {
+      const outer = armY + DOLLY_MARKER.bracket;
+      const halfBracket = MARKER_LENGTH / 2 + 0.02;
+      const halfZ = MARKER_HEIGHT / 2;
+      sink.brackets.push({
+        part: 'dolly',
+        box: boxOf([xc - halfBracket, xc + halfBracket], lateral(side, armY, outer), [
+          dollyFrame.plateMid - halfZ - 0.01,
+          dollyFrame.plateMid + halfZ + 0.01,
+        ]),
+        shell: false,
+      });
+      lamp({
+        id: `side-marker-dolly-${sideName(side)}`,
+        fns: FLASHING_MARKER,
+        side,
+        part: 'dolly',
+        facing: side > 0 ? 'left' : 'right',
+        box: boxOf(
+          [xc - MARKER_LENGTH / 2, xc + MARKER_LENGTH / 2],
+          lateral(side, outer, outer + DOLLY_MARKER.relief),
+          [dollyFrame.plateMid - halfZ, dollyFrame.plateMid + halfZ],
+        ),
+        hue: HUE.sideMarker,
+        seat: 'detail',
+      });
+    }
   }
 
   // rear: the clusters, end-outline markers at the top and the plate lamp
