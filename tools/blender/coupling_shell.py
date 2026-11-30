@@ -9,10 +9,12 @@ Run inside Blender with runpy.run_path(<this file>, init_globals={...}):
 Geometry after the Ringfeder 4040/G150 drawing (src/render/coupling-dims.ts), without lettering or
 logos. Vertex-coloured meshes, one node each, in the coupling frame: origin on the pin axis at the
 jaw centre, +X toward the truck, +Y left, +Z up (blender_common.py's axes).
-  "housing"  static: funnel, jaw, bolt housing, shank, flange and the frame's crossmember
-  "bolt"     the coupling bolt and its indicator pin, drawn closed; the renderer lifts it by
+  "mount"    static: the pin's boss, nut and bearing arm, shank, flange and the frame's crossmember
+  "housing"  the head, which the renderer swivels with the drawbar about the pin axis (Z): funnel,
+             jaw and bolt housing
+  "bolt"     the coupling bolt and its indicator pin, drawn closed, in the head; the renderer lifts it by
              `bolt.lift` while the jaw is open
-  "lever"    the hand lever, drawn closed; the renderer swings it about `lever.pivot` (along Y)
+  "lever"    the hand lever, drawn closed, in the head; the renderer swings it about `lever.pivot` (along Y)
 
 Tested Blender version: 5.3.0 (bpy.app.version_string is printed and recorded in the manifest).
 """
@@ -117,8 +119,8 @@ def jaw(p, shape, colour):
 
 
 def housing(p, shape, hues):
-    """The bolt housing over the jaw, its cap and indicator sleeve, the lever's pivot pin, and the boss and nut under it."""
-    h, j, b, lv = p["housing"], p["jaw"], p["boss"], p["lever"]
+    """The bolt housing over the jaw, its cap and indicator sleeve and the lever's pivot pin."""
+    h, j, lv = p["housing"], p["jaw"], p["lever"]
     body, dark = hues["body"], hues["dark"]
     hw, top, bevel = h["halfWidth"], h["top"], 0.02
     section = [(-hw, j["top"]), (hw, j["top"]), (hw, top - bevel), (hw - bevel, top), (-(hw - bevel), top), (-hw, top - bevel)]
@@ -129,8 +131,15 @@ def housing(p, shape, hues):
     collar(shape, cap["top"], sleeve["top"], p["bolt"]["indicator"]["radius"], sleeve["radius"], dark)
     px, py, pz = lv["pivot"]
     shape.tube((px, -hw, pz), (px, py + lv["hubWidth"] / 2, pz), lv["hubRadius"] / 2, dark, ROUND)
+
+
+def pivot(p, shape, hues):
+    """The pin's boss and nut under the jaw, and the bearing arm that carries them to the flange."""
+    j, b, sh = p["jaw"], p["boss"], p["shank"]
+    body, dark = hues["body"], hues["dark"]
     shape.tube((0.0, 0.0, j["bottom"]), (0.0, 0.0, b["bottom"]), b["radius"], body, ROUND)
     shape.tube((0.0, 0.0, b["bottom"]), (0.0, 0.0, b["nutBottom"]), b["nutRadius"], dark, 6)
+    shape.box((0.0, sh["flange"]), (-b["radius"], b["radius"]), (b["bottom"], j["bottom"]), body)
 
 
 def mounting(p, shape, hues):
@@ -199,13 +208,16 @@ def main():
     hashes = COMMON["provenance"](__file__, {"commonSha256": COMMON_FILE}, params)
     COMMON["check_expected"](hashes, globals().get("EXPECTED_SHA256"))
     hues = {key: srgb(value) for key, value in sorted(params["hues"].items())}
-    still = Shape()
+    head = Shape()
     step("funnel")
-    funnel(params, still, hues["body"])
+    funnel(params, head, hues["body"])
     step("jaw")
-    jaw(params, still, hues["body"])
+    jaw(params, head, hues["body"])
     step("housing")
-    housing(params, still, hues)
+    housing(params, head, hues)
+    still = Shape()
+    step("pin boss and bearing arm")
+    pivot(params, still, hues)
     step("shank, flange and crossmember")
     mounting(params, still, hues)
     moving_bolt = Shape()
@@ -214,7 +226,7 @@ def main():
     moving_lever = Shape()
     step("lever")
     lever(params, moving_lever, hues)
-    objects = [("housing", still), ("bolt", moving_bolt), ("lever", moving_lever)]
+    objects = [("mount", still), ("housing", head), ("bolt", moving_bolt), ("lever", moving_lever)]
     step("checks")
     check(params, objects)
     step("export")

@@ -10,7 +10,13 @@ import { truckAnchors } from '../vehicles/anchors';
 import { trailerById, truckById } from '../vehicles/registry';
 import { resolveCombination } from '../vehicles/resolve';
 import { FRAME_TOP } from './cab-dims';
-import { BOLT_LIFT, couplingShellParams, LEVER_PIVOT, LEVER_SWING } from './coupling-dims';
+import {
+  BOLT_LIFT,
+  COUPLING_SWIVEL_LIMIT,
+  couplingShellParams,
+  LEVER_PIVOT,
+  LEVER_SWING,
+} from './coupling-dims';
 import { type CouplingShell, couplingShellFrom, parseMeshes, type Shells } from './glb-shells';
 import { lookFor } from './look';
 import { createMirror } from './mirror';
@@ -200,7 +206,7 @@ describe.each(TRUCK_IDS)('coupling swap on %s', (id) => {
       const mirrorPointsBefore = drawnPoints(mirrorBefore).length;
       visual.setLook(look(true, night));
       const added = meshesIn(mount);
-      expect(added).toHaveLength(3);
+      expect(added).toHaveLength(4);
       for (const mesh of added) {
         expect(mesh.layers.mask).toBe(1 << PERSPECTIVE_LAYER);
         for (const view of ['cockpit', 'chase', 'einweiser', 'mirror'] as const)
@@ -225,7 +231,7 @@ describe.each(TRUCK_IDS)('coupling swap on %s', (id) => {
     visual.dispose();
   });
 
-  it('casts the housing only and reports the coupling once it shows, clearing it on dispose', async () => {
+  it('casts the mount and housing only and reports the coupling once it shows, clearing it on dispose', async () => {
     const d = deferred(await load());
     const visual = proceduralTruck(spec, palette, d.shells);
     visual.setLook(look(true));
@@ -233,7 +239,7 @@ describe.each(TRUCK_IDS)('coupling swap on %s', (id) => {
     d.apply();
     expect(d.attached).toEqual([['coupling', true]]);
     const { mount, bolt, lever } = parts(visual.object);
-    expect(meshesIn(mount).filter((m) => m.castShadow)).toHaveLength(1);
+    expect(meshesIn(mount).filter((m) => m.castShadow)).toHaveLength(2);
     expect(
       meshesIn(bolt)
         .concat(meshesIn(lever))
@@ -284,6 +290,56 @@ describe.each(TRUCK_IDS)('coupling swap on %s', (id) => {
     visual.update(hitch(true));
     visual.update(base);
     expect([bolt.position.y, lever.rotation.z]).toEqual([0, 0]);
+    visual.dispose();
+  });
+
+  it('swivels the head with the drawbar within the swivel range while coupled, and centres it otherwise', async () => {
+    const d = deferred(await load());
+    const visual = proceduralTruck(spec, palette, d.shells);
+    d.apply();
+    visual.setLook(look(true));
+    const base = createSimulation(
+      resolveCombination(spec, trailerById(TRAILER_IDS[0])),
+      { truck: { x: 0, y: 0, heading: 0 } },
+      () => null,
+    ).snapshot();
+    const at = (coupled: boolean, couplingAngle: number): SimSnapshot => ({
+      ...base,
+      couplingAngle,
+      hitch: {
+        coupled,
+        eye: base.coupling,
+        eyeHeight: truckAnchors(spec).coupling.z,
+        jawOpen: false,
+        strike: null,
+        couplingSpeed: null,
+        checked: false,
+        connected: false,
+        next: null,
+        faults: { unchecked: 0, unconnected: 0 },
+      },
+    });
+    const head = visual.object.getObjectByName(COUPLING_NAMES.head);
+    const mount = visual.object.getObjectByName(COUPLING_NAMES.mount);
+    if (head === undefined || mount === undefined) throw new Error('no coupling groups');
+    const bodyHeading = (): number => {
+      visual.object.updateMatrixWorld(true);
+      const axis = new Vector3(1, 0, 0).transformDirection(head.matrix);
+      return Math.atan2(-axis.z, axis.x);
+    };
+    // the drawbar's heading against the truck's is minus the coupling angle
+    visual.update(at(true, 0.4));
+    expect(bodyHeading()).toBeCloseTo(-0.4, 12);
+    visual.update(at(true, -0.4));
+    expect(bodyHeading()).toBeCloseTo(0.4, 12);
+    visual.update(at(true, 2));
+    expect(bodyHeading()).toBeCloseTo(-COUPLING_SWIVEL_LIMIT, 12);
+    visual.update(at(true, -2));
+    expect(bodyHeading()).toBeCloseTo(COUPLING_SWIVEL_LIMIT, 12);
+    // the mount stays on the truck
+    expect(mount.rotation.y).toBe(0);
+    visual.update(at(false, 0.4));
+    expect(head.rotation.y).toBe(0);
     visual.dispose();
   });
 });
