@@ -115,9 +115,13 @@ describe('resolution', () => {
     expect(resolveCoupling(greasy, krone).farAngle).toBeCloseTo(wall - Math.atan(0.2), 12);
   });
 
-  it("keeps the near catch angle inside R55's 50° by the funnel's yaw at the cap", () => {
+  it("couples within R55's 50°, the near wall's yaw taken at the cap, and strikes a closed jaw at the eye's ring", () => {
     const cap = (50 * Math.PI) / 180;
-    expect(resolveCoupling(man, krone).angle).toBeCloseTo(cap - 0.135 / (2.2 * Math.cos(cap)), 12);
+    const jaw = resolveCoupling(man, krone);
+    expect(jaw.angle).toBeCloseTo(cap, 12);
+    expect(jaw.yaw).toBeCloseTo(1 / (2.2 * Math.cos(cap)), 12);
+    expect(jaw.closedDepth).toBeCloseTo(0.045 + 0.02, 12);
+    expect(jaw.play).toBeCloseTo(0.001, 12);
   });
 
   it('derives anchors from the data', () => {
