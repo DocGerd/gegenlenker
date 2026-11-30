@@ -79,7 +79,7 @@ CROSS_WIDTH = 0.12
 CROSS_DEPTH = 0.14
 CROSS_PITCH = 1.0
 FLANGE = (0.02, 0.04)  # rail flange thickness, web width
-LOCKS = (0.8, 5.853, 1.1295)  # front lock behind the deck front, lock spacing (Krone datasheet), lateral centre (ISO castings)
+LOCKS = (1.06, 0.8, 5.853, 1.1295)  # front stop ahead of the turntable, stop to front lock, lock spacing (Krone datasheet drawing), lateral centre (ISO castings)
 LOCK_CASTING = (0.16, 0.12, 0.06)  # length, width, height
 LOCK_HEAD = ((0.1, 0.06), (0.05, 0.03), 0.07)  # base and top (length, width), height
 LOCK_HANDLE = (0.02, 0.03)  # square section, reach outboard
@@ -234,7 +234,9 @@ def deck_low_loader(p, shape, hues):
     for x in p["rearAxleXs"]:
         shape.box((x - p["axleHalf"], x + p["axleHalf"]), (-p["track"] / 2, p["track"] / 2), p["axleZ"], black)
     mudguards(p, shape, under, black)
-    upper_race(p, shape, silver)
+    if p["dolly"]["turntableX"] - p["dolly"]["plateRadius"] < d["frontStart"]:
+        raise ValueError("the turntable ring reaches back past the raised front section")
+    upper_race(p, shape, silver, base, d["frontDeck"] - PLATE)
 
     # lashing points along the side members' tops
     length, height, spacing = LASHING
@@ -389,12 +391,15 @@ def deck_lafette(p, shape, hues):
 def container_locks(p, shape, base, yellow, silver):
     """Four container locks on 20 ft centres, each pair on its own crossmember: a casting, a tapered head
     and a handle outboard."""
-    front_offset, spacing, yc = LOCKS
+    stop, front_offset, spacing, yc = LOCKS
     length, width, height = LOCK_CASTING
     head_base, head_top, head_h = LOCK_HEAD
     handle, reach = LOCK_HANDLE
     deck, span = p["deck"], p["width"] / 2 - 0.1
-    for xc in (p["frontX"] - front_offset, p["frontX"] - front_offset - spacing):
+    front = p["dolly"]["turntableX"] + stop - front_offset
+    if front + length / 2 > p["frontX"]:
+        raise ValueError("the front container lock passes the deck front")
+    for xc in (front, front - spacing):
         shape.box((xc - length / 2, xc + length / 2), (-span, span), (deck - CROSS_DEPTH, deck), base)
         for side in (-1, 1):
             y = side * yc
@@ -461,13 +466,17 @@ def mudguards(p, shape, ceiling, colour):
     return crown if len(spans) == 1 else None
 
 
-def upper_race(p, shape, colour):
-    """The turntable's upper race under the frame, above the bearing gap over the dolly plate; a ring about
-    the turntable axis clears the dolly at every turntable angle."""
+def upper_race(p, shape, colour, spacer_colour=None, mount=None):
+    """The turntable's upper race under the frame, above the bearing gap over the dolly plate, and a spacer
+    ring up to `mount` where the frame above starts higher; rings about the turntable axis clear the dolly
+    at every turntable angle."""
     d = p["dolly"]
     width, _, height = RACE
-    centre = (d["turntableX"], 0.0, p["underside"] + height / 2)
-    ring(shape, centre, 2 * (d["plateRadius"] - width), 2 * d["plateRadius"], height, colour)
+    bore, outer = 2 * (d["plateRadius"] - width), 2 * d["plateRadius"]
+    top = p["underside"] + height
+    ring(shape, (d["turntableX"], 0.0, top - height / 2), bore, outer, height, colour)
+    if mount is not None and mount > top + EPS:
+        ring(shape, (d["turntableX"], 0.0, (top + mount) / 2), bore, outer, mount - top, spacer_colour)
 
 
 def arm_y(d):
