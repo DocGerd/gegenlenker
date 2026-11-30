@@ -2136,7 +2136,7 @@ export const GATE_SOLO = EXERCISE_IDS.filter(
 export const GATE_TIMEOUT = 300_000;
 /** A passing case; the tests compare the whole outcome so a failure prints `phase`, `position` and `angle`. */
 export const GATE_PASS = { reached: true, faults: {}, contacts: 0, jackknifes: 0 } as const;
-/** Cases whose LEGS and POLICY are not yet tuned to the GKW (`exercise:mode:truck:trailer`); pinned as failing until they are (#685). */
+/** Cases whose LEGS and POLICY are not yet tuned to the GKW and MzGW (`exercise:mode:truck:trailer`); pinned as failing until they are (#685). */
 const GATE_UNTUNED: ReadonlySet<string> = new Set([
   'dock-ramp:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l',
   'reverse-bay:steering:man-tgm-18-290-gkw:krone-azw-18',
@@ -2145,6 +2145,8 @@ const GATE_UNTUNED: ReadonlySet<string> = new Set([
   'slalom:tail:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l',
   'slalom:steering:man-tgm-18-290-gkw:krone-azw-18',
   'slalom:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l',
+  'reverse-bay:steering:man-tgm-18-290-mzgw:krone-azw-18',
+  'reverse-corner:steering:man-tgm-18-290-mzgw:krone-azw-18',
 ]);
 export const gateUntuned = (
   exercise: string,

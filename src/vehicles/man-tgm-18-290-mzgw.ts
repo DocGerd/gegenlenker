@@ -25,11 +25,11 @@ export const manTgm18290Mzgw: TruckSpec = {
   ...tgm4x4Chassis,
   rearOverhang: estimate(
     1800,
-    'frame end 2325 mm behind the rear axle in the sibling TGM 18.320 4x4 BB drawing (SOURCES.TGM_4X4_BB), not an MzGW figure: fitted so the truck work lamps still light as far back as the reversing lamps (lamp-light.test.ts), the platform taken flush with the frame end, the tail lift not added; the Empl data sheet (SOURCES.EMPL_MZGW) gives no body length',
+    'frame end 2325 mm behind the rear axle in the sibling TGM 18.320 4x4 BB drawing (SOURCES.TGM_4X4_BB), not an MzGW figure: fitted so the truck work lamps still light as far back as the reversing lamps (lamp-light.test.ts), the tail lift not added; the Empl data sheet (SOURCES.EMPL_MZGW) gives no body length',
   ),
   couplingOffset: estimate(
     1900,
-    'frame end plus coupling crossmember, kept under about 2080 mm, above which the slalom start would lie inside its target with the longest trailer (content.test.ts); the sibling TGM 18.320 4x4 BB drawing (SOURCES.TGM_4X4_BB) has the coupling tip 2696 mm behind the axle; no source found',
+    'frame end plus coupling crossmember, kept low enough that the slalom start stays outside its target with the longest trailer (content.test.ts); the sibling TGM 18.320 4x4 BB drawing (SOURCES.TGM_4X4_BB) has the coupling tip 2696 mm behind the axle; no source found',
   ),
   width: estimate(
     2500,
