@@ -14,9 +14,6 @@ jaw centre, +X toward the truck, +Y left, +Z up (blender_common.py's axes).
              `bolt.lift` while the jaw is open
   "lever"    the hand lever, drawn closed; the renderer swings it about `lever.pivot` (along Y)
 
-The scene takes the kernel's "body-shell" name: the coupling hangs on the truck's frame, and a new
-name would change blender_common.py and so every asset.
-
 Tested Blender version: 5.3.0 (bpy.app.version_string is printed and recorded in the manifest).
 """
 
@@ -221,7 +218,7 @@ def main():
     step("checks")
     check(params, objects)
     step("export")
-    return COMMON["export"](OUT_PATH, "body-shell", hashes, objects)
+    return COMMON["export"](OUT_PATH, "coupling-shell", hashes, objects)
 
 
 RESULT = main()
