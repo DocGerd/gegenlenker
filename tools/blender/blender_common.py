@@ -15,7 +15,7 @@ import os
 
 import bpy
 
-KNOWN_SCENES = ("cab-shell", "body-shell", "trailer-shell", "yard-kit", "cockpit-interior")
+KNOWN_SCENES = ("cab-shell", "body-shell", "coupling-shell", "trailer-shell", "yard-kit", "cockpit-interior")
 DECIMALS = 6
 
 GLTF_OPTIONS = {

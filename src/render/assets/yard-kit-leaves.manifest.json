@@ -1,10 +1,10 @@
 {
-  "inputsSha256": "7eb5d7d7eb0daca901084fe82619055a8971b903c053b4964063cd009e252c6b",
+  "inputsSha256": "3a93b7b521c42ac595b31198e743a437f218a1ef026c5268b37dc2d731b24351",
   "pixelsSha256": "b14574a2f11a0ff5ad72eac933e4a0b963891386330f8100a80143437141ea67",
   "encoderVersion": "0.6.0",
   "width": 1024,
   "height": 1024,
   "mipLevels": 11,
-  "ktx2Sha256": "cff2bdfb8ee8961d38cbc2a9e959d8a19cf8e966aeff8229ca1394fb704128f9",
+  "ktx2Sha256": "52b7112f3672d66a6c111b8ca1c4fc778ce247a932f5da45cdcaab60407f676d",
   "ktx2Bytes": 212107
 }
