@@ -11,7 +11,7 @@ import { KIT_FOOTPRINTS } from '../content/kit';
 import { beltKitDecor } from './belt-kit';
 import { isKitDecor, type KitPiece, type Obstacle, type ResolvedLayout } from '../contracts/layout';
 import type { Pose2, SimSnapshot, Vec2 } from '../contracts/sim';
-import type { TrailerSpec, TruckSpec } from '../contracts/vehicle';
+import { eyeToRear, type TrailerSpec, type TruckSpec } from '../contracts/vehicle';
 import { truckAnchors } from '../vehicles/anchors';
 import { resolveCombination, resolveTruck } from '../vehicles/resolve';
 import { CAB_HEIGHT, FRAME_TOP } from './cab-dims';
@@ -96,8 +96,7 @@ export function combinationExtent(
     return { halfLength: (p.truckFront + p.truckRear) / 2, halfWidth: p.truckWidth / 2 };
   }
   const p = resolveCombination(truck, trailer);
-  const length =
-    p.truckFront + p.couplingOffset + p.drawbar + p.trailerWheelbase + p.trailerRearOverhang;
+  const length = p.truckFront + p.couplingOffset + eyeToRear(p);
   return { halfLength: length / 2, halfWidth: Math.max(p.truckWidth, p.trailerWidth) / 2 };
 }
 

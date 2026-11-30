@@ -70,7 +70,7 @@ Per step the driver reads the held Einweiser pose, the active sign and the sight
 
 ### Steering: a planner, not a sign→steer table
 
-With a turntable drawbar trailer in reverse, the trailer rear first goes the way the wheel is turned (double inversion; `src/sim/simulation.test.ts` pins it per vehicle pair), and its later response depends on the articulation state, so no fixed steer sign means "rear to the right". The driver does not encode it:
+With a turntable drawbar trailer in reverse, the trailer rear first goes the way the wheel is turned (double inversion; `src/sim/simulation.test.ts` pins it per vehicle pair), and its later response depends on the articulation state, so no fixed steer sign means "rear to the right". A rigid-drawbar trailer (one joint, the body turning about its effective axle) inverts once instead, like a semi-trailer: reversing with a left wheel its rear first goes right (`simulation.test.ts` pins it for the test-only rigid fixtures), so the same Lenken sign swings the rear the other way there. Links/Rechts name the leading end's motion and work on any rig; the Lenken signs set the wheel, so briefs and gate cases for a rigid trailer must say which way its rear goes. The driver does not encode it:
 
 - Every 15 steps (0.25 s, estimate) it calls `predictCombination` (`src/sim/predict.ts`) for nine candidate steers −1…1 over 3 m (estimate), with a pivot-only `ContactQuery` (`() => null`), so only limit stops block.
 - Cost = |predicted leading-end heading change − goal|; goal 0 for straight, ±3 m / 15 m for Rechts/Links (curve radius 15 m, estimate). Blocked candidates are dropped. It keeps the current steer unless another candidate beats it by a margin (hysteresis), so the steer changes rarely.

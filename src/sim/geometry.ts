@@ -1,5 +1,5 @@
 import type { BodyFootprint, BodyId, Obb, SimSnapshot, Vec2 } from '../contracts/sim';
-import { hasTrailer, type RigParams } from '../contracts/vehicle';
+import { hasTrailer, hasTurntable, type RigParams } from '../contracts/vehicle';
 import { DRAWBAR_WIDTH } from './constants';
 
 /** Box from `front` to `rear` along `heading`. */
@@ -35,13 +35,18 @@ export function bodyFootprints(
     ),
   );
   if (!hasTrailer(params)) return [truckBox];
+  const bodyFront = along(dolly, params.trailerFrontOverhang, trailer.heading);
   return [
     truckBox,
-    footprint('drawbar', span(coupling, dolly, dolly.heading, DRAWBAR_WIDTH)),
+    // rigid: the A-frame ends at the body front, not at the axle under the body
+    footprint(
+      'drawbar',
+      span(coupling, hasTurntable(params) ? dolly : bodyFront, dolly.heading, DRAWBAR_WIDTH),
+    ),
     footprint(
       'trailer',
       span(
-        along(dolly, params.trailerFrontOverhang, trailer.heading),
+        bodyFront,
         along(trailer, -params.trailerRearOverhang, trailer.heading),
         trailer.heading,
         params.trailerWidth,

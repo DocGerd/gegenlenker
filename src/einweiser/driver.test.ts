@@ -1,17 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { SIGNALLING_MODES, type SignallingMode, type SignId } from '../contracts/einweiser';
-import type { Pose2, SimSnapshot, Vec2 } from '../contracts/sim';
-import { hasTrailer } from '../contracts/vehicle';
+import type { ContactQuery, Pose2, SimSnapshot, Vec2 } from '../contracts/sim';
+import { hasTurntable } from '../contracts/vehicle';
 import { wrapAngle } from '../sim/angle';
 import { BRAKE_DECEL, DECEL, DT, V_MAX } from '../sim/constants';
 import { createSimulation } from '../sim/simulation';
 import { mirrorMounts } from '../vehicles/mirrors';
 import { trailers, trucks } from '../vehicles/registry';
-import { resolveCoupling } from '../vehicles/resolve';
+import { resolveCombination, resolveCoupling } from '../vehicles/resolve';
+import { RIGID_KINDS, rigidParams } from '../vehicles/rigid-fixture';
 import {
   CREEP_LEVER,
   createDriver,
   createPilot,
+  reverseGains,
+  reverseModel,
   type DriverStep,
   type Refusal,
   signalledWheel,
@@ -19,9 +22,10 @@ import {
 } from './driver';
 import { sightGeometry } from './sight';
 import { CROSSWISE_HALF_ANGLE, stoppingDistance } from './signs';
-import { keysToward } from './gate-harness';
+import { articulation, keysToward, trailerYaw } from './gate-harness';
 import { startWalker, walkStep, type Walker } from './walk';
 
+const noContacts: ContactQuery = () => null;
 const rigs = trucks.flatMap((truck) =>
   [...trailers, null].map((trailer) => ({
     truck,
@@ -95,7 +99,7 @@ describe.each(rigs)('signs for $name', ({ truck, trailer }) => {
       truck,
       trailer,
       (now) => ({ sign: 'herkommen', pose: behind(now) }),
-      (now) => now.trailerRear.x < -(hasTrailer(params) ? params.trailerWheelbase : 0) - 8,
+      (now) => now.trailerRear.x < -(hasTurntable(params) ? params.trailerWheelbase : 0) - 8,
     );
     expect(steps.map((d) => d.reading.kind)).not.toContain('unclear');
     expect(s.control.gear).toBe('R');
@@ -532,3 +536,108 @@ describe.each(pairs)('coupling for $truck.id with $trailer.id', ({ truck, traile
     },
   );
 });
+
+type Square = readonly (readonly number[])[];
+const multiply = (a: Square, b: Square): number[][] =>
+  a.map((row) => row.map((_, j) => row.reduce((sum, x, k) => sum + x * (b[k]?.[j] ?? 0), 0)));
+/** The growth rate of `m`'s powers, which is its spectral radius in the limit. */
+function spectralRadius(m: Square): number {
+  const n = 4096;
+  let power: number[][] = m.map((row) => [...row]);
+  let squared = 1;
+  while (squared < n) {
+    power = multiply(power, power);
+    squared *= 2;
+  }
+  const size = Math.max(...power.flatMap((row) => row.map(Math.abs)));
+  return size ** (1 / squared);
+}
+
+describe('rigid reverse control', () => {
+  const rigid = trucks.flatMap((truck) =>
+    RIGID_KINDS.map((kind) => ({
+      name: `${truck.id} + ${kind}`,
+      p: rigidParams(truck, kind),
+    })),
+  );
+  const turntable = trucks.flatMap((truck) =>
+    trailers.map((trailer) => ({
+      name: `${truck.id} + ${trailer.id}`,
+      p: resolveCombination(truck, trailer),
+    })),
+  );
+
+  describe.each([...rigid, ...turntable])('$name', ({ p }) => {
+    it('stabilises the reversing articulation: the closed loop of the reverse gains decays', () => {
+      const { A, B } = reverseModel(p);
+      const K = reverseGains(p);
+      expect(K).toHaveLength(A.length);
+      const closed = A.map((row, i) => row.map((x, j) => x - (B[i] ?? 0) * (K[j] ?? 0)));
+      expect(spectralRadius(closed)).toBeLessThan(0.999);
+    });
+
+    it('stabilises the harness LQR with the wheel rate as input', () => {
+      const a = articulation(p);
+      const h = 0.05;
+      const last = a.A.length - 1;
+      const closed = a.A.map((row, i) =>
+        row.map((x, j) => x - (i === last ? h : 0) * (a.Krate[j] ?? 0)),
+      );
+      expect(a.A).toHaveLength(hasTurntable(p) ? 5 : 4);
+      expect(spectralRadius(closed)).toBeLessThan(0.9999);
+    });
+  });
+
+  it.each(rigid)(
+    '$name: the harness yaw is the body heading change per metre reversed',
+    ({ p }) => {
+      const sim = createSimulation(p, { truck: { x: 0, y: 0, heading: 0 } }, noContacts);
+      const control = { steer: 0.15, lever: 0.5, brake: false, gear: 'R' } as const;
+      let before = sim.snapshot();
+      for (let i = 0; i < 400; i++) {
+        const s = sim.step(control);
+        if (i > 200 && i % 20 === 0) {
+          const metres = Math.hypot(s.truck.x - before.truck.x, s.truck.y - before.truck.y);
+          const yaw = wrapAngle(s.trailer.heading - before.trailer.heading) / metres;
+          expect(Math.abs(yaw - trailerYaw(p, s))).toBeLessThan(0.02 * Math.abs(yaw));
+          expect(Math.abs(yaw)).toBeGreaterThan(0.01);
+        }
+        before = s;
+      }
+    },
+  );
+});
+
+describe.each(trucks.flatMap((truck) => RIGID_KINDS.map((kind) => ({ truck, kind }))))(
+  'the pilot reversing $truck.id + $kind',
+  ({ truck, kind }) => {
+    const p = rigidParams(truck, kind);
+    const start = { truck: { x: 0, y: 0, heading: 0 }, couplingAngle: 0.1 };
+    const pose = { x: -20, y: 0, heading: 0 };
+    const metres = 20;
+
+    it('unfolds a bent start and holds the line, where the wheel left alone folds it', () => {
+      const sim = createSimulation(p, start, noContacts);
+      const pilot = createPilot(p);
+      const held = sim.snapshot().trailer.heading;
+      let s = sim.snapshot();
+      for (let i = 0; i < STEP_CAP && Math.abs(s.trailer.x) < metres; i++) {
+        const reading =
+          i === 0
+            ? ({ kind: 'recognised', sign: 'herkommen', station: 'behind' } as const)
+            : ({ kind: 'none' } as const);
+        s = sim.step(pilot.step(s, reading, pose));
+      }
+      expect(s.trailer.x).toBeLessThan(-metres);
+      expect(s.jackknifes).toBe(0);
+      expect(Math.abs(s.couplingAngle)).toBeLessThan(0.02);
+      expect(Math.abs(wrapAngle(s.trailer.heading - held))).toBeLessThan(0.03);
+
+      const alone = createSimulation(p, start, noContacts);
+      let folded = alone.snapshot();
+      for (let i = 0; i < STEP_CAP && folded.blocked === null && folded.trailer.x > -metres; i++)
+        folded = alone.step({ steer: 0, lever: CREEP_LEVER, brake: false, gear: 'R' });
+      expect(folded.blocked).toBe('coupling');
+    });
+  },
+);

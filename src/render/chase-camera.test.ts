@@ -16,7 +16,7 @@ import {
 } from '../contracts/render';
 import { isKitDecor } from '../contracts/layout';
 import type { ControlVector, Obb, ParkedTrailer, Pose2, SimSnapshot } from '../contracts/sim';
-import type { TrailerSpec, TruckSpec } from '../contracts/vehicle';
+import { hasTurntable, type TrailerSpec, type TruckSpec } from '../contracts/vehicle';
 import { coupling } from '../content/exercises/coupling';
 import { drawnFootprints } from '../sim/hitch';
 import { createSimulation } from '../sim/simulation';
@@ -53,6 +53,7 @@ import { AIDS_LAYER, CAB_LAYER, CAMERA_FAR, DEFAULT_LAYER, PERSPECTIVE_LAYER } f
 import { skylineGeometry } from './skyline-geometry';
 import { sceneryBuildings } from './skyline-layout';
 import { proceduralTruck } from './vehicle-visual';
+import { rigidParams, rigidSpec } from '../vehicles/rigid-fixture';
 
 // Landscape-screen pane, one with the HUD's free rect cut down to a corner, a square one and a wide strip.
 const FRAMES: readonly ChaseFrame[] = [
@@ -149,7 +150,9 @@ describe('chase camera', () => {
     const truck = trucks[t];
     const trailer = trailers[r];
     if (truck === undefined || trailer === undefined) throw new Error('no such vehicle');
-    const { couplingLimit: c, turntableLimit: u } = resolveCombination(truck, trailer);
+    const rig = resolveCombination(truck, trailer);
+    if (!hasTurntable(rig)) throw new Error('turntable trailer');
+    const { couplingLimit: c, turntableLimit: u } = rig;
     return [
       [0, 0],
       [c, 0],
@@ -753,5 +756,22 @@ describe.each(trucks)('chase camera and the cab of $id', (spec) => {
     expect(box.max.y).toBeLessThanOrEqual(face.top + 0.3);
     expect(box.min.y).toBeLessThanOrEqual(face.bottom);
     expect(Math.abs(half - face.halfWidth)).toBeLessThanOrEqual(tolerance);
+  });
+});
+
+describe('the combination extent', () => {
+  it('runs from the bumper to the body rear, with the wheelbase only where there is a turntable', () => {
+    const [truck, trailer] = [trucks[0], trailers[0]];
+    if (truck === undefined || trailer === undefined) throw new Error('no vehicles');
+    const cases = [
+      { p: resolveCombination(truck, trailer), spec: trailer },
+      { p: rigidParams(truck, 'tandem'), spec: rigidSpec('tandem') },
+    ];
+    for (const { p, spec } of cases) {
+      const wheelbase = hasTurntable(p) ? p.trailerWheelbase : 0;
+      const length =
+        p.truckFront + p.couplingOffset + p.drawbar + wheelbase + p.trailerRearOverhang;
+      expect(combinationExtent(truck, spec).halfLength).toBeCloseTo(length / 2, 9);
+    }
   });
 });

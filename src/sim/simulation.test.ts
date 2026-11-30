@@ -2,14 +2,20 @@ import { describe, expect, it } from 'vitest';
 import type {
   ContactQuery,
   ControlVector,
+  Pose2,
   Prediction,
   Simulation,
   SimSnapshot,
   StartState,
   Vec2,
 } from '../contracts/sim';
-import type { VehicleParams } from '../contracts/vehicle';
+import {
+  hasTurntable,
+  type TurntableVehicleParams,
+  type VehicleParams,
+} from '../contracts/vehicle';
 import { resolveCombination, resolveTruck } from '../vehicles/resolve';
+import { RIGID_KINDS, rigidParams } from '../vehicles/rigid-fixture';
 import { trailerById, trailers, truckById, trucks } from '../vehicles/registry';
 import { wrapAngle } from './angle';
 import { advanceClock } from './clock';
@@ -27,6 +33,7 @@ import {
 } from './constants';
 import { bodyFootprints } from './geometry';
 import { contactAhead, NO_PREDICTION, predictCombination, warnAhead } from './predict';
+import { pivotViolation } from './kinematics';
 import { createSimulation } from './simulation';
 
 const CAP = 100_000;
@@ -38,6 +45,10 @@ const open = (p: VehicleParams): VehicleParams => ({
   couplingLimit: 3.1,
   turntableLimit: 3.1,
 });
+const turntableOf = (p: VehicleParams): TurntableVehicleParams => {
+  if (!hasTurntable(p)) throw new Error('turntable trailer');
+  return p;
+};
 const manKrone = (): VehicleParams =>
   resolveCombination(truckById('man-le-18-280'), trailerById('krone-azw-18'));
 const pairs = trucks.flatMap((truck) =>
@@ -168,7 +179,9 @@ describe('simulation', () => {
       let prev: SimSnapshot | null = null;
       for (const s of snaps) {
         expect(Math.abs(dist2(s.coupling, s.dolly) - p.drawbar)).toBeLessThan(1e-9);
-        expect(Math.abs(dist2(s.dolly, s.trailer) - p.trailerWheelbase)).toBeLessThan(1e-9);
+        expect(Math.abs(dist2(s.dolly, s.trailer) - turntableOf(p).trailerWheelbase)).toBeLessThan(
+          1e-9,
+        );
         const f = u(s.truck.heading);
         expect(Math.abs(s.coupling.x - (s.truck.x - p.couplingOffset * f.x))).toBeLessThan(1e-9);
         expect(Math.abs(s.coupling.y - (s.truck.y - p.couplingOffset * f.y))).toBeLessThan(1e-9);
@@ -232,7 +245,7 @@ describe('simulation', () => {
     if (at.blocked === 'coupling') {
       expect(Math.abs(at.couplingAngle)).toBeLessThanOrEqual(p.couplingLimit);
     } else {
-      expect(Math.abs(at.turntableAngle)).toBeLessThanOrEqual(p.turntableLimit);
+      expect(Math.abs(at.turntableAngle)).toBeLessThanOrEqual(turntableOf(p).turntableLimit);
     }
   });
 
@@ -892,5 +905,119 @@ describe('solo', () => {
         }
       }
     }
+  });
+});
+
+describe('rigid drawbar', () => {
+  const rigid = trucks.flatMap((truck) =>
+    RIGID_KINDS.map((kind) => ({
+      name: `${truck.id} + ${kind}`,
+      truck,
+      kind,
+      p: rigidParams(truck, kind),
+    })),
+  );
+
+  describe.each(rigid)('$name', ({ p }) => {
+    it('turns left with positive steer forward, and its rear first goes right reversing', () => {
+      const forward = createSimulation(p, origin, noContacts);
+      const turned = last(drive(forward, ctl({ steer: 0.5, lever: 1 }), 200));
+      expect(turned.truck.heading).toBeGreaterThan(0);
+
+      const reverse = createSimulation(p, origin, noContacts);
+      const snaps = driveUntil(
+        reverse,
+        ctl({ steer: 0.5, lever: 1, gear: 'R' }),
+        (s) => Math.abs(s.trailerRear.y) > 0.05,
+      );
+      expect(last(snaps).trailerRear.y).toBeLessThan(0);
+      for (const s of snaps) expect(s.trailerRear.y).toBeLessThan(1e-6);
+    });
+
+    it('keeps the body in line with the drawbar and the axle slip-free, forward and reverse', () => {
+      const sim = createSimulation(p, origin, noContacts);
+      const control =
+        (gear: 'D' | 'R', amplitude: number) =>
+        (s: SimSnapshot): ControlVector =>
+          ctl({ steer: amplitude * Math.sin(0.8 * s.time), lever: 1, gear });
+      const initial = sim.snapshot();
+      const forward = driveDistance(sim, control('D', 0.6), 15).snaps;
+      const reverse = driveDistance(sim, control('R', 0.15), 8).snaps;
+      expect(last(reverse).jackknifes).toBe(0);
+      const slip = (a: Pose2, b: Pose2): number => {
+        const mid = n(a.heading + wrapAngle(b.heading - a.heading) / 2);
+        return Math.abs(((b.x - a.x) * mid.x + (b.y - a.y) * mid.y) / DT);
+      };
+      let prev: SimSnapshot | null = null;
+      for (const s of [initial, ...forward, ...reverse]) {
+        expect(s.turntableAngle).toBe(0);
+        expect(s.trailer.heading).toBe(s.dolly.heading);
+        expect([s.trailer.x, s.trailer.y]).toEqual([s.dolly.x, s.dolly.y]);
+        expect(Math.abs(dist2(s.coupling, s.dolly) - p.drawbar)).toBeLessThan(1e-9);
+        expect(wrapAngle(s.truck.heading - s.dolly.heading)).toBeCloseTo(s.couplingAngle, 9);
+        const back = u(s.trailer.heading);
+        expect(s.trailerRear.x).toBeCloseTo(s.trailer.x - p.trailerRearOverhang * back.x, 9);
+        expect(s.trailerRear.y).toBeCloseTo(s.trailer.y - p.trailerRearOverhang * back.y, 9);
+        if (prev) expect(slip(prev.dolly, s.dolly)).toBeLessThan(1e-3);
+        prev = s;
+      }
+    });
+
+    it('settles a forward circle at the coupling angle of the drawbar length', () => {
+      const sim = createSimulation(p, origin, noContacts);
+      settleSteer(sim, 0.5);
+      const end = last(driveDistance(sim, ctl({ steer: 0.5, lever: 1 }), 150).snaps);
+      const R1 = p.wheelbase / Math.tan(end.roadWheelAngle);
+      const R2 = Math.sqrt(R1 ** 2 + p.couplingOffset ** 2 - p.drawbar ** 2);
+      const expected = Math.atan(p.couplingOffset / R1) + Math.atan(p.drawbar / R2);
+      expect(end.couplingAngle).toBeCloseTo(expected, 3);
+    });
+
+    it('jackknifes only at the coupling: full lock in reverse folds it, and no turntable stops it', () => {
+      const sim = createSimulation(p, origin, noContacts);
+      const at = last(
+        driveUntil(sim, ctl({ steer: 1, lever: 1, gear: 'R' }), (s) => s.blocked !== null),
+      );
+      expect(at).toMatchObject({ blocked: 'coupling', jackknifes: 1, speed: 0 });
+      expect(Math.abs(at.couplingAngle)).toBeLessThanOrEqual(p.couplingLimit);
+      expect(at.turntableAngle).toBe(0);
+    });
+
+    it('predicts the trailer rear leading in reverse, to the coupling limit', () => {
+      const sim = createSimulation(p, origin, noContacts);
+      const from = sim.step(ctl({ steer: 1, gear: 'R' }));
+      const predicted = predictCombination(p, from, noContacts, 60);
+      expect(predicted.lead).toBe('trailer');
+      expect(predicted.blocked).toBe('coupling');
+    });
+
+    it('rejects a start bent at a turntable it does not have', () => {
+      const bent = { ...origin, turntableAngle: 0.1 };
+      expect(() => createSimulation(p, bent, noContacts)).toThrow('no turntable');
+      const hooked = { ...origin, couplingAngle: 0.1 };
+      expect(() => createSimulation(p, hooked, noContacts)).not.toThrow();
+    });
+  });
+
+  it('judges pivots by the coupling alone', () => {
+    const p = rigidParams(truckById('man-le-18-280'), 'single');
+    const base = { x: 0, y: 0, th0: 0, th1: 0, th2: 0 };
+    expect(pivotViolation(p, base)).toBeNull();
+    expect(pivotViolation(p, { ...base, th1: -(p.couplingLimit + 0.01) })).toBe('coupling');
+    // a heading that disagrees with the drawbar's is no turntable angle
+    expect(pivotViolation(p, { ...base, th2: 3 })).toBeNull();
+  });
+
+  it('ends the drawbar box at the body front, and the body box abuts it', () => {
+    const p = rigidParams(truckById('man-le-18-280'), 'single');
+    const s = createSimulation(p, origin, noContacts).snapshot();
+    const boxes = bodyFootprints(p, s);
+    const drawbar = boxes.find((b) => b.body === 'drawbar')?.obb;
+    const trailer = boxes.find((b) => b.body === 'trailer')?.obb;
+    if (drawbar === undefined || trailer === undefined) throw new Error('no footprints');
+    const front = s.dolly.x + p.trailerFrontOverhang;
+    expect(drawbar.cx - drawbar.halfLength).toBeCloseTo(front, 9);
+    expect(trailer.cx + trailer.halfLength).toBeCloseTo(front, 9);
+    expect(drawbar.cx + drawbar.halfLength).toBeCloseTo(s.coupling.x, 9);
   });
 });

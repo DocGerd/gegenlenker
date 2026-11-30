@@ -45,6 +45,18 @@ describe('data fingerprint', () => {
     );
   });
 
+  // The low-loader's turntable runs, with a bent start and a swung parked trailer.
+  it('is pinned for the Hüffermann trailer', () => {
+    const huff = { ...ids, trailerId: 'hueffermann-hpa-24-81-l' } as const;
+    const depot = { ...huff, layoutId: 'depot' } as const;
+    expect([
+      resolveRun(huff).fingerprint,
+      resolveRun({ ...depot, exerciseId: 'coupling' }).fingerprint,
+      resolveRun({ ...depot, exerciseId: 'straight-reverse' }).fingerprint,
+      resolveRun({ ...depot, exerciseId: 'coupling-offcentre' }).fingerprint,
+    ]).toEqual(['69aa5405', '37bf16f0', 'dbcd2b04', 'af99e03d']);
+  });
+
   // the procedure differs from the in-line coupling it repeats only in its start and its required steps
   it('hashes the coupling procedure apart from the coupling', () => {
     const coupling = { ...ids, layoutId: 'depot', exerciseId: 'coupling' } as const;

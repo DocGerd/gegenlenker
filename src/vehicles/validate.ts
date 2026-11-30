@@ -59,16 +59,25 @@ export function validateTrailer(t: TrailerSpec): string[] {
   if ((t.swapBodyHeight !== undefined) !== (t.body === 'box')) {
     problems.push(`${t.id}: swap body height must be set exactly for box bodies`);
   }
-  if (
+  if (t.joint === 'rigid') {
+    if (
+      t.lengthToEye !== undefined &&
+      t.drawbar.value + t.rearOverhang.value !== t.lengthToEye.value
+    ) {
+      problems.push(`${t.id}: drawbar and rear overhang do not add up to length to eye`);
+    }
+    if (!(t.frontOverhang.value < t.drawbar.value)) {
+      problems.push(`${t.id}: body front must lie behind the drawbar eye`);
+    }
+  } else if (
     t.lengthToEye !== undefined &&
     t.drawbar.value + t.wheelbase.value + t.rearOverhang.value !== t.lengthToEye.value
   ) {
     problems.push(`${t.id}: drawbar, wheelbase and rear overhang do not add up to length to eye`);
   }
-  for (const [name, limit] of [
-    ['coupling', t.couplingLimit],
-    ['turntable', t.turntableLimit],
-  ] as const) {
+  const limits: (readonly [string, Param])[] = [['coupling', t.couplingLimit]];
+  if (t.joint === 'turntable') limits.push(['turntable', t.turntableLimit]);
+  for (const [name, limit] of limits) {
     if (!(limit.value > 0 && limit.value < 90)) {
       problems.push(`${t.id}: ${name} limit must be between 0 and 90 degrees`);
     }

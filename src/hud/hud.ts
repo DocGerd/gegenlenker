@@ -98,8 +98,9 @@ export type Hud = {
   dispose(): void;
 };
 
-/** The coupling and turntable limits, radians; the truck solo has no angles to show. */
-type PivotOptions = { couplingLimit: number; turntableLimit: number } | { solo: true };
+/** The coupling and turntable limits, radians; a rigid trailer has no turntable, the truck solo no angles to show. */
+type PivotOptions =
+  { couplingLimit: number; turntableLimit: number } | { couplingLimit: number } | { solo: true };
 
 export type HudOptions = PivotOptions & {
   mode: 'exercise' | 'yard';
@@ -536,15 +537,19 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   briefToggle.title = t('briefToggle');
   briefToggle.setAttribute('aria-label', t('briefToggle'));
 
-  let gauges: { readonly coupling: Gauge; readonly turntable: Gauge } | null = null;
+  let gauges: { readonly coupling: Gauge; readonly turntable: Gauge | null } | null = null;
   if (gaugeBox !== null && !('solo' in opts)) {
     gauges = {
       coupling: createGauge(t('couplingAngle'), opts.couplingLimit),
-      turntable: createGauge(t('turntableAngle'), opts.turntableLimit),
+      turntable:
+        'turntableLimit' in opts ? createGauge(t('turntableAngle'), opts.turntableLimit) : null,
     };
     gauges.coupling.set(0);
-    gauges.turntable.set(0);
-    gaugeBox.append(gauges.coupling.el, gauges.turntable.el);
+    gauges.turntable?.set(0);
+    gaugeBox.append(
+      ...[gauges.coupling, gauges.turntable].flatMap((g) => (g === null ? [] : [g.el])),
+    );
+    gaugeBox.toggleAttribute('data-single', gauges.turntable === null);
   }
 
   const counter = (name: string): HTMLElement | null =>
@@ -1056,7 +1061,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
       }
 
       gauges?.coupling.set(s.couplingAngle);
-      gauges?.turntable.set(s.turntableAngle);
+      gauges?.turntable?.set(s.turntableAngle);
 
       if (hitchEl !== null && uncouple !== null) {
         const coupled = s.hitch?.coupled === true;

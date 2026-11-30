@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { TRAILER_IDS, TRUCK_IDS } from '../contracts/vehicle';
-import type { Param } from '../contracts/vehicle';
+import { hasTurntable, TRAILER_IDS, TRUCK_IDS } from '../contracts/vehicle';
+import type { Param, TrailerSpec, TurntableTrailerSpec } from '../contracts/vehicle';
 import { trailerAnchors, truckAnchors } from './anchors';
 import { trailerById, trailers, truckById, trucks } from './registry';
 import { maxRoadWheelAngle, resolveCombination, resolveCoupling } from './resolve';
+import { RIGID_KINDS, rigidSpec } from './rigid-fixture';
 import { estimate } from './sources';
 import { validatePair, validateTrailer, validateTruck } from './validate';
 
 const man = truckById('man-le-18-280');
 const arocs = truckById('arocs-1835-ak');
-const krone = trailerById('krone-azw-18');
-const hueffermann = trailerById('hueffermann-hpa-24-81-l');
+const turntable = (t: TrailerSpec): TurntableTrailerSpec => {
+  if (t.joint !== 'turntable') throw new Error(`${t.id} has no turntable`);
+  return t;
+};
+const krone = turntable(trailerById('krone-azw-18'));
+const hueffermann = turntable(trailerById('hueffermann-hpa-24-81-l'));
 
 const deg = (rad: number): number => (rad * 180) / Math.PI;
 
@@ -67,7 +72,9 @@ describe('vehicle data', () => {
 
   it('keeps pivot limits between 0 and 90 degrees', () => {
     for (const r of trailers) {
-      for (const limit of [r.couplingLimit.value, r.turntableLimit.value]) {
+      const limits =
+        r.joint === 'turntable' ? [r.couplingLimit, r.turntableLimit] : [r.couplingLimit];
+      for (const { value: limit } of limits) {
         expect(limit).toBeGreaterThan(0);
         expect(limit).toBeLessThan(90);
       }
@@ -93,6 +100,7 @@ describe('resolution', () => {
 
   it('resolves a combination to metres and radians', () => {
     const p = resolveCombination(man, krone);
+    if (!hasTurntable(p)) throw new Error('turntable trailer');
     expect(p).toMatchObject({
       wheelbase: 3.9,
       couplingOffset: 1.25,
@@ -172,5 +180,66 @@ describe('validation', () => {
     expect(validatePair(man, tightTrailer)).toEqual([
       'man-le-18-280 + krone-azw-18: rear clearance 350 mm is below 500 mm',
     ]);
+  });
+});
+
+describe('rigid trailer', () => {
+  it.each(RIGID_KINDS)('validates its %s fixture, and pairs it with every truck', (kind) => {
+    const spec = rigidSpec(kind);
+    expect(validateTrailer(spec)).toEqual([]);
+    for (const t of trucks) expect(validatePair(t, spec)).toEqual([]);
+  });
+
+  it('reports the rules of its own joint', () => {
+    const spec = rigidSpec('single');
+    const front = { ...spec, frontOverhang: { ...spec.drawbar } };
+    expect(validateTrailer(front)).toEqual([
+      'krone-azw-18: body front must lie behind the drawbar eye',
+    ]);
+    const long = { ...spec, lengthToEye: estimate(1, 'test') };
+    expect(validateTrailer(long)).toEqual([
+      'krone-azw-18: drawbar and rear overhang do not add up to length to eye',
+    ]);
+    const open = { ...spec, couplingLimit: estimate(90, 'test') };
+    expect(validateTrailer(open)).toEqual([
+      'krone-azw-18: coupling limit must be between 0 and 90 degrees',
+    ]);
+  });
+
+  it('resolves without a wheelbase or turntable limit, in the order the fingerprint hashes', () => {
+    const p = resolveCombination(man, rigidSpec('tandem'));
+    expect(hasTurntable(p)).toBe(false);
+    expect(Object.keys(p).slice(-5)).toEqual([
+      'drawbar',
+      'trailerFrontOverhang',
+      'trailerRearOverhang',
+      'trailerWidth',
+      'couplingLimit',
+    ]);
+    expect(p).toMatchObject({ drawbar: 3.4, trailerFrontOverhang: 1.8, trailerRearOverhang: 3.3 });
+    expect(Object.keys(resolveCombination(man, krone)).slice(-7)).toEqual([
+      'drawbar',
+      'trailerWheelbase',
+      'trailerFrontOverhang',
+      'trailerRearOverhang',
+      'trailerWidth',
+      'couplingLimit',
+      'turntableLimit',
+    ]);
+  });
+
+  it('measures the funnel yaw from the effective axle', () => {
+    const jaw = resolveCoupling(man, rigidSpec('tandem'));
+    expect(jaw.yaw).toBeCloseTo(1 / (3.4 * Math.cos(jaw.angle)), 12);
+  });
+
+  it('puts the body frame at the effective axle, the eye a drawbar ahead of it', () => {
+    const single = trailerAnchors(rigidSpec('single'));
+    expect(single.eye.x).toBeCloseTo(2.2, 12);
+    expect(single.rearAxles).toEqual([{ x: 0, y: 0, z: 0 }]);
+    expect([single.frontX, single.rearX]).toEqual([0.6, -2.2]);
+    const tandem = trailerAnchors(rigidSpec('tandem'));
+    expect(tandem.rearAxles.map((a) => a.x)).toEqual([0.655, -0.655]);
+    expect(tandem.eye.x).toBeCloseTo(3.4, 12);
   });
 });

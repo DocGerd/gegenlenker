@@ -11,6 +11,7 @@ import type {
 import type { VehicleParams } from '../contracts/vehicle';
 import { frameEndLimit, resolveCombination, resolveCoupling } from '../vehicles/resolve';
 import { trailers, truckById, trucks } from '../vehicles/registry';
+import { RIGID_KINDS, rigidParams, rigidSpec } from '../vehicles/rigid-fixture';
 import { estimate } from '../vehicles/sources';
 import { wrapAngle } from './angle';
 import { createContactQuery, obbOverlap } from './collision';
@@ -612,5 +613,88 @@ describe('linedUp', () => {
     // within the play the pin takes it as centred
     expect(linedUp(jaw, 0.001, 0, 0.09)).toBe(true);
     expect(linedUp(jaw, -0.001, 0.09, 0)).toBe(true);
+  });
+});
+
+const rigidPairs = trucks.flatMap((truck) =>
+  RIGID_KINDS.map((kind) => ({
+    name: `${truck.id} + ${kind}`,
+    p: rigidParams(truck, kind),
+    jaw: resolveCoupling(truck, rigidSpec(kind)),
+  })),
+);
+
+describe.each(rigidPairs)('rigid: $name', ({ p, jaw }) => {
+  it('stands parked in line with its drawbar: the truck drives off alone and the trailer stays put', () => {
+    const sim = parkedSim(p, jaw, approach(p, 0, 0, 5));
+    const before = sim.snapshot();
+    let s = before;
+    for (let i = 0; i < 300; i++) s = sim.step(ctl({ lever: 1, steer: 0.5 }));
+    expect(s.truck).not.toEqual(before.truck);
+    expect([s.dolly, s.trailer, s.trailerRear]).toEqual([
+      before.dolly,
+      before.trailer,
+      before.trailerRear,
+    ]);
+    expect(s.trailer).toEqual(s.dolly);
+    expect(s.turntableAngle).toBe(0);
+    expect(s.dolly.x).toBeCloseTo(-p.drawbar, 12);
+  });
+
+  it.each([
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1],
+  ])(
+    'couples at the corner of the catch (%i, %i), swinging the body about its axle',
+    (side, turn) => {
+      for (const lever of [0.2, 1]) {
+        const angle = catchAngle(jaw, 0.95 * side * jaw.width, turn);
+        const sim = parkedSim(p, jaw, approach(p, 0.95 * side * jaw.width, 0.95 * turn * angle));
+        const parked = sim.snapshot();
+        const swings = new Set<number>();
+        const s = reverse(sim, lever, 1, (each) => {
+          expect(each.trailer.heading).toBe(each.dolly.heading);
+          expect(each.turntableAngle).toBe(0);
+          swings.add(each.dolly.heading);
+        });
+        expect(s.hitch?.coupled).toBe(true);
+        expect([s.contacts, s.speed]).toEqual([0, 0]);
+        expect(Math.abs(s.couplingAngle)).toBeLessThan(jaw.angle);
+        // about the axle: it stays within a step's travel of where it stood
+        expect(
+          Math.hypot(s.dolly.x - parked.dolly.x, s.dolly.y - parked.dolly.y),
+        ).toBeLessThanOrEqual(V_MAX * DT + 1e-3);
+        expect(Math.abs(wrapAngle(s.dolly.heading - PARKED.heading))).toBeLessThan(
+          (1.01 * jaw.width) / (p.drawbar * Math.cos(angle)),
+        );
+        expect(swings.size).toBeGreaterThan(1);
+      }
+    },
+  );
+
+  it('uncouples at 20° with the body in line, drives off, then couples again along the same arc', () => {
+    const { sim, s: uncoupled } = uncoupleAt(p, jaw, 20 * DEG);
+    let s = uncoupled;
+    expect(s.hitch?.coupled).toBe(false);
+    expect(s.trailer.heading).toBe(s.dolly.heading);
+    const dropped = s.coupling;
+    for (let i = 0; i < 300; i++) s = sim.step(ctl({ lever: 0.5, steer: 1 }));
+    expect(s.blocked).toBeNull();
+    expect(Math.hypot(s.coupling.x - dropped.x, s.coupling.y - dropped.y)).toBeGreaterThan(2);
+    for (let i = 0; i < CAP && s.hitch?.coupled === false && s.blocked === null; i++)
+      s = sim.step(ctl({ gear: 'R', lever: 0.2, steer: 1 }));
+    expect(s.hitch?.coupled).toBe(true);
+    expect([s.contacts, s.jackknifes]).toEqual([0, 0]);
+    expect(s.trailer.heading).toBe(s.dolly.heading);
+  });
+
+  it('does not take a parked body swung off its drawbar', () => {
+    expect(() =>
+      parkedSim(p, jaw, approach(p, 0, 0, 5), noContacts, {
+        trailer: { ...PARKED, turntable: 0.1 },
+      }),
+    ).toThrow('in line');
   });
 });

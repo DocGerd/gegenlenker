@@ -381,6 +381,7 @@ export function proceduralAids(
 
   const truckHalf = mm(truck.rearTrack.value) / 2;
   const trailerHalf = trailer === null ? null : mm(trailer.track.value) / 2;
+  const hasTurntableJoint = trailer?.joint === 'turntable';
   const history = new TrackHistory(4, TRACK_CAPACITY, TRACK_SPACING, TRACK_JUMP);
   let pivotSlot = 0;
 
@@ -463,9 +464,12 @@ export function proceduralAids(
         pivotSlot = 0;
         ray(s.coupling.x, s.coupling.y, s.truck.heading);
         ray(s.coupling.x, s.coupling.y, s.dolly.heading);
-        ray(s.dolly.x, s.dolly.y, s.dolly.heading);
-        ray(s.dolly.x, s.dolly.y, s.trailer.heading);
-        pivots.flush(4);
+        // rigid: the body turns with the drawbar, so the coupling is the only pivot
+        if (hasTurntableJoint) {
+          ray(s.dolly.x, s.dolly.y, s.dolly.heading);
+          ray(s.dolly.x, s.dolly.y, s.trailer.heading);
+        }
+        pivots.flush(pivotSlot);
       }
 
       // a cross, so the contact reads without colour; shown whatever the aid toggles say
