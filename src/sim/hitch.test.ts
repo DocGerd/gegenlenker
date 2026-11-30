@@ -498,7 +498,7 @@ describe("the frame end's limit", () => {
 
   it('narrows the catch angle where it binds', () => {
     const [first] = pairs;
-    expect(jaw.angle).toBeLessThan((first?.jaw.angle ?? 0) - 4 * DEG);
+    expect(jaw.angle).toBeLessThan((first?.jaw.farAngle ?? 0) - 4 * DEG);
     expect(jaw.angle + yawOf(p, jaw)).toBeLessThanOrEqual(frameEndLimit(0.065, 0.15) + 1e-12);
   });
 

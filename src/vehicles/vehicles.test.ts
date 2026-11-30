@@ -115,6 +115,11 @@ describe('resolution', () => {
     expect(resolveCoupling(greasy, krone).farAngle).toBeCloseTo(wall - Math.atan(0.2), 12);
   });
 
+  it("keeps the near catch angle inside R55's 50° by the funnel's yaw at the cap", () => {
+    const cap = (50 * Math.PI) / 180;
+    expect(resolveCoupling(man, krone).angle).toBeCloseTo(cap - 0.135 / (2.2 * Math.cos(cap)), 12);
+  });
+
   it('derives anchors from the data', () => {
     const eye = truckAnchors(man).eye;
     expect(eye.x).toBeCloseTo(4.22, 12);
