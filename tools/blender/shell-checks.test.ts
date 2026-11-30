@@ -169,6 +169,11 @@ describe.skipIf(!python)('body_shell.py geometry checks', () => {
     expect(body(band)).toMatch(/crosses the side marking band/);
   });
 
+  it('refuse tarp bows that overlap on a short body', () => {
+    const man = bodyParams('man-le-18-280');
+    expect(body({ ...man, bodyFront: man.rearX + 0.6 })).toMatch(/tarp bows overlap/);
+  });
+
   it('refuse a stripe that does not fit on the drop sides', () => {
     if (arocs.tipper === undefined) throw new Error('the Arocs has no tipper');
     const high = { ...arocs, tipper: { ...arocs.tipper, stripe: [1.85, 1.95] } };
