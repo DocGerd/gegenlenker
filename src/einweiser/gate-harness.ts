@@ -1645,9 +1645,11 @@ type Outcome = {
   couplingSpeed?: number | null;
 };
 
+/** Radius (m) of the reverse arc unless a pair's tuning sets one. */
+const ARC_RADIUS = 15;
+
 /** A pair's overrides of a leg's geometry and the Einweiser's policy (`PAIR_TUNING`). */
 type Tune = Partial<{
-  /** Radius (m) of the reverse arc. */
   R: number;
   /** How far (m) past the target the reverse runs before the forward leg pulls back onto it. */
   over: number;
@@ -1943,7 +1945,7 @@ function recovery(params: RigParams, s: SimSnapshot, target: Pose2, room: number
 const LEGS: Partial<Record<ExerciseId, (setup: Setup) => Leg[]>> = {
   'reverse-corner': ({ params, start, tune }) => {
     const target = exerciseById('reverse-corner').target.pose;
-    const R = tune.R ?? 15;
+    const R = tune.R ?? ARC_RADIUS;
     const over = tune.over ?? 8;
     const rear = start.trailerRear;
     const reverse = arcs({ x: rear.x, y: rear.y, heading: Math.PI }, [
@@ -1977,7 +1979,7 @@ const LEGS: Partial<Record<ExerciseId, (setup: Setup) => Leg[]>> = {
   },
   'reverse-bay': ({ params, start, tune }) => {
     const target = exerciseById('reverse-bay').target.pose;
-    const R = tune.R ?? 15;
+    const R = tune.R ?? ARC_RADIUS;
     const lane = tune.lane ?? 40;
     const shift = lane - start.truck.y;
     const radius = tune.radius ?? 10;
@@ -2018,7 +2020,7 @@ const LEGS: Partial<Record<ExerciseId, (setup: Setup) => Leg[]>> = {
   },
   'dock-ramp': ({ params, startState, contacts, tune }) => {
     const target = exerciseById('dock-ramp').target.pose;
-    const R = tune.R ?? 15;
+    const R = tune.R ?? ARC_RADIUS;
     const REAR_X = 62;
     const out = pursue(
       params,
