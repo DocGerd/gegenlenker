@@ -60,8 +60,6 @@ GUARD_CLEARANCE = (0.04, 0.09)  # rear mudguard: inner and outer radius beyond t
 GUARD_ANGLES = (25, 155)
 GUARD_MARGIN = 0.03  # past the tyres on either side
 # box
-BOX_TOP = 3.0  # roof above the road
-BOX_POST = (0.12, 0.06)  # corner posts: length along the wall, and how far they stand proud
 BOX_DOOR_SET = 0.04  # the rear doors are recessed this far behind the rear posts
 BOX_SEAM = (0.02, 0.01)  # shut line width, and how far it stands proud
 BOX_SIDE_DOOR = (0.9, 1.7)  # side access door: width, height above the floor
@@ -179,7 +177,7 @@ def box_body(p, shape, hues):
     b = p["box"]
     z0, top = p["floorTop"], b["top"]
     body, white, black, silver, red = hues["body"], hues["white"], hues["black"], hues["silver"], hues["red"]
-    post_len, post_proud = BOX_POST
+    post_len, post_proud = POST
     stripe = tuple(b["stripe"])
     if not (z0 < stripe[0] < stripe[1] < top):
         raise ValueError("the stripe does not fit on the box")

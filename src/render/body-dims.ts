@@ -34,7 +34,7 @@ export const TIPPER_WALL_TOP = 2.5;
 /** The shells' rim on a tipper's headboard and tarpaulin top (tools/blender/body_shell.py RIM, TARP_TOP); `glb-shells.test.ts` checks the glbs against them. */
 export const TIPPER_RIM = 0.06;
 export const TARP_TOP = 2.75;
-/** The box shell's roof (tools/blender/body_shell.py BOX_TOP); `glb-shells.test.ts` checks the glb against it. */
+/** The box shell's roof, passed to `body_shell.py` as `box.top`; `glb-shells.test.ts` checks the glb against it. */
 export const BOX_TOP = 3;
 export const RAIL_HALF_GAP = 0.45; // lateral centre of each chassis rail
 export const RAIL_WIDTH = 0.2;
