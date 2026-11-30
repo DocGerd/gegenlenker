@@ -387,13 +387,15 @@ def deck_lafette(p, shape, hues):
 
 
 def container_locks(p, shape, base, yellow, silver):
-    """Four container locks on 20 ft centres: a casting on the frame, a tapered head and a handle outboard."""
+    """Four container locks on 20 ft centres, each pair on its own crossmember: a casting, a tapered head
+    and a handle outboard."""
     front_offset, spacing, yc = LOCKS
     length, width, height = LOCK_CASTING
     head_base, head_top, head_h = LOCK_HEAD
     handle, reach = LOCK_HANDLE
-    deck = p["deck"]
+    deck, span = p["deck"], p["width"] / 2 - 0.1
     for xc in (p["frontX"] - front_offset, p["frontX"] - front_offset - spacing):
+        shape.box((xc - length / 2, xc + length / 2), (-span, span), (deck - CROSS_DEPTH, deck), base)
         for side in (-1, 1):
             y = side * yc
             shape.box((xc - length / 2, xc + length / 2), (y - width / 2, y + width / 2), (deck, deck + height), base)
