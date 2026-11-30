@@ -5,7 +5,12 @@ export type Param = {
   readonly status: ParamStatus;
   readonly source: string; // URL if sourced, basis if estimated
 };
-export const TRUCK_IDS = ['man-le-18-280', 'arocs-1835-ak', 'man-tgm-18-290-gkw'] as const;
+export const TRUCK_IDS = [
+  'man-le-18-280',
+  'arocs-1835-ak',
+  'man-tgm-18-290-gkw',
+  'man-tgm-18-290-mzgw',
+] as const;
 export const TRAILER_IDS = ['krone-azw-18', 'hueffermann-hpa-24-81-l', 'avs-dw-50-de-15'] as const;
 export type TruckId = (typeof TRUCK_IDS)[number];
 export type TrailerId = (typeof TRAILER_IDS)[number];
