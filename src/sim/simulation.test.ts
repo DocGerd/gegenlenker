@@ -1004,6 +1004,11 @@ describe('rigid drawbar', () => {
     const base = { x: 0, y: 0, th0: 0, th1: 0, th2: 0 };
     expect(pivotViolation(p, base)).toBeNull();
     expect(pivotViolation(p, { ...base, th1: -(p.couplingLimit + 0.01) })).toBe('coupling');
+    expect(pivotViolation(p, { ...base, th1: -(p.couplingLimit - 0.01) })).toBeNull();
+    expect(pivotViolation(p, { ...base, th0: 1, th1: 1 - (p.couplingLimit + 0.01) })).toBe(
+      'coupling',
+    );
+    expect(pivotViolation(p, { ...base, th1: p.couplingLimit + 0.01 })).toBe('coupling');
     // a heading that disagrees with the drawbar's is no turntable angle
     expect(pivotViolation(p, { ...base, th2: 3 })).toBeNull();
   });

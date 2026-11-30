@@ -4,6 +4,7 @@ import type { ContactQuery, Pose2, SimSnapshot, Vec2 } from '../contracts/sim';
 import { hasTurntable } from '../contracts/vehicle';
 import { wrapAngle } from '../sim/angle';
 import { BRAKE_DECEL, DECEL, DT, V_MAX } from '../sim/constants';
+import { rk4 } from '../sim/kinematics';
 import { createSimulation } from '../sim/simulation';
 import { mirrorMounts } from '../vehicles/mirrors';
 import { trailers, trucks } from '../vehicles/registry';
@@ -638,6 +639,37 @@ describe.each(trucks.flatMap((truck) => RIGID_KINDS.map((kind) => ({ truck, kind
       for (let i = 0; i < STEP_CAP && folded.blocked === null && folded.trailer.x > -metres; i++)
         folded = alone.step({ steer: 0, lever: CREEP_LEVER, brake: false, gear: 'R' });
       expect(folded.blocked).toBe('coupling');
+    });
+  },
+);
+
+describe.each(trucks.map((truck) => ({ truck, p: rigidParams(truck, 'tandem') })))(
+  'the rigid linearisations of $truck.id',
+  ({ p }) => {
+    const h = 0.05;
+    const eps = 1e-5;
+    /** Per `h` metres reversed from straight with the coupling `phi` and the wheel `delta` off it: the heading and coupling changes of the real integrator. */
+    const response = (phi: number, delta: number): { heading: number; coupling: number } => {
+      const q = { x: 0, y: 0, th0: phi, th1: 0, th2: 0 };
+      const next = rk4(p, q, -1, delta, h);
+      return { heading: next.th1, coupling: wrapAngle(next.th0 - next.th1) - phi };
+    };
+    const dPhi = response(eps, 0);
+    const dDelta = response(0, eps);
+    it('matches the integrator in the reverse model', () => {
+      const { A } = reverseModel(p);
+      expect(A[0]?.[1]).toBeCloseTo(dPhi.heading / eps, 3);
+      expect(A[0]?.[2]).toBeCloseTo(dDelta.heading / eps, 3);
+      expect((A[1]?.[1] ?? 0) - 1).toBeCloseTo(dPhi.coupling / eps, 3);
+      expect(A[1]?.[2]).toBeCloseTo(dDelta.coupling / eps, 3);
+    });
+
+    it('matches the integrator in the harness model', () => {
+      const { A } = articulation(p);
+      expect(A[1]?.[2]).toBeCloseTo(dPhi.heading / eps, 3);
+      expect(A[1]?.[3]).toBeCloseTo(dDelta.heading / eps, 3);
+      expect((A[2]?.[2] ?? 0) - 1).toBeCloseTo(dPhi.coupling / eps, 3);
+      expect(A[2]?.[3]).toBeCloseTo(dDelta.coupling / eps, 3);
     });
   },
 );

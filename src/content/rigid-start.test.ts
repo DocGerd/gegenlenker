@@ -53,7 +53,7 @@ describe('exercise starts for a rigid trailer', () => {
           couplingAngle: bend.coupling,
           turntableAngle: bend.turntable,
         };
-        expect(() => createSimulation(p, raw, noContacts)).toThrow();
+        expect(() => createSimulation(p, raw, noContacts)).toThrow(/in line|no turntable/);
       });
 
       it('parks the offcentre coupling with the body in line', () => {
@@ -66,7 +66,7 @@ describe('exercise starts for a rigid trailer', () => {
         expect(s.dolly.heading).toBeCloseTo(parked.heading, 12);
         expect(s.trailer.heading).toBe(s.dolly.heading);
         const raw = { truck: truckPose, parked: { trailer: parked, jaw } };
-        expect(() => createSimulation(p, raw, noContacts)).toThrow();
+        expect(() => createSimulation(p, raw, noContacts)).toThrow(/in line|no turntable/);
       });
     },
   );
