@@ -1676,7 +1676,24 @@ type Outcome = {
   couplingSpeed?: number | null;
 };
 
+/** Radius (m) of the reverse arc unless a pair's tuning sets one. */
+const ARC_RADIUS = 15;
+
+/** A pair's overrides of a leg's geometry and the Einweiser's policy (`PAIR_TUNING`). */
+type Tune = Partial<{
+  R: number;
+  /** How far (m) past the target the reverse runs before the forward leg pulls back onto it. */
+  over: number;
+  /** Reverse-bay: y (m) of the lane the forward leg ends on. */
+  lane: number;
+  /** Reverse-bay: radius (m) of the forward leg's lane-change arcs. */
+  radius: number;
+  /** Slalom: amplitude (m) of the weave the legs follow between the barriers. */
+  weave: number;
+}>;
+
 type Setup = {
+  readonly tune: Tune;
   readonly params: RigParams;
   readonly start: SimSnapshot;
   readonly contacts: ContactQuery;
@@ -1740,7 +1757,9 @@ export function runGate(
   const tracker = createRunTracker(exercise, 'einweiser');
   const pilot = createPilot(run.params, mode);
   let s = sim.snapshot();
+  const tune: Tune = PAIR_TUNING[`${exerciseId}:${mode}:${truckId}:${trailerId}`] ?? {};
   const setup = (from: SimSnapshot): Setup => ({
+    tune,
     params: run.params,
     start: from,
     contacts: run.contacts,
@@ -1900,10 +1919,14 @@ const reverseAnchors = (path: readonly Pt[], i: number): Vec2[] => [
 
 const laneCentre = (LANE.minY + LANE.maxY) / 2;
 const barrierSpacing = BARRIER_X[1] - BARRIER_X[0];
-const SLALOM_VIA = Array.from({ length: 24 }, (_, i) => {
-  const x = 20 + 3 * i;
-  return { x, y: laneCentre + 3 * Math.cos((Math.PI * (x - BARRIER_X[0])) / barrierSpacing) };
-});
+const slalomVia = (amplitude = 3): Vec2[] =>
+  Array.from({ length: 24 }, (_, i) => {
+    const x = 20 + 3 * i;
+    return {
+      x,
+      y: laneCentre + amplitude * Math.cos((Math.PI * (x - BARRIER_X[0])) / barrierSpacing),
+    };
+  });
 
 /**
  * How the Einweiser picks signs, per exercise (why each: PR #515, reverse-bay's since the side glass
@@ -1951,10 +1974,10 @@ function recovery(params: RigParams, s: SimSnapshot, target: Pose2, room: number
 }
 
 const LEGS: Partial<Record<ExerciseId, (setup: Setup) => Leg[]>> = {
-  'reverse-corner': ({ params, start }) => {
+  'reverse-corner': ({ params, start, tune }) => {
     const target = exerciseById('reverse-corner').target.pose;
-    const R = 15;
-    const over = 8;
+    const R = tune.R ?? ARC_RADIUS;
+    const over = tune.over ?? 8;
     const rear = start.trailerRear;
     const reverse = arcs({ x: rear.x, y: rear.y, heading: Math.PI }, [
       { len: rear.x - (target.x + R), k: 0 },
@@ -1985,12 +2008,12 @@ const LEGS: Partial<Record<ExerciseId, (setup: Setup) => Leg[]>> = {
       },
     ];
   },
-  'reverse-bay': ({ params, start }) => {
+  'reverse-bay': ({ params, start, tune }) => {
     const target = exerciseById('reverse-bay').target.pose;
-    const R = 15;
-    const lane = 40;
+    const R = tune.R ?? ARC_RADIUS;
+    const lane = tune.lane ?? 40;
     const shift = lane - start.truck.y;
-    const radius = 10;
+    const radius = tune.radius ?? 10;
     const alpha = Math.acos(1 - shift / (2 * radius));
     const front = frontOf(params, start);
     const forward = arcs({ ...front, heading: start.truck.heading }, [
@@ -2026,9 +2049,9 @@ const LEGS: Partial<Record<ExerciseId, (setup: Setup) => Leg[]>> = {
       },
     ];
   },
-  'dock-ramp': ({ params, startState, contacts }) => {
+  'dock-ramp': ({ params, startState, contacts, tune }) => {
     const target = exerciseById('dock-ramp').target.pose;
-    const R = 15;
+    const R = tune.R ?? ARC_RADIUS;
     const REAR_X = 62;
     const out = pursue(
       params,
@@ -2077,12 +2100,13 @@ const LEGS: Partial<Record<ExerciseId, (setup: Setup) => Leg[]>> = {
       },
     ];
   },
-  slalom: ({ params, startState, contacts }) => {
+  slalom: ({ params, startState, contacts, tune }) => {
+    const via = slalomVia(tune.weave);
     const waypoint = exerciseById('slalom').waypoint ?? { x: 92, y: 20 };
     const within = (r: number) => (s: SimSnapshot) =>
       Math.hypot(s.truck.x - waypoint.x, s.truck.y - waypoint.y) < r;
     const near = within(1.5);
-    const out = pursue(params, startState, contacts, [...SLALOM_VIA, waypoint], within(2.4));
+    const out = pursue(params, startState, contacts, [...via, waypoint], within(2.4));
     const forward = resample(out.map((s) => frontOf(params, s)));
     const target = exerciseById('slalom').target.pose;
     const reach = hasTrailer(params)
@@ -2095,7 +2119,7 @@ const LEGS: Partial<Record<ExerciseId, (setup: Setup) => Leg[]>> = {
       params,
       { truck: { x: target.x + reach, y: target.y, heading: 0 } },
       contacts,
-      [...SLALOM_VIA, waypoint],
+      [...via, waypoint],
       near,
     );
     const reverse = resample(back.map((s) => s.trailerRear).reverse());
@@ -2155,6 +2179,21 @@ const COUPLINGS: Partial<Record<ExerciseId, Coupling>> = {
   },
 };
 
+/**
+ * Pairs whose legs depart from the default geometry, by `exercise:mode:truck:trailer` (GKW, #685): the
+ * defaults dead-end in `place`/`walk` for them, and neighbouring values often do too, so re-sweep a
+ * value rather than nudge it.
+ */
+const PAIR_TUNING: Readonly<Record<string, Tune>> = {
+  'dock-ramp:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { R: 17 },
+  'reverse-bay:steering:man-tgm-18-290-gkw:krone-azw-18': { lane: 36, radius: 9, R: 16 },
+  'reverse-bay:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { lane: 36, radius: 11 },
+  'reverse-corner:steering:man-tgm-18-290-gkw:krone-azw-18': { R: 18, over: 11 },
+  'slalom:tail:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { weave: 3.4 },
+  'slalom:steering:man-tgm-18-290-gkw:krone-azw-18': { weave: 2.7 },
+  'slalom:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { weave: 2.7 },
+};
+
 /** Every truck with every trailer. */
 export const GATE_PAIRS = trucks.flatMap((t) =>
   trailers.map((r) => ({ truck: t.id, trailer: r.id })),
@@ -2167,16 +2206,8 @@ export const GATE_SOLO = EXERCISE_IDS.filter(
 export const GATE_TIMEOUT = 300_000;
 /** A passing case; the tests compare the whole outcome so a failure prints `phase`, `position` and `angle`. */
 export const GATE_PASS = { reached: true, faults: {}, contacts: 0, jackknifes: 0 } as const;
-/** Cases whose LEGS and POLICY are not yet tuned to the GKW (`exercise:mode:truck:trailer`); pinned as failing until they are (#685). */
-const GATE_UNTUNED: ReadonlySet<string> = new Set([
-  'dock-ramp:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l',
-  'reverse-bay:steering:man-tgm-18-290-gkw:krone-azw-18',
-  'reverse-bay:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l',
-  'reverse-corner:steering:man-tgm-18-290-gkw:krone-azw-18',
-  'slalom:tail:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l',
-  'slalom:steering:man-tgm-18-290-gkw:krone-azw-18',
-  'slalom:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l',
-]);
+/** Cases whose LEGS and POLICY are not yet tuned (`exercise:mode:truck:trailer`); pinned as failing until they are. */
+const GATE_UNTUNED: ReadonlySet<string> = new Set();
 export const gateUntuned = (
   exercise: string,
   mode: string,
