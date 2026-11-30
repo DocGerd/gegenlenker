@@ -118,6 +118,7 @@ describe('asset registry', () => {
       '**/concrete-packed-*.ktx2',
       '**/man-le-18-280-interior-*.glb',
       '**/man-tgm-18-290-gkw-interior-*.glb',
+      '**/man-tgm-18-290-mzgw-interior-*.glb',
       '**/pavers-albedo-*.ktx2',
       '**/pavers-packed-*.ktx2',
       '**/sky-*.ktx2',
