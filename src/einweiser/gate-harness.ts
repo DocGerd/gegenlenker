@@ -2180,15 +2180,17 @@ const COUPLINGS: Partial<Record<ExerciseId, Coupling>> = {
 };
 
 /**
- * Pairs whose legs depart from the default geometry, by `exercise:mode:truck:trailer` (GKW, #685): the
+ * Pairs whose legs depart from the default geometry, by `exercise:mode:truck:trailer` (GKW and MzGW, #685): the
  * defaults dead-end in `place`/`walk` for them, and neighbouring values often do too, so re-sweep a
  * value rather than nudge it.
  */
 const PAIR_TUNING: Readonly<Record<string, Tune>> = {
   'dock-ramp:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { R: 17 },
+  'reverse-bay:steering:man-tgm-18-290-mzgw:krone-azw-18': { R: 16 },
   'reverse-bay:steering:man-tgm-18-290-gkw:krone-azw-18': { lane: 36, radius: 9, R: 16 },
   'reverse-bay:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { lane: 36, radius: 11 },
   'reverse-corner:steering:man-tgm-18-290-gkw:krone-azw-18': { R: 18, over: 11 },
+  'reverse-corner:steering:man-tgm-18-290-mzgw:krone-azw-18': { R: 16 },
   'slalom:tail:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { weave: 3.4 },
   'slalom:steering:man-tgm-18-290-gkw:krone-azw-18': { weave: 2.7 },
   'slalom:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { weave: 2.7 },

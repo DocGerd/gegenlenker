@@ -13,7 +13,7 @@ const pinPlayBasis =
   'a coupling pin about 2 mm under the 40 mm bore of ISO 8755 / DIN 74054, centred in it; unmeasured';
 const jaw = `the Ringfeder 4040/G150 mouth (SOURCES.RF4040) every truck shares; the coupling fitted to the THW MAN TGM 4x4 is unverified`;
 
-/** The 4x4 BB chassis values of the GKW that do not depend on its wheelbase, cab or body, for a later MzGW to share. */
+/** The 4x4 BB chassis values of the GKW that do not depend on its wheelbase, cab or body, shared by the GKW and the MzGW. */
 export const tgm4x4Chassis = {
   frontOverhang: sourced(1250, SOURCES.TGM_4X4_BB),
   frontTrack: estimate(

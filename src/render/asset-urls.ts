@@ -16,6 +16,9 @@ import manInteriorUrl from './assets/man-le-18-280-interior.glb?url';
 import gkwBodyUrl from './assets/man-tgm-18-290-gkw-body.glb?url';
 import gkwCabUrl from './assets/man-tgm-18-290-gkw-cab.glb?url';
 import gkwInteriorUrl from './assets/man-tgm-18-290-gkw-interior.glb?url';
+import mzgwBodyUrl from './assets/man-tgm-18-290-mzgw-body.glb?url';
+import mzgwCabUrl from './assets/man-tgm-18-290-mzgw-cab.glb?url';
+import mzgwInteriorUrl from './assets/man-tgm-18-290-mzgw-interior.glb?url';
 import paversAlbedoUrl from './assets/pavers-albedo.ktx2?url';
 import paversPackedUrl from './assets/pavers-packed.ktx2?url';
 import skyUrl from './assets/sky.ktx2?url';
@@ -36,15 +39,18 @@ export const ASSET_URLS: Readonly<Record<string, string>> = {
   'arocs-1835-ak-cab': arocsCabUrl,
   'man-le-18-280-cab': manCabUrl,
   'man-tgm-18-290-gkw-cab': gkwCabUrl,
+  'man-tgm-18-290-mzgw-cab': mzgwCabUrl,
   'arocs-1835-ak-body': arocsBodyUrl,
   'man-le-18-280-body': manBodyUrl,
   'man-tgm-18-290-gkw-body': gkwBodyUrl,
+  'man-tgm-18-290-mzgw-body': mzgwBodyUrl,
   'hueffermann-hpa-24-81-l-trailer': hueffermannUrl,
   'krone-azw-18-trailer': kroneUrl,
   coupling: couplingUrl,
   'arocs-1835-ak-interior': arocsInteriorUrl,
   'man-le-18-280-interior': manInteriorUrl,
   'man-tgm-18-290-gkw-interior': gkwInteriorUrl,
+  'man-tgm-18-290-mzgw-interior': mzgwInteriorUrl,
   'yard-kit': kitUrl,
   'yard-kit-atlas-a': atlasAUrl,
   'yard-kit-atlas-b': atlasBUrl,
