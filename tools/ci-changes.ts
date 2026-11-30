@@ -47,14 +47,15 @@ export const classify = (files: readonly string[]): Scope =>
 
 /**
  * Paths a PR changes: its merge commit against the base tip it was merged into. `--no-renames`
- * lists both sides of a rename, so moving a source file into `docs/` still counts. Undefined when
- * `cwd` is not a merge checkout.
+ * lists both sides of a rename, so moving a source file into `docs/` still counts. Undefined unless
+ * `cwd` checks out a merge whose second parent is `headSha`: a PR head that merged its base in has
+ * two parents too, and its first-parent diff is what the base brought in.
  */
-export const changedFiles = (cwd: string): string[] | undefined => {
+export const changedFiles = (cwd: string, headSha: string): string[] | undefined => {
   try {
     const git = (...args: string[]): string =>
       execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    git('rev-parse', '--verify', '--quiet', 'HEAD^2');
+    if (git('rev-parse', '--verify', '--quiet', 'HEAD^2').trim() !== headSha) return undefined;
     return git('diff', '--name-only', '--no-renames', '-z', 'HEAD^1', 'HEAD')
       .split('\0')
       .filter((path) => path !== '');
@@ -64,14 +65,15 @@ export const changedFiles = (cwd: string): string[] | undefined => {
 };
 
 /** Only a PR into a branch other than `main` is narrowed; every other run is full. */
-export const scopeFor = (event: string, baseRef: string, cwd: string): Scope => {
+export const scopeFor = (event: string, baseRef: string, headSha: string, cwd: string): Scope => {
   if (event !== 'pull_request' || baseRef === 'main') return FULL;
-  const files = changedFiles(cwd);
+  const files = changedFiles(cwd, headSha);
   return files === undefined ? FULL : classify(files);
 };
 
 if (import.meta.main) {
-  const scope = scopeFor(process.env['EVENT'] ?? '', process.env['BASE_REF'] ?? '', process.cwd());
+  const { EVENT = '', BASE_REF = '', HEAD_SHA = '' } = process.env;
+  const scope = scopeFor(EVENT, BASE_REF, HEAD_SHA, process.cwd());
   const lines = `e2e=${String(scope.e2e)}\ngate=${String(scope.gate)}\n`;
   console.log(lines);
   const out = process.env['GITHUB_OUTPUT'];

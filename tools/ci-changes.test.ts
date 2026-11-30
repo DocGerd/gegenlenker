@@ -66,15 +66,19 @@ it('no file the gate imports is classed as gate-irrelevant', () => {
     .filter((name) => /^gate-.*\.test\.ts$/.test(name) && name !== 'gate-recovery.test.ts')
     .map((name) => `src/einweiser/${name}`);
   expect(stack.length).toBeGreaterThan(0);
+  // A specifier the walk cannot follow (`./x.js`, `./x.json`) would hide what it loads.
+  const unresolved: string[] = [];
   for (let file = stack.pop(); file !== undefined; file = stack.pop()) {
     if (seen.has(file)) continue;
     seen.add(file);
     for (const { text } of runtimeSpecifiers(file)) {
-      const next = text.startsWith('.') ? resolveRelative(file, text) : undefined;
-      if (next !== undefined) stack.push(next);
+      if (!text.startsWith('.')) continue;
+      const next = resolveRelative(file, text);
+      if (next === undefined) unresolved.push(`${file}: ${text}`);
+      else stack.push(next);
     }
   }
-  expect(seen.size).toBeGreaterThan(stack.length);
+  expect(unresolved).toEqual([]);
   expect([...seen].filter(isGateIrrelevant)).toEqual([]);
 });
 
@@ -109,7 +113,7 @@ describe('changed paths of a PR merge commit', () => {
   // A PR branch from `base`, then a newer base commit, then the merge ref GitHub builds.
   const merged = (
     pr: (dir: string, git: (...args: string[]) => string) => void,
-  ): { dir: string; git: (...args: string[]) => string } => {
+  ): { dir: string; head: string } => {
     const { dir, git } = repo();
     write(dir, 'src/old.ts', 'export const a = 1;\nexport const b = 2;\nexport const c = 3;\n');
     // A second source file keeps git from reading the move as a directory rename.
@@ -126,21 +130,42 @@ describe('changed paths of a PR merge commit', () => {
     git('add', '.');
     git('commit', '-q', '-m', 'base moved');
     git('merge', '-q', '--no-ff', '-m', 'merge', 'pr');
-    return { dir, git };
+    return { dir, head: git('rev-parse', 'pr').trim() };
   };
 
   it('lists the PR changes only, not what the base gained since the branch point', () => {
-    const { dir } = merged((d) => write(d, 'docs/b.md', 'b\n'));
-    expect(changedFiles(dir)).toEqual(['docs/b.md']);
-    expect(scopeFor('pull_request', 'develop', dir)).toEqual({ e2e: false, gate: false });
+    const { dir, head } = merged((d) => write(d, 'docs/b.md', 'b\n'));
+    expect(changedFiles(dir, head)).toEqual(['docs/b.md']);
+    expect(scopeFor('pull_request', 'develop', head, dir)).toEqual({ e2e: false, gate: false });
   });
 
   it('lists both sides of a rename, so source moved into docs still runs e2e', () => {
-    const { dir } = merged((_dir, git) => {
+    const { dir, head } = merged((_dir, git) => {
       git('mv', 'src/old.ts', 'docs/moved.md');
     });
-    expect(changedFiles(dir)?.sort()).toEqual(['docs/moved.md', 'src/old.ts']);
-    expect(scopeFor('pull_request', 'develop', dir)).toEqual(FULL);
+    expect(changedFiles(dir, head)?.sort()).toEqual(['docs/moved.md', 'src/old.ts']);
+    expect(scopeFor('pull_request', 'develop', head, dir)).toEqual(FULL);
+  });
+
+  it('is full for a PR head that merged its base in, whose first-parent diff is docs only', () => {
+    const { dir, git } = repo();
+    write(dir, 'src/a.ts', 'export {};\n');
+    git('add', '.');
+    git('commit', '-q', '-m', 'base');
+    git('switch', '-q', '-c', 'pr');
+    write(dir, 'src/b.ts', 'export {};\n');
+    git('add', '.');
+    git('commit', '-q', '-m', 'pr code');
+    git('switch', '-q', 'develop');
+    write(dir, 'docs/b.md', 'b\n');
+    git('add', '.');
+    git('commit', '-q', '-m', 'docs on base');
+    git('switch', '-q', 'pr');
+    git('merge', '-q', '--no-ff', '-m', 'merge develop', 'develop');
+    expect(git('diff', '--name-only', 'HEAD^1', 'HEAD').trim()).toBe('docs/b.md');
+    const head = git('rev-parse', 'HEAD').trim();
+    expect(changedFiles(dir, head)).toBeUndefined();
+    expect(scopeFor('pull_request', 'develop', head, dir)).toEqual(FULL);
   });
 
   it('is full outside a merge checkout, for pushes, and for PRs into main', () => {
@@ -148,13 +173,14 @@ describe('changed paths of a PR merge commit', () => {
     write(dir, 'docs/a.md', 'a\n');
     execFileSync('git', ['add', '.'], { cwd: dir, env: GIT_ENV });
     execFileSync('git', ['commit', '-q', '-m', 'one'], { cwd: dir, env: GIT_ENV });
-    expect(changedFiles(dir)).toBeUndefined();
-    expect(scopeFor('pull_request', 'develop', dir)).toEqual(FULL);
-    const docsOnly = merged((d) => write(d, 'docs/b.md', 'b\n')).dir;
-    expect(scopeFor('push', '', docsOnly)).toEqual(FULL);
-    expect(scopeFor('workflow_dispatch', '', docsOnly)).toEqual(FULL);
-    expect(scopeFor('pull_request', 'main', docsOnly)).toEqual(FULL);
-    expect(scopeFor('pull_request', 'release/1.0.0', docsOnly)).toEqual({
+    expect(changedFiles(dir, '')).toBeUndefined();
+    expect(scopeFor('pull_request', 'develop', '', dir)).toEqual(FULL);
+    const docsOnly = merged((d) => write(d, 'docs/b.md', 'b\n'));
+    expect(changedFiles(docsOnly.dir, '')).toBeUndefined();
+    expect(scopeFor('push', '', '', docsOnly.dir)).toEqual(FULL);
+    expect(scopeFor('workflow_dispatch', '', '', docsOnly.dir)).toEqual(FULL);
+    expect(scopeFor('pull_request', 'main', docsOnly.head, docsOnly.dir)).toEqual(FULL);
+    expect(scopeFor('pull_request', 'release/1.0.0', docsOnly.head, docsOnly.dir)).toEqual({
       e2e: false,
       gate: false,
     });

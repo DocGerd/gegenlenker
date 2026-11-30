@@ -106,6 +106,9 @@ it('the scoped jobs wait for changes, which feeds them and the check', () => {
   expect(jobs['webgpu']?.if).toContain("needs.changes.outputs.e2e == 'true'");
   expect(jobs['einweiser-gate']?.if).toContain("needs.changes.outputs.gate == 'true'");
   expect(Object.keys(jobs['changes']?.outputs ?? {}).sort()).toEqual(['e2e', 'gate']);
+  // Without the PR head, `tools/ci-changes.ts` cannot tell GitHub's merge from a head that merged its base.
+  const scope = jobs['changes']?.steps?.find((step) => step.id === 'scope');
+  expect(scope?.env?.['HEAD_SHA']).toBe('${{ github.event.pull_request.head.sha }}');
 });
 
 describe('the check script', () => {
