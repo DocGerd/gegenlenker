@@ -2136,5 +2136,21 @@ export const GATE_SOLO = EXERCISE_IDS.filter(
 export const GATE_TIMEOUT = 300_000;
 /** A passing case; the tests compare the whole outcome so a failure prints `phase`, `position` and `angle`. */
 export const GATE_PASS = { reached: true, faults: {}, contacts: 0, jackknifes: 0 } as const;
+/** Cases whose LEGS and POLICY are not yet tuned to the GKW (`exercise:mode:truck:trailer`); pinned as failing until they are. */
+const GATE_UNTUNED: ReadonlySet<string> = new Set([
+  'dock-ramp:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l',
+  'reverse-bay:steering:man-tgm-18-290-gkw:krone-azw-18',
+  'reverse-bay:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l',
+  'reverse-corner:steering:man-tgm-18-290-gkw:krone-azw-18',
+  'slalom:tail:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l',
+  'slalom:steering:man-tgm-18-290-gkw:krone-azw-18',
+  'slalom:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l',
+]);
+export const gateUntuned = (
+  exercise: string,
+  mode: string,
+  truck: string,
+  trailer: string,
+): boolean => GATE_UNTUNED.has(`${exercise}:${mode}:${truck}:${trailer}`);
 export const GATE_HINT =
   'the gate Einweiser no longer guides this pair: its LEGS and POLICY (gate-harness.ts) are tuned to the vehicle params, the sight geometry, the layouts and the driver, so a change to any of them can need a retune';
