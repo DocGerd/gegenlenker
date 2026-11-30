@@ -24,6 +24,8 @@ import { joints, type Joints, type KinematicState } from './kinematics';
 
 /** Rounding slack, m: an eye uncoupled at the pin stands this close to it either side. */
 const AT_PIN = 1e-9;
+/** Rounding slack, m: an eye this close to the jaw's axis enters centred, whichever pose it is judged from. */
+const ON_AXIS = 1e-9;
 
 const toward = (from: Vec2, length: number, heading: number): Vec2 => ({
   x: from.x + length * Math.cos(heading),
@@ -97,14 +99,21 @@ export function funnelOffset(
   return { depth: -(dx * c + dy * s), lateral: -dx * s + dy * c };
 }
 
-/** The catch window shared by the coupling and the reach: `lateral` m off the jaw's axis at the mouth, headings within the angle. */
-export const linedUp = (
-  jaw: Pick<JawCatch, 'width' | 'angle'>,
+/**
+ * The catch window shared by the coupling and the reach: `lateral` m off the jaw's axis at the mouth,
+ * headings within the angle; `farAngle` where the eye is off the axis away from the turntable's side.
+ */
+export function linedUp(
+  jaw: Pick<JawCatch, 'width' | 'angle' | 'farAngle'>,
   lateral: number,
   truckHeading: number,
   drawbarHeading: number,
-): boolean =>
-  Math.abs(lateral) <= jaw.width && Math.abs(wrapAngle(truckHeading - drawbarHeading)) <= jaw.angle;
+): boolean {
+  const angle = wrapAngle(truckHeading - drawbarHeading);
+  const far = Math.abs(lateral) > ON_AXIS && lateral * angle < 0;
+  const limit = far ? jaw.farAngle : jaw.angle;
+  return Math.abs(lateral) <= jaw.width && Math.abs(angle) <= limit;
+}
 
 /** What an eye at `eyeHeight` strikes at the mouth; null where it enters. */
 export function mouthStrike(jaw: JawCatch, eyeHeight: number): Strike | null {
@@ -237,8 +246,8 @@ export function parkedContacts(
       const high = mouthStrike(jaw, eyeHeight);
       if (high !== null) return hit(high);
     }
-    // from the pin on too: an eye left in the jaw at uncoupling stands there
-    const atPin = before > -AT_PIN && depth < before && depth <= 0;
+    // and on to the pin: an eye left in the jaw at uncoupling stands at it
+    const atPin = before > -AT_PIN && depth < before && depth <= jaw.closedDepth;
     return atPin && Math.abs(lateral) <= jaw.width && !jawOpen ? hit('jawClosed') : null;
   };
   const truckBox = (bodies: readonly BodyFootprint[]): Obb | undefined =>

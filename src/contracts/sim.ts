@@ -46,10 +46,14 @@ export type ContactQuery = (bodies: readonly BodyFootprint[]) => SimContact | nu
 export type JawCatch = {
   /** Either side of the jaw's axis, how far off the eye's centre may enter the mouth; the funnel narrows to the pin. */
   readonly width: number;
-  /** The most the truck's heading may differ from the drawbar's as the eye enters the mouth. */
+  /** The most the truck's heading may differ from the drawbar's as the eye enters the mouth centred or toward the turntable's side. */
   readonly angle: number;
+  /** As `angle`, for an eye entering off the axis away from the turntable's side, where the far wall jams a steeper drawbar. */
+  readonly farAngle: number;
   /** From the mouth to the pin, along the jaw. */
   readonly depth: number;
+  /** Closed, how far behind the pin the jaw stops the eye's centre. */
+  readonly closedDepth: number;
   /** The jaw's centre above the road. */
   readonly height: number;
   /** Above and below `height`, how far off the eye's centre may enter the mouth. */

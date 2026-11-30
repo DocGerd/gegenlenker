@@ -18,6 +18,8 @@ const catchAngleBasis =
   'UN R55 annex 7 1.3.4 requires coupling at 50° horizontally; taken as the cap, not a measured limit';
 const jawFrictionBasis =
   'greased steel on steel, boundary lubrication: textbook range about 0.05 to 0.15, taken at 0.1; no source found for the coupling itself';
+const closedStrikeBasis =
+  'eye ring radius (half the estimated 90 mm eye width) plus the radius of a pin fitting the 40 mm bore of ISO 8755 / DIN 74054; unmeasured';
 const inBumper = "in the bumper, chosen inside UN R48 6.2.4.2's 1,200 mm; no source found";
 const onFloor =
   "on the floor's rear face, chosen inside UN R48 6.4.4.2's 1,200 mm; no source found";
@@ -39,6 +41,7 @@ export const manLe18280: TruckSpec = {
     mouthToPin: sourced(126, SOURCES.RF4040),
     catchAngle: estimate(50, catchAngleBasis),
     friction: estimate(0.1, jawFrictionBasis),
+    closedStrike: estimate(65, closedStrikeBasis),
     height: estimate(900, couplingHeight),
   },
   turningRadius: sourced(7800, SOURCES.D),

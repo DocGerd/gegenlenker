@@ -108,11 +108,11 @@ describe('resolution', () => {
     expect(p.turntableLimit).toBeCloseTo((85 * Math.PI) / 180, 12);
   });
 
-  it('keeps the catch angle inside the funnel wall by the jaw friction angle', () => {
+  it('keeps the far catch angle inside the funnel wall by the jaw friction angle', () => {
     const wall = Math.atan2(0.126, 0.135);
-    expect(resolveCoupling(man, krone).angle).toBeCloseTo(wall - Math.atan(0.1), 12);
+    expect(resolveCoupling(man, krone).farAngle).toBeCloseTo(wall - Math.atan(0.1), 12);
     const greasy = { ...man, coupling: { ...man.coupling, friction: estimate(0.2, 'test') } };
-    expect(resolveCoupling(greasy, krone).angle).toBeCloseTo(wall - Math.atan(0.2), 12);
+    expect(resolveCoupling(greasy, krone).farAngle).toBeCloseTo(wall - Math.atan(0.2), 12);
   });
 
   it('derives anchors from the data', () => {

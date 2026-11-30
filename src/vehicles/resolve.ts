@@ -59,10 +59,11 @@ export const frameEndLimit = (overhang: number, shank: number, half = DRAWBAR_WI
 
 /**
  * Outside `TruckParams`, which every run's fingerprint hashes: only runs that couple hash it. The catch
- * angle keeps three limits: the cap and the frame end's, each less the yaw the funnel adds guiding the
- * eye onto the axis, and the wall's, beyond which the far wall swings an eye off the axis out of the
- * funnel instead of in, less the wall's friction angle `atan(μ)`: inside it the wall's push no longer slides
- * the eye along it, and near the limit the wall swings the drawbar many times faster than the truck closes.
+ * angle keeps two limits, the cap and the frame end's, each less the yaw the funnel adds guiding the eye
+ * onto the axis. An eye entering off the axis away from the turntable's side also keeps the wall's limit,
+ * beyond which that far wall swings the eye out of the funnel instead of in, less the wall's friction
+ * angle `atan(μ)`: inside it the wall's push no longer slides the eye along it, and near the limit the wall
+ * swings the drawbar many times faster than the truck closes. The near wall swings it in at any angle.
  */
 export function resolveCoupling(truck: TruckSpec, trailer: TrailerSpec): JawCatch {
   const { coupling } = truck;
@@ -71,16 +72,16 @@ export function resolveCoupling(truck: TruckSpec, trailer: TrailerSpec): JawCatc
   const depth = m(coupling.mouthToPin.value);
   const shank = m(eye.shank.value);
   const overhang = m(truck.couplingOffset.value - truck.rearOverhang.value);
+  const cap = rad(coupling.catchAngle.value);
+  const yaw = width / (m(trailer.drawbar.value) * Math.cos(cap));
+  const angle = Math.min(cap - yaw, frameEndLimit(overhang, shank) - yaw);
   const wall = Math.atan2(depth, width);
-  const yaw = width / (m(trailer.drawbar.value) * Math.cos(wall));
   return {
     width,
-    angle: Math.min(
-      rad(coupling.catchAngle.value) - yaw,
-      frameEndLimit(overhang, shank) - yaw,
-      wall - Math.atan(coupling.friction.value),
-    ),
+    angle,
+    farAngle: Math.min(angle, wall - Math.atan(coupling.friction.value)),
     depth,
+    closedDepth: m(coupling.closedStrike.value),
     height: m(coupling.height.value),
     rise: m(coupling.mouthHeight.value - eye.thickness.value) / 2,
     shank,
