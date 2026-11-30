@@ -1,4 +1,10 @@
-import type { TrailerId, TrailerSpec, TruckId, TruckSpec } from '../contracts/vehicle';
+import type {
+  TrailerId,
+  TrailerSpec,
+  TruckId,
+  TruckSpec,
+  TurntableTrailerSpec,
+} from '../contracts/vehicle';
 import { arocs1835Ak } from './arocs-1835-ak';
 import { hueffermannHpa2481L } from './hueffermann-hpa-24-81-l';
 import { kroneAzw18 } from './krone-azw-18';
@@ -16,5 +22,12 @@ export function truckById(id: TruckId): TruckSpec {
 export function trailerById(id: TrailerId): TrailerSpec {
   const spec = trailers.find((t) => t.id === id);
   if (spec === undefined) throw new Error(`Unknown trailer ${id}`);
+  return spec;
+}
+
+/** For what only a turntable trailer has so far: the glb shells and their dolly. */
+export function turntableTrailerById(id: TrailerId): TurntableTrailerSpec {
+  const spec = trailerById(id);
+  if (spec.joint !== 'turntable') throw new Error(`Trailer ${id} has no turntable`);
   return spec;
 }

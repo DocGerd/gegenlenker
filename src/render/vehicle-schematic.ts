@@ -191,3 +191,25 @@ export function trailerSchematic(palette: ScenePalette, p: TrailerSchematicParam
   ]);
   return { mesh: mesh(), dispose: s.dispose };
 }
+
+export type RigidTrailerSchematicParams = {
+  readonly rearAxleXs: readonly number[];
+  readonly track: number;
+  readonly wheelRadius: number;
+  readonly wheelWidth: number;
+  /** Each arm of the A-frame as points from the body front out to the eye. */
+  readonly arms: readonly (readonly Point[])[];
+};
+
+/** Body frame: the effective axle is the origin. The drawbar is fixed to the body: no turntable ring, no index tick. */
+export function rigidTrailerSchematic(palette: ScenePalette, p: RigidTrailerSchematicParams) {
+  const s = createSchematic(palette);
+  const half = p.track / 2;
+  const mesh = s.mesh(VEHICLE_ORDER, [
+    ...p.rearAxleXs.flatMap((x) =>
+      [-1, 1].map((side) => wheel(x, side * half, p.wheelRadius, p.wheelWidth)),
+    ),
+    ...p.arms.flatMap((arm) => polyline(arm, DRAWBAR_WIDTH)),
+  ]);
+  return { mesh: mesh(), dispose: s.dispose };
+}

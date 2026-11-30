@@ -17,7 +17,7 @@ import type { ScenePalette } from '../contracts/render';
 import { TRAILER_IDS, TRUCK_IDS, type Param } from '../contracts/vehicle';
 import { createSimulation } from '../sim/simulation';
 import { trailerAnchors, truckAnchors } from '../vehicles/anchors';
-import { trailerById, truckById } from '../vehicles/registry';
+import { trailerById, truckById, turntableTrailerById } from '../vehicles/registry';
 import { resolveCombination } from '../vehicles/resolve';
 import { KEYS } from './palette';
 import { lookFor } from './look';
@@ -263,7 +263,7 @@ describe('blob shadows', () => {
   });
 
   it.each(TRAILER_IDS)('trailer %s: sits under the wheels and body of the spec', (id) => {
-    const base = trailerById(id);
+    const base = turntableTrailerById(id);
     const widened = { ...base, track: { ...base.track, value: base.track.value + 400 } };
     for (const spec of [base, widened]) {
       const a = trailerAnchors(spec);

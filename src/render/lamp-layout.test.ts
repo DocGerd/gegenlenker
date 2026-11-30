@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TRAILER_IDS, TRUCK_IDS, type TrailerSpec } from '../contracts/vehicle';
 import { trailerAnchors, truckAnchors } from '../vehicles/anchors';
-import { trailerById, truckById } from '../vehicles/registry';
+import { trailerById, truckById, turntableTrailerById } from '../vehicles/registry';
 import { FLOOR_TOP, TARP_TOP, TIPPER_RIM, TIPPER_SHELL } from './body-dims';
 import { CAB_LENGTH, FRAME_TOP, round } from './cab-dims';
 import {
@@ -78,7 +78,7 @@ function trailerVehicle(
   id: (typeof TRAILER_IDS)[number],
   variant: 'procedural' | 'shell',
 ): Vehicle {
-  const spec = trailerById(id);
+  const spec = turntableTrailerById(id);
   const a = trailerAnchors(spec);
   const shift = (l: Lamp): Lamp =>
     l.part !== 'dolly'
@@ -401,7 +401,7 @@ describe('work floodlight mounts', () => {
   });
 
   it('stand the lafette shell lenses on posts above its lamp bar', () => {
-    const spec = trailerById('krone-azw-18');
+    const spec = turntableTrailerById('krone-azw-18');
     const { brackets } = trailerLamps(spec, 'shell');
     const barTop = trailerFrame(spec).deck + LAFETTE.lampBar.height;
     for (const l of work('krone-azw-18', 'shell')) {
