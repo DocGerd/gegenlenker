@@ -6,7 +6,7 @@ export type Param = {
   readonly source: string; // URL if sourced, basis if estimated
 };
 export const TRUCK_IDS = ['man-le-18-280', 'arocs-1835-ak', 'man-tgm-18-290-gkw'] as const;
-export const TRAILER_IDS = ['krone-azw-18', 'hueffermann-hpa-24-81-l'] as const;
+export const TRAILER_IDS = ['krone-azw-18', 'hueffermann-hpa-24-81-l', 'avs-dw-50-de-15'] as const;
 export type TruckId = (typeof TRUCK_IDS)[number];
 export type TrailerId = (typeof TRAILER_IDS)[number];
 /** Perspective-only detail, millimetres. */
@@ -22,7 +22,7 @@ export type TailLampSpec = {
   readonly height: Param;
 };
 export type TruckBody = 'platform' | 'tipper' | 'box';
-export type TrailerBody = 'box' | 'low-loader';
+export type TrailerBody = 'box' | 'low-loader' | 'light-mast';
 export type TruckSpec = {
   readonly id: TruckId;
   readonly name: string;
@@ -100,6 +100,7 @@ type TrailerBase = {
   readonly deckHeight: Param;
   readonly rampHeight?: Param; // folded loading ramps' top above the road; low-loaders only
   readonly swapBodyHeight?: Param; // above the deck; box bodies only
+  readonly housingHeight?: Param; // housing top above the road, mast stowed; light-mast bodies only
   readonly couplingLimit: Param;
   readonly underrunGuard: {
     readonly depth: Param;

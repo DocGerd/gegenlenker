@@ -110,9 +110,9 @@ describe.each(RIGID_KINDS)('rigid %s trailer', (kind) => {
     visual.dispose();
   });
 
-  it('has no shell lamps yet', () => {
-    expect(() => trailerLamps(spec, 'shell')).toThrow(/no shell/);
-    expect(() => trailerSideRun(spec, 'shell')).toThrow(/no shell/);
+  it('carries the procedural lamps on its shell, whatever the look of its id', () => {
+    expect(trailerLamps(spec, 'shell')).toEqual(trailerLamps(spec, 'procedural'));
+    expect(trailerSideRun(spec, 'shell')).toEqual(trailerSideRun(spec, 'procedural'));
     expect(trailerLampLight(spec).position.x).toBeLessThan(f.a.rearX);
   });
 

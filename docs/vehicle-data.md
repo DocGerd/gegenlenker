@@ -11,6 +11,7 @@ Every numeric vehicle dimension in `src/vehicles/*.ts` is either sourced from ma
 - https://www.thw-hamburg-nord.de/kfz/90793.htm
 - https://storage.mtender.gov.md/get/bb1e0d48-1f75-4a63-936c-a6af847942d0-1769697605097
 - https://www.eurotransport.de/fahrzeuge/lkw/einsatzfahrzeuge-thw-setzt-auf-man/
+- https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/
 
 ## Estimated parameters
 
@@ -202,6 +203,33 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | Hüffermann HPA 24.81 L | mudflap.gap | 100 mm | typical for the vehicle class, no source found |
 | Hüffermann HPA 24.81 L | mudflap.clearance | 125 mm | typical for the vehicle class, no source found |
 | Hüffermann HPA 24.81 L | mudflap.height | 825 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | drawbar | 3600 mm | length to eye − rear overhang |
+| AVS DW 50 DE 15 Lichtmast | eye.bore | 40 mm | standard drawbar eye of ISO 8755 / DIN 74054, taken from the support load and the height-adjustable drawbar; no datasheet found |
+| AVS DW 50 DE 15 Lichtmast | eye.thickness | 30 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| AVS DW 50 DE 15 Lichtmast | eye.width | 90 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| AVS DW 50 DE 15 Lichtmast | eye.heightRange | 300 mm | height-adjustable drawbar on the maker's units (https://www.avs-aggregatebau.de/produkte/40-125-fahrbar/); range taken as UN R55 annex 5 5.3.2's 300 mm, not published |
+| AVS DW 50 DE 15 Lichtmast | eye.shank | 500 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| AVS DW 50 DE 15 Lichtmast | rearAxleCount | 2 | the maker's mobile 20–125 kVA units ride on a tandem axle with a rigid drawbar (https://www.avs-aggregatebau.de/produkte/40-125-fahrbar/); not stated for this unit |
+| AVS DW 50 DE 15 Lichtmast | rearAxleSpacing | 850 mm | tyre diameter plus a gap, typical for a 3.5 t tandem |
+| AVS DW 50 DE 15 Lichtmast | frontOverhang | 1850 mm | a 3.5 m housing: the overall length less a 1.75 m A-frame drawbar; no source found, less the rear overhang |
+| AVS DW 50 DE 15 Lichtmast | rearOverhang | 1650 mm | axle group a little behind the middle of a 3.5 m housing: the overall length less a 1.75 m A-frame drawbar; no source found, so the drawbar carries the 150 kg support load (https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/) |
+| AVS DW 50 DE 15 Lichtmast | lengthToEye | 5250 mm | overall length 5,250 mm (https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/), taken as eye to body rear: the page does not say whether it includes the drawbar |
+| AVS DW 50 DE 15 Lichtmast | track | 1900 mm | tyres under the housing, inside its width; no source found |
+| AVS DW 50 DE 15 Lichtmast | deckHeight | 900 mm | housing floor over the chassis frame and 15-inch tyres; no source found |
+| AVS DW 50 DE 15 Lichtmast | couplingLimit | 80 ° | mechanical stop near 90°: A-frame meets the truck frame end |
+| AVS DW 50 DE 15 Lichtmast | underrunGuard.depth | 50 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | underrunGuard.inset | 100 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | underrunGuard.lowerEdge | 300 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | underrunGuard.height | 250 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | underrunGuard.strutOffset | 640 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | underrunGuard.strutWidth | 100 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | tailLamp.inset | 150 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | tailLamp.width | 360 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | tailLamp.sill | 100 mm | on the housing's rear face, chosen inside UN R48 6.4.4.2's 1,200 mm; no source found |
+| AVS DW 50 DE 15 Lichtmast | tailLamp.height | 200 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | mudflap.gap | 100 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | mudflap.clearance | 150 mm | below the housing frame over 15-inch tyres (render model); no source found |
+| AVS DW 50 DE 15 Lichtmast | mudflap.height | 450 mm | below the housing frame over 15-inch tyres (render model); no source found |
 <!-- estimates:end -->
 <!-- prettier-ignore-end -->
 

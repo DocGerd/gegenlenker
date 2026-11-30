@@ -14,6 +14,8 @@ export const SOURCES = {
     'https://storage.mtender.gov.md/get/bb1e0d48-1f75-4a63-936c-a6af847942d0-1769697605097',
   THW_TGM: 'https://www.eurotransport.de/fahrzeuge/lkw/einsatzfahrzeuge-thw-setzt-auf-man/',
   STVZO43: 'https://www.gesetze-im-internet.de/stvzo_2012/__43.html',
+  THW_SE:
+    'https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/',
 } as const;
 
 export const sourced = (value: number, src: (typeof SOURCES)[keyof typeof SOURCES]): Param => ({

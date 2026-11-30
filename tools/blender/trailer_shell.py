@@ -24,6 +24,12 @@ Both kinds have black half-shell mudguards over the body's tyres (not the dolly'
 no room at the turntable) and a silver turntable ring: the lower race on the dolly plate, the upper
 race under the frame.
 
+A rigid-drawbar trailer ("light-mast": a THW-blue generator housing on a central-axle tandem) exports
+"trailer" (and its lenses) only, in the body frame: the housing with louvred doors between a frame of
+rails and posts, the retracted light mast and its floodlight head standing in a well at the housing
+front, the chassis rails, axles and mudguards, and the A-frame drawbar with its eye, overrun
+coupling and raised jockey wheel, at its level pose (the eye at `aFrame.eyeZ`).
+
 The shell stays inside the procedural trailer's footprint and clear of what the procedural detail
 owns: the lamps (`mounts`, which need a face of the shell: the ramps, a lamp carrier), the underrun guard,
 and the side marking on the deck slab's sides (the shell never passes the half width). Nothing
@@ -92,6 +98,16 @@ BRAKE = (0.06, 0.16, 0.7)  # chamber radius, length behind the axle, lateral cen
 # both kinds
 MUDGUARD = (0.03, 0.01, 0.02, 10)  # gap over the tyre, thickness, lateral margin, lowest angle above the axle in degrees
 RACE = (0.06, 0.04, 0.06)  # turntable race width, lower race height, upper race height
+# light mast: render estimates (m)
+FRAME = (0.02, 0.15, 0.08, 0.06)  # wall inset behind the frame, bottom and top rail height, post width
+DOORS = 3  # door panels per side between the posts
+LOUVRE = (0.03, 0.06, 0.01)  # slat height, pitch, depth off the wall
+HANDLE = (0.12, 0.03, 0.012)  # door handle length, height, depth off the wall
+WELL = (0.55, 0.45, 1.0)  # mast well: length behind the housing front, half width, depth below the top
+MAST = (0.07, 0.09, 3)  # mast tube radius, collar radius, sections
+HEAD = (0.8, 0.05, 0.18, 0.16, 0.06)  # crossbar length and section, floodlight width, height and depth
+COUPLER = (0.45, 0.07, 0.06)  # overrun coupling body length behind the eye block, half width, half height
+JOCKEY = (0.9, 0.03, 0.1, 0.06, 0.2)  # behind the eye, tube radius, wheel radius and width, wheel centre height
 # dolly
 SEGMENTS = 16
 TUBE_SEGMENTS = 8
@@ -663,9 +679,162 @@ def check_drawbar(p, shape):
             raise ValueError("a drawbar part reaches past the eye")
 
 
+def housing(p, shape, hues):
+    """The generator housing: a wall set back behind a frame of bottom and top rails and posts on each
+    side (the side marking and its lamps sit on the rails), louvred doors with handles, a full rear
+    wall for the lamps, and the mast well cut into the front. Returns the well's floor."""
+    hw, rear, front, deck, top = p["width"] / 2, p["rearX"], p["frontX"], p["deck"], p["top"]
+    base, black, grey = hues["base"], hues["black"], hues["grey"]
+    inset, bottom, top_rail, post = FRAME
+    wall = hw - inset
+    well_len, well_half, well_depth = WELL
+    well_x = front - well_len
+    floor = top - well_depth
+    if not (rear + post < well_x and well_half < wall and deck < floor):
+        raise ValueError("the mast well does not fit the housing")
+    shape.box((rear, rear + post), (-hw, hw), (deck, top), base)
+    shape.box((rear + post, well_x), (-wall, wall), (deck, top), base)
+    for side in (-1, 1):
+        shape.box((well_x, front), mirror(side, well_half, wall), (deck, top), base)
+    shape.box((well_x, front), (-well_half, well_half), (deck, floor), base)
+    doors = [rear + post + (well_x - rear - post) * i / DOORS for i in range(DOORS + 1)]
+    slat_h, pitch, depth = LOUVRE
+    length, height, reach = HANDLE
+    for side in (-1, 1):
+        rails = mirror(side, wall, hw)
+        shape.box((rear + post, front), rails, (deck, deck + bottom), base)
+        shape.box((rear + post, front), rails, (top - top_rail, top), base)
+        for x in [*doors[1:], front - post / 2]:
+            shape.box((x - post / 2, x + post / 2), rails, (deck + bottom, top - top_rail), base)
+        for x0, x1 in zip(doors, doors[1:]):
+            # a louvre in the upper half of each door, its handle below
+            span = (x0 + post / 2 + 0.1, x1 - post / 2 - 0.1)
+            z = (deck + top) / 2
+            while z + slat_h < top - top_rail - 0.1:
+                shape.box(span, mirror(side, wall, wall + depth), (z, z + slat_h), grey)
+                z += pitch
+            hx = x1 - post / 2 - 0.08
+            hz = (deck + top) / 2 - 0.15
+            shape.box((hx - length, hx), mirror(side, wall, wall + reach), (hz - height, hz), black)
+    return floor
+
+
+def mast(p, shape, hues, floor):
+    """The retracted telescopic mast in the well and its stowed head of four floodlights facing forward."""
+    radius, collar, sections = MAST
+    length, section, lamp_w, lamp_h, lamp_d = HEAD
+    mx = p["frontX"] - WELL[0] / 2
+    head = p["top"] - lamp_h - 0.01
+    if length / 2 > WELL[1] or mx + lamp_d / 2 + 0.005 > p["frontX"]:
+        raise ValueError("the mast head leaves its well")
+    step = (head - section - floor) / sections
+    for i in range(sections):
+        z0 = floor + i * step
+        shape.tube((mx, 0.0, z0), (mx, 0.0, z0 + step), radius - 0.01 * i, hues["silver"], TUBE_SEGMENTS)
+        shape.tube((mx, 0.0, z0 + step - 0.03), (mx, 0.0, z0 + step), collar - 0.01 * i, hues["black"], TUBE_SEGMENTS)
+    shape.box((mx - section / 2, mx + section / 2), (-length / 2, length / 2), (head - section, head), hues["black"])
+    for yc in (-0.3, -0.1, 0.1, 0.3):
+        y = (yc - lamp_w / 2, yc + lamp_w / 2)
+        shape.box((mx - lamp_d / 2, mx + lamp_d / 2), y, (head, head + lamp_h), hues["grey"])
+        shape.box((mx + lamp_d / 2, mx + lamp_d / 2 + 0.005), (y[0] + 0.015, y[1] - 0.015), (head + 0.015, head + lamp_h - 0.015), hues["lens"])
+
+
+def chassis_rigid(p, shape, hues):
+    """Rails under the housing, cross members at its ends, the axles and the mudguards."""
+    black = hues["black"]
+    rear, front, under, deck = p["rearX"], p["frontX"], p["underside"], p["deck"]
+    rail = p["rail"]
+    for side in (-1, 1):
+        yc = side * rail["halfGap"]
+        shape.box((rear + 0.1, front), (yc - rail["width"] / 2, yc + rail["width"] / 2), (under, deck), black)
+    for x in (rear + 0.1, front - 0.1):
+        shape.box((x, x + 0.1), (-rail["halfGap"], rail["halfGap"]), (under + 0.05, deck), black)
+    for x in p["rearAxleXs"]:
+        shape.box((x - p["axleHalf"], x + p["axleHalf"]), (-p["track"] / 2, p["track"] / 2), p["axleZ"], black)
+    mudguards(p, shape, under, black)
+
+
+def a_frame(p, shape, hues):
+    """Two arms from under the housing front to the overrun coupling's body, the eye block and the eye,
+    a handbrake lever on top and the jockey wheel cranked up beside the right arm."""
+    f, eye = p["aFrame"], p["eye"]
+    base, black, silver = hues["base"], hues["black"], hues["silver"]
+    r = f["height"] / 2
+    ex, ez = f["eyeX"], f["eyeZ"]
+    block = f["eyeBlock"]
+    length, half_w, half_h = COUPLER
+    back = ex - block["back"] - length
+    for side in (-1, 1):
+        shape.tube((f["start"], side * f["spread"], f["z"]), (back + r, side * (half_w - r), ez), r, black, TUBE_SEGMENTS)
+    shape.box((back, ex - block["back"]), (-half_w, half_w), (ez - half_h, ez + half_h), base)
+    shape.box((ex - block["back"], ex - eye["width"] / 2 + 0.01), (-block["halfWidth"] / 2, block["halfWidth"] / 2), (ez - block["halfHeight"] / 2, ez + block["halfHeight"] / 2), black)
+    ring(shape, (ex, 0.0, ez), eye["bore"], eye["width"], eye["thickness"], silver)
+    shape.box((back + 0.1, back + 0.14), (half_w - 0.05, half_w - 0.01), (ez + half_h, ez + half_h + 0.18), black)
+    behind, tube_r, wheel_r, wheel_w, wheel_z = JOCKEY
+    jx = ex - behind
+    jy = -f["spread"] * behind / (ex - f["start"]) - tube_r - f["width"] / 2
+    shape.tube((jx, jy, wheel_z + wheel_r), (jx, jy, ez + 0.25), tube_r, black, TUBE_SEGMENTS)
+    shape.box((jx - 0.08, jx + 0.02), (jy - 0.01, jy + 0.01), (ez + 0.25, ez + 0.27), black)
+    shape.tube((jx, jy - wheel_w / 2, wheel_z), (jx, jy + wheel_w / 2, wheel_z), wheel_r, black, SEGMENTS)
+
+
+def check_rigid(p, shape):
+    """Inside the housing's box, but for the A-frame inside its own spread up to the eye's rim; clear of
+    the underrun guard; every procedural lamp seated."""
+    hw, f = p["width"] / 2, p["aFrame"]
+    half_guard = hw - p["guard"]["inset"]
+    reach = f["spread"] + f["width"] / 2
+    for (x0, x1), (y0, y1), (z0, z1) in shape.extents():
+        if x0 < p["rearX"] - EPS:
+            raise ValueError("a face lies behind the rear face, where the tail lamps are")
+        if max(abs(y0), abs(y1)) > hw + EPS:
+            raise ValueError("a face passes the half width, where the side marking is")
+        if z1 > p["top"] + EPS or z0 < -EPS:
+            raise ValueError("a face passes the overall height or the road")
+        if x1 > p["frontX"] + EPS and (max(abs(y0), abs(y1)) > reach + EPS or x1 > f["eyeX"] + p["eye"]["width"] / 2 + EPS):
+            raise ValueError("a face ahead of the housing leaves the A-frame")
+        if x0 < p["rearX"] + p["guard"]["depth"] - EPS and y0 < half_guard - EPS and y1 > -half_guard + EPS and z0 < p["underside"] - EPS:
+            raise ValueError("a face lies in the underrun guard")
+    LAMP["check_seated"](shape, p["mounts"] + p["lenses"])
+
+
+def light_mast(params, hues):
+    body = Shape()
+    print("trailer: housing")
+    floor = housing(params, body, hues)
+    print("trailer: mast")
+    mast(params, body, hues, floor)
+    print("trailer: chassis")
+    chassis_rigid(params, body, hues)
+    print("trailer: A-frame")
+    a_frame(params, body, hues)
+    print("trailer: checks")
+    check_rigid(params, body)
+    return [("trailer", body)]
+
+
+def turntable_shells(params, hues):
+    body = Shape()
+    print("trailer: deck")
+    if params["kind"] == "low-loader":
+        deck_low_loader(params, body, hues)
+    else:
+        deck_lafette(params, body, hues)
+    check_trailer(params, body)
+    print("trailer: dolly")
+    tow = Shape()
+    dolly(params, tow, hues)
+    check_dolly(params, tow)
+    print("trailer: drawbar")
+    bar = Shape()
+    drawbar(params, bar, hues)
+    check_drawbar(params, bar)
+    return [("trailer", body), ("dolly", tow), ("drawbar", bar)]
+
+
 def main():
     params = COMMON["load_params"](globals())
-    if params["kind"] not in ("low-loader", "lafette"):
+    if params["kind"] not in ("low-loader", "lafette", "light-mast"):
         raise ValueError("unknown trailer kind " + repr(params["kind"]))
     hashes = COMMON["provenance"](
         __file__, {"commonSha256": COMMON_FILE, "lampCommonSha256": LAMP_FILE}, params
@@ -673,19 +842,8 @@ def main():
     COMMON["check_expected"](hashes, globals().get("EXPECTED_SHA256"))
     hues = {key: srgb(value) for key, value in sorted(params["hues"].items())}
 
-    body = Shape()
-    if params["kind"] == "low-loader":
-        deck_low_loader(params, body, hues)
-    else:
-        deck_lafette(params, body, hues)
-    check_trailer(params, body)
-    tow = Shape()
-    dolly(params, tow, hues)
-    check_dolly(params, tow)
-    bar = Shape()
-    drawbar(params, bar, hues)
-    check_drawbar(params, bar)
-    objects = [("trailer", body), ("dolly", tow), ("drawbar", bar)]
+    print("trailer: " + params["id"])
+    objects = light_mast(params, hues) if params["kind"] == "light-mast" else turntable_shells(params, hues)
     if params["lenses"]:
         objects.append(("trailer-lens", LAMP["lens_shape"](params["lenses"])))
     return COMMON["export"](OUT_PATH, "trailer-shell", hashes, objects)

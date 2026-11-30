@@ -35,8 +35,10 @@ import { cabShadowCaster } from './cab-shadow';
 import { CAB_HEIGHT, CAB_LENGTH, FRAME_TOP, RAIL_BOTTOM, TRUCK_WHEEL_RADIUS } from './cab-dims';
 import { BOLT_LIFT, LEVER_PIVOT, LEVER_SWING } from './coupling-dims';
 import {
+  type AnyTrailerShell,
   applyShell,
   type CouplingShell,
+  isTurntableShell,
   type Shell,
   type Shells,
   type TrailerShell,
@@ -80,7 +82,6 @@ import {
   RAMP_HEIGHT,
   RAMP_THICKNESS,
   RAMP_WIDTH,
-  SWAP_BODY_HEIGHT,
   TRAILER_WHEEL_WIDTH,
   drawbarPitch,
   lowLoaderDeck,
@@ -894,13 +895,25 @@ export function proceduralTruck(
 export function proceduralTrailer(
   spec: TrailerSpec,
   palette: ScenePalette,
-  shells?: Shells<TrailerShell>,
+  shells?: Shells<AnyTrailerShell>,
   env?: VehicleEnvironment,
 ): VehicleVisual {
-  if (spec.joint === 'rigid') return proceduralRigidTrailer(spec, palette, env);
+  if (spec.joint === 'rigid') return proceduralRigidTrailer(spec, palette, shells, env);
   const frame = trailerFrame(spec);
-  const { a, hw, track, deck, isBox, underside, radius, axleZ, plateBottom, plateMid, kink } =
-    frame;
+  const {
+    a,
+    hw,
+    track,
+    deck,
+    isBox,
+    bodyHeight,
+    underside,
+    radius,
+    axleZ,
+    plateBottom,
+    plateMid,
+    kink,
+  } = frame;
   const res = resources(palette, env);
 
   // Dolly frame: the turntable centre is the origin; eye and front axle are read as given.
@@ -975,7 +988,7 @@ export function proceduralTrailer(
   );
   const bodyParts: BufferGeometry[] = [];
   if (isBox) {
-    bodyParts.push(box([a.rearX, a.frontX], [-hw, hw], [deck, deck + SWAP_BODY_HEIGHT]));
+    bodyParts.push(box([a.rearX, a.frontX], [-hw, hw], [deck, deck + bodyHeight]));
   } else {
     bodyParts.push(box([a.rearX, a.frontX], [-hw, hw], [underside, deck]));
     for (const side of [-1, 1]) {
@@ -1029,7 +1042,7 @@ export function proceduralTrailer(
     frontX: a.frontX,
     deck,
     underside,
-    bodyTop: isBox ? deck + SWAP_BODY_HEIGHT : deck,
+    bodyTop: isBox ? deck + bodyHeight : deck,
     isBox,
     radius,
     track,
@@ -1226,7 +1239,10 @@ export function proceduralTrailer(
     showShell(vehicleGlb);
     res.setPbr(group);
   };
-  const cancel = shells?.onLoaded(key, attach);
+  const cancel = shells?.onLoaded(key, (shell) => {
+    if (!isTurntableShell(shell)) throw new Error(`${key} has no dolly or drawbar`);
+    attach(shell);
+  });
   /** Swaps in the discs or the detailed wheels, and rebakes an attached shell's detail. */
   const setWheelDetail = (on: boolean): void => {
     if (on === wheelDetail) return;
@@ -1287,15 +1303,29 @@ export function proceduralTrailer(
 /**
  * A rigid-drawbar trailer: its drawbar is part of the body, so one group stands on the effective axle
  * and the eye height pitches the body, A-frame and wheels about it (`rigidPitch`). Its ground contact,
- * top-down token and marker pool stay level. It has no shell yet, so it takes none.
+ * top-down token and marker pool stay level. Its shell is one body-frame mesh that pitches with them.
  */
 function proceduralRigidTrailer(
   spec: RigidTrailerSpec,
   palette: ScenePalette,
+  shells?: Shells<AnyTrailerShell>,
   env?: VehicleEnvironment,
 ): VehicleVisual {
   const frame = rigidFrame(spec);
-  const { a, hw, track, deck, isBox, underside, radius, axleZ, armSpread, armStart, armZ } = frame;
+  const {
+    a,
+    hw,
+    track,
+    deck,
+    isBox,
+    bodyHeight,
+    underside,
+    radius,
+    axleZ,
+    armSpread,
+    armStart,
+    armZ,
+  } = frame;
   const res = resources(palette, env);
 
   // Body frame: the effective axle is the origin, and the A-frame narrows from the body front to the eye.
@@ -1329,7 +1359,7 @@ function proceduralRigidTrailer(
   );
   const bodyParts: BufferGeometry[] = [];
   if (isBox) {
-    bodyParts.push(box([a.rearX, a.frontX], [-hw, hw], [deck, deck + SWAP_BODY_HEIGHT]));
+    bodyParts.push(box([a.rearX, a.frontX], [-hw, hw], [deck, deck + bodyHeight]));
   } else {
     bodyParts.push(box([a.rearX, a.frontX], [-hw, hw], [underside, deck]));
     for (const side of [-1, 1]) {
@@ -1363,7 +1393,7 @@ function proceduralRigidTrailer(
     frontX: a.frontX,
     deck,
     underside,
-    bodyTop: isBox ? deck + SWAP_BODY_HEIGHT : deck,
+    bodyTop: isBox ? deck + bodyHeight : deck,
     isBox,
     radius,
     track,
@@ -1435,15 +1465,68 @@ function proceduralRigidTrailer(
   if (glow !== null) trailer.add(glow);
 
   let wheelDetail = false;
+  const group = new Group();
+  group.add(trailer);
+
+  // the shell replaces the pitched body, frame and A-frame, and carries the procedural detail
+  let applied: ReturnType<typeof applyShell> | null = null;
+  let loaded: Shell | null = null;
+  let shown = false;
+  let vehicleGlb = true;
+  const key = `${spec.id}-trailer`;
+  const showShell = (on: boolean, report = true): void => {
+    if (applied === null || on === shown) return;
+    try {
+      applied.setEnabled(on);
+    } catch (error) {
+      console.warn(`Shell ${key} could not be switched; keeping the previous state`, error);
+      return;
+    }
+    shown = on;
+    if (report) shells?.attached(key, on);
+  };
+  const bake = (shell: Shell): void => {
+    slotShell(shell, []);
+    applied = applyShell(
+      body,
+      shell,
+      {
+        toAids: [],
+        remove: [aFrameMesh, bodyMesh, frameMesh, detailMesh],
+        detail: rigDetail(wheelDetail),
+        layer: PERSPECTIVE_LAYER,
+      },
+      { material: res.detailMaterial(), enabled: false },
+    );
+  };
+  const cancel = shells?.onLoaded(key, (shell) => {
+    if (isTurntableShell(shell)) throw new Error(`${key} is a rigid trailer's, yet has a dolly`);
+    loaded = shell.trailer;
+    bake(loaded);
+    showShell(vehicleGlb);
+    res.setPbr(group);
+  });
+
   const setWheelDetail = (on: boolean): void => {
     if (on === wheelDetail) return;
     wheelDetail = on;
     detailMesh.geometry = rigDetail(on);
     // the detailed wheels replace the discs in perspective; the level token keeps the top-down ones
     wheelMesh.visible = !on;
+    if (applied === null || loaded === null) return;
+    const was = shown;
+    applied.dispose();
+    applied = null;
+    shown = false;
+    try {
+      bake(loaded);
+      showShell(was, false);
+    } catch (error) {
+      console.warn(`Shell ${key} could not be rebaked; keeping the procedural trailer`, error);
+    }
+    if (shown !== was) shells?.attached(key, shown);
+    res.setPbr(group);
   };
-  const group = new Group();
-  group.add(trailer);
 
   return {
     object: group,
@@ -1456,7 +1539,9 @@ function proceduralRigidTrailer(
       res.syncBlobs();
     },
     setLook({ flags, grade, mode, shadow, lamps, lampLight, lampShadow }) {
+      vehicleGlb = flags.vehicleGlb;
       setWheelDetail(flags.wheelDetail);
+      showShell(vehicleGlb);
       res.setGrade(grade.on);
       res.setSunShadow(shadow);
       res.setLamps(lamps);
@@ -1465,6 +1550,9 @@ function proceduralRigidTrailer(
       res.setNight(mode === 'night');
     },
     dispose() {
+      cancel?.();
+      showShell(false);
+      applied?.dispose();
       res.dispose();
       plan.dispose();
     },

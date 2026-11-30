@@ -35,7 +35,7 @@ vi.mock('./glb-shells', () => ({
   CAB_SHELL_URLS: {},
   BODY_SHELL_URLS: {},
   TRAILER_SHELL_URLS: {},
-  trailerShellFrom: vi.fn(),
+  anyTrailerShellFrom: vi.fn(),
   COUPLING_URLS: { coupling: 'coupling.glb' },
   couplingShellFrom: vi.fn(),
   startGlbAsset: (

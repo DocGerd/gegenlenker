@@ -187,7 +187,10 @@ function both(make: () => Visual) {
 describe('wheelDetail on the vehicles', () => {
   const visuals = [
     ...TRUCK_IDS.map((id) => [id, () => proceduralTruck(truckById(id), palette), 3] as const),
-    ...TRAILER_IDS.map((id) => [id, () => proceduralTrailer(trailerById(id), palette), 2] as const),
+    // a rigid trailer hides its pitched discs instead: `rigid-trailer.test.ts`
+    ...TRAILER_IDS.filter((id) => trailerById(id).joint === 'turntable').map(
+      (id) => [id, () => proceduralTrailer(trailerById(id), palette), 2] as const,
+    ),
   ];
 
   it.each(visuals)(

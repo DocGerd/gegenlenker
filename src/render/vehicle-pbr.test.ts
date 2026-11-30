@@ -22,7 +22,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LightingMode, ScenePalette } from '../contracts/render';
 import { TRAILER_IDS, TRUCK_IDS, type TrailerId, type TruckId } from '../contracts/vehicle';
 import { trailerById, truckById } from '../vehicles/registry';
-import { parseShell, parseTrailerShell, type ShellKind, startShells } from './glb-shells';
+import {
+  isTurntableShell,
+  parseAnyTrailerShell,
+  parseShell,
+  type ShellKind,
+  startShells,
+} from './glb-shells';
 import { GRADE_SHADER_MARKER, setGradeDisabled } from './grade';
 import { KEYS } from './palette';
 import { lookFor } from './look';
@@ -595,11 +601,11 @@ describe('reflective shells', () => {
 });
 
 describe.each(TRAILER_IDS)('reflective trailer shell of %s', (id) => {
-  const load = async (): Promise<Awaited<ReturnType<typeof parseTrailerShell>>> => {
+  const load = async (): Promise<Awaited<ReturnType<typeof parseAnyTrailerShell>>> => {
     const bytes = readFileSync(
       join(import.meta.dirname, `assets/${id satisfies TrailerId}-trailer.glb`),
     );
-    return parseTrailerShell(
+    return parseAnyTrailerShell(
       bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
     );
   };
@@ -623,7 +629,8 @@ describe.each(TRAILER_IDS)('reflective trailer shell of %s', (id) => {
     );
     attach();
     visual.setLook(lookFor(QUALITY_FLAGS.high, 'day'));
-    expect(standardOf(visual.object).length).toBeGreaterThan(1);
+    // the body shell, and a turntable trailer's dolly and drawbar shells
+    expect(standardOf(visual.object).length).toBeGreaterThan(isTurntableShell(loaded) ? 1 : 0);
     visual.setLook(lookFor(QUALITY_FLAGS.balanced, 'day'));
     expect(standardOf(visual.object)).toHaveLength(0);
     visual.setLook(lookFor(QUALITY_FLAGS.high, 'day'));

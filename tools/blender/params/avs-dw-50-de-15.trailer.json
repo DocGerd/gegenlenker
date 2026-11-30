@@ -1,0 +1,201 @@
+{
+  "id": "avs-dw-50-de-15",
+  "schema": 4,
+  "kind": "light-mast",
+  "width": 2.35,
+  "rearX": -1.65,
+  "frontX": 1.85,
+  "deck": 0.9,
+  "top": 2.55,
+  "underside": 0.65,
+  "track": 1.9,
+  "wheelRadius": 0.315,
+  "axleZ": [0.245, 0.385],
+  "wheelWidth": 0.3,
+  "axleHalf": 0.07,
+  "rearAxleXs": [0.425, -0.425],
+  "rail": { "halfGap": 0.45, "width": 0.2 },
+  "guard": { "depth": 0.05, "inset": 0.1 },
+  "aFrame": {
+    "start": 1.65,
+    "spread": 0.45,
+    "z": 0.6,
+    "width": 0.12,
+    "height": 0.1,
+    "eyeX": 3.6,
+    "eyeZ": 0.9,
+    "eyeBlock": { "back": 0.15, "front": 0.05, "halfWidth": 0.1, "halfHeight": 0.07 }
+  },
+  "eye": { "bore": 0.04, "thickness": 0.03, "width": 0.09 },
+  "hues": {
+    "base": "#00387b",
+    "black": "#101214",
+    "grey": "#293133",
+    "silver": "#a5a5a5",
+    "lens": "#f4f4ee"
+  },
+  "lenses": [],
+  "brackets": [],
+  "mounts": [
+    {
+      "id": "side-marker-0-left",
+      "box": [
+        [-1.45, -1.25],
+        [1.175, 1.225],
+        [0.91, 1.01]
+      ],
+      "facing": "left",
+      "hue": "#ffb000"
+    },
+    {
+      "id": "side-marker-1-left",
+      "box": [
+        [0, 0.2],
+        [1.175, 1.225],
+        [0.91, 1.01]
+      ],
+      "facing": "left",
+      "hue": "#ffb000"
+    },
+    {
+      "id": "side-marker-2-left",
+      "box": [
+        [1.45, 1.65],
+        [1.175, 1.225],
+        [0.91, 1.01]
+      ],
+      "facing": "left",
+      "hue": "#ffb000"
+    },
+    {
+      "id": "side-marker-0-right",
+      "box": [
+        [-1.45, -1.25],
+        [-1.225, -1.175],
+        [0.91, 1.01]
+      ],
+      "facing": "right",
+      "hue": "#ffb000"
+    },
+    {
+      "id": "side-marker-1-right",
+      "box": [
+        [0, 0.2],
+        [-1.225, -1.175],
+        [0.91, 1.01]
+      ],
+      "facing": "right",
+      "hue": "#ffb000"
+    },
+    {
+      "id": "side-marker-2-right",
+      "box": [
+        [1.45, 1.65],
+        [-1.225, -1.175],
+        [0.91, 1.01]
+      ],
+      "facing": "right",
+      "hue": "#ffb000"
+    },
+    {
+      "id": "tail-0-left",
+      "box": [
+        [-1.7, -1.65],
+        [0.935, 1.025],
+        [1, 1.2]
+      ],
+      "facing": "rear",
+      "hue": "#c8102e"
+    },
+    {
+      "id": "tail-1-left",
+      "box": [
+        [-1.7, -1.65],
+        [0.845, 0.935],
+        [1, 1.2]
+      ],
+      "facing": "rear",
+      "hue": "#c8102e"
+    },
+    {
+      "id": "tail-2-left",
+      "box": [
+        [-1.7, -1.65],
+        [0.737, 0.845],
+        [1, 1.2]
+      ],
+      "facing": "rear",
+      "hue": "#c8102e"
+    },
+    {
+      "id": "tail-3-left",
+      "box": [
+        [-1.7, -1.65],
+        [0.665, 0.737],
+        [1, 1.2]
+      ],
+      "facing": "rear",
+      "hue": "#c8102e"
+    },
+    {
+      "id": "tail-0-right",
+      "box": [
+        [-1.7, -1.65],
+        [-1.025, -0.935],
+        [1, 1.2]
+      ],
+      "facing": "rear",
+      "hue": "#c8102e"
+    },
+    {
+      "id": "tail-1-right",
+      "box": [
+        [-1.7, -1.65],
+        [-0.935, -0.845],
+        [1, 1.2]
+      ],
+      "facing": "rear",
+      "hue": "#c8102e"
+    },
+    {
+      "id": "tail-2-right",
+      "box": [
+        [-1.7, -1.65],
+        [-0.845, -0.737],
+        [1, 1.2]
+      ],
+      "facing": "rear",
+      "hue": "#c8102e"
+    },
+    {
+      "id": "tail-3-right",
+      "box": [
+        [-1.7, -1.65],
+        [-0.737, -0.665],
+        [1, 1.2]
+      ],
+      "facing": "rear",
+      "hue": "#c8102e"
+    },
+    {
+      "id": "end-outline-rear-left",
+      "box": [
+        [-1.7, -1.65],
+        [1.12, 1.17],
+        [2.48, 2.53]
+      ],
+      "facing": "rear",
+      "hue": "#c8102e"
+    },
+    {
+      "id": "end-outline-rear-right",
+      "box": [
+        [-1.7, -1.65],
+        [-1.17, -1.12],
+        [2.48, 2.53]
+      ],
+      "facing": "rear",
+      "hue": "#c8102e"
+    }
+  ]
+}

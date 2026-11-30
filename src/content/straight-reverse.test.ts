@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TargetZone } from '../contracts/exercise';
 import type { ControlVector, SimSnapshot } from '../contracts/sim';
-import { trailers, trucks } from '../vehicles/registry';
+import { trailerById, trailers, trucks } from '../vehicles/registry';
 import { createRunTracker } from '../scoring/score';
 import { wrapAngle } from '../sim/angle';
 import { createSimulation } from '../sim/simulation';
@@ -20,21 +20,34 @@ function wheelStraight(s: SimSnapshot, target: TargetZone): ControlVector {
   return { steer: 0, lever: LEVER, brake: brakesAtStop(s, target), gear: 'R' };
 }
 
-/** A cascade of proportional loops, one per joint, from the trailer's lateral error back to the steering. */
-function corrected(s: SimSnapshot, target: TargetZone): ControlVector {
+/**
+ * A cascade of proportional loops, one per joint, from the trailer's lateral error back to the
+ * steering; a rigid trailer's body turns at the coupling, the other way round.
+ */
+function corrected(s: SimSnapshot, target: TargetZone, rigid: boolean): ControlVector {
   const lineY = target.pose.y;
   const trailerHeading = clamp(0.15 * (s.trailerRear.y - lineY), 0.1);
-  const turntable = clamp(2 * wrapAngle(s.trailer.heading - trailerHeading), 0.3);
-  const coupling = clamp(-2 * wrapAngle(s.trailer.heading + turntable - s.dolly.heading), 0.5);
+  const coupling = rigid
+    ? clamp(2 * wrapAngle(s.trailer.heading - trailerHeading), 0.5)
+    : clamp(
+        -2 *
+          wrapAngle(
+            s.trailer.heading +
+              clamp(2 * wrapAngle(s.trailer.heading - trailerHeading), 0.3) -
+              s.dolly.heading,
+          ),
+        0.5,
+      );
   const steer = clamp(-4 * wrapAngle(s.dolly.heading + coupling - s.truck.heading), 1);
   return { steer, lever: LEVER, brake: brakesAtStop(s, target), gear: 'R' };
 }
 
+/** `bend` replaces the exercise's: at the turntable, or on a rigid trailer at the coupling. */
 function reverse(
   truckId: (typeof trucks)[number]['id'],
   trailerId: (typeof trailers)[number]['id'],
-  control: (s: SimSnapshot, target: TargetZone) => ControlVector,
-  turntable?: number,
+  control: (s: SimSnapshot, target: TargetZone, rigid: boolean) => ControlVector,
+  bend?: number,
 ): { final: SimSnapshot; reached: boolean } {
   const run = resolveRun({
     layoutId: 'depot',
@@ -45,12 +58,18 @@ function reverse(
   });
   const { exercise } = run;
   if (exercise === null) throw new Error('exercise expected');
-  const start = turntable === undefined ? run.start : { ...run.start, turntableAngle: turntable };
+  const rigid = trailerById(trailerId).joint === 'rigid';
+  const start =
+    bend === undefined
+      ? run.start
+      : rigid
+        ? { ...run.start, couplingAngle: bend }
+        : { ...run.start, turntableAngle: bend };
   const sim = createSimulation(run.params, start, run.contacts);
   const tracker = createRunTracker(exercise);
   let final = sim.snapshot();
   for (let i = 0; i < MAX_STEPS; i++) {
-    final = sim.step(control(final, exercise.target));
+    final = sim.step(control(final, exercise.target, rigid));
     if (tracker.update(final)) return { final, reached: true };
     if (final.blocked !== null) break;
   }
@@ -94,9 +113,9 @@ describe('straight reverse starts bent', () => {
   it('is not solved by leaving the wheel straight, even at half the bend: every pair meets a cone or jackknifes', () => {
     const bend = straightReverse.startArticulation?.turntable ?? 0;
     expect(bend).toBeGreaterThan(0);
-    for (const turntable of [bend, bend / 2]) {
+    for (const at of [bend, bend / 2]) {
       for (const { truck, trailer } of combinations) {
-        const { final, reached } = reverse(truck, trailer, wheelStraight, turntable);
+        const { final, reached } = reverse(truck, trailer, wheelStraight, at);
         expect(reached, `${truck} ${trailer}`).toBe(false);
         expect(final.contacts + final.jackknifes, `${truck} ${trailer}`).toBeGreaterThan(0);
       }

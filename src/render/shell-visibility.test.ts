@@ -28,7 +28,7 @@ import {
   vehicleCentre,
 } from './chase-camera';
 import { placePose } from './coords';
-import { parseShell, parseTrailerShell, type ShellKind } from './glb-shells';
+import { isTurntableShell, parseAnyTrailerShell, parseShell, type ShellKind } from './glb-shells';
 import {
   CLASS_II_LEFT,
   CLASS_II_RIGHT,
@@ -58,7 +58,7 @@ const read = async (id: TruckId, kind: ShellKind): Promise<Mesh> =>
 
 const readTrailer = async (id: TrailerId) => {
   const bytes = readFileSync(join(import.meta.dirname, `assets/${id}-trailer.glb`));
-  return parseTrailerShell(
+  return parseAnyTrailerShell(
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
   );
 };
@@ -197,12 +197,18 @@ describe.each(TRUCK_IDS.flatMap((t) => TRAILER_IDS.map((r) => [t, r] as const)))
       expect(seen.left + seen.right).toBeGreaterThan(ARTICULATED_FLOOR);
     });
 
-    it.each([-1, 1])('frame the dolly at a coupling angle of 25° (%i)', async (sign) => {
-      const { dolly } = await readTrailer(trailer);
-      const at = poses(truck, trailer, articulated(sign));
-      const seen = areaInMirrors(dolly.mesh, truck, LANDSCAPE, at.dolly);
-      expect(sign < 0 ? seen.right : seen.left).toBeGreaterThan(DOLLY_FLOOR);
-    });
+    // a rigid trailer's drawbar is part of its body shell
+    it.skipIf(trailerById(trailer).joint === 'rigid').each([-1, 1])(
+      'frame the dolly at a coupling angle of 25° (%i)',
+      async (sign) => {
+        const shell = await readTrailer(trailer);
+        if (!isTurntableShell(shell)) throw new Error('a turntable shell expected');
+        const { dolly } = shell;
+        const at = poses(truck, trailer, articulated(sign));
+        const seen = areaInMirrors(dolly.mesh, truck, LANDSCAPE, at.dolly);
+        expect(sign < 0 ? seen.right : seen.left).toBeGreaterThan(DOLLY_FLOOR);
+      },
+    );
   },
 );
 
