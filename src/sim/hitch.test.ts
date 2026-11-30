@@ -48,6 +48,12 @@ const ctl = (c: Partial<ControlVector>): ControlVector => ({
   ...c,
 });
 
+/** The catch angle for an eye `lateral` m off the axis, the truck turned `turn` (sign) against the drawbar. */
+const catchAngle = (jaw: JawCatch, lateral: number, turn: number): number =>
+  lateral * turn < 0 && Math.abs(lateral) > jaw.play
+    ? jaw.farAngle
+    : jaw.angle - Math.abs(lateral) * jaw.yaw;
+
 /** The truck straight at `angle` to the drawbar, its pin `gap` m short of the eye along its axis, the eye `lateral` m to its left. */
 function approach(p: VehicleParams, lateral: number, angle: number, gap = 1): StartState['truck'] {
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
@@ -151,31 +157,71 @@ describe.each(pairs)('$name', ({ p, jaw }) => {
     [-1, 1, 1],
     [-1, -1, 1],
   ])('couples at the corner of the catch (%i, %i) at lever %d, clean', (side, turn, lever) => {
-    const sim = parkedSim(p, jaw, approach(p, 0.95 * side * jaw.width, 0.95 * turn * jaw.angle));
+    const angle = catchAngle(jaw, 0.95 * side * jaw.width, turn);
+    const sim = parkedSim(p, jaw, approach(p, 0.95 * side * jaw.width, 0.95 * turn * angle));
     const parked = sim.snapshot();
     const s = reverse(sim, lever);
     expect(s.hitch?.coupled).toBe(true);
     expect(s.contacts).toBe(0);
     expect(s.speed).toBe(0);
-    // the coupled angle grew by at most the funnel's yaw
+    // the coupled angle grew by at most the funnel's yaw, and stays inside the cap
     expect(Math.abs(s.couplingAngle)).toBeLessThan(
-      0.95 * jaw.angle + jaw.width / (p.drawbar * Math.cos(jaw.angle)),
+      0.95 * angle + jaw.width / (p.drawbar * Math.cos(angle)),
     );
+    expect(Math.abs(s.couplingAngle)).toBeLessThan(jaw.angle);
     // the funnel swung the drawbar about the turntable onto the jaw; the trailer kept its heading and its turntable moved at most a step
     expect(s.trailer.heading).toBe(parked.trailer.heading);
     expect(Math.hypot(s.dolly.x - parked.dolly.x, s.dolly.y - parked.dolly.y)).toBeLessThanOrEqual(
       V_MAX * DT + 1e-3,
     );
     expect(Math.abs(wrapAngle(s.dolly.heading - PARKED.heading))).toBeLessThan(
-      (1.01 * jaw.width) / (p.drawbar * Math.cos(jaw.angle)),
+      (1.01 * jaw.width) / (p.drawbar * Math.cos(angle)),
     );
   });
 
+  // the far wall's limit binds only beyond the pin's play away from the turntable's side
+  it.each([-1, 1])(
+    "couples an eye centred or on the turntable's side (%i) beyond the far angle, up to its own",
+    (side) => {
+      for (const k of [0, 0.25, 0.5, 0.75, 0.95]) {
+        const limit = catchAngle(jaw, k * side * jaw.width, side);
+        for (const at of [(jaw.farAngle + limit) / 2, 0.99 * limit])
+          for (const lever of [0.2, 1]) {
+            const sim = parkedSim(p, jaw, approach(p, k * side * jaw.width, side * at));
+            const s = reverse(sim, lever);
+            expect(s.hitch?.coupled, `${k}, ${at}, ${lever}`).toBe(true);
+            expect(s.contacts).toBe(0);
+          }
+      }
+    },
+  );
+
+  it.each([-1, 1])("takes an eye within the pin's play on the far side (%i) as centred", (side) => {
+    for (const lever of [0.2, 1]) {
+      const sim = parkedSim(p, jaw, approach(p, 0.5 * side * jaw.play, -side * 0.99 * jaw.angle));
+      const s = reverse(sim, lever);
+      expect(s.hitch?.coupled).toBe(true);
+      expect(s.contacts).toBe(0);
+    }
+  });
+
   it.each([
-    ['beside the catch', 1.05, 0],
-    ['at an angle beyond it', 0, 1.05],
+    ['beside the catch', 1.05 * jaw.width, 0],
+    ['at an angle beyond it', 0, 1.05 * jaw.angle],
+    [
+      "on the turntable's side at the lip, beyond its yaw",
+      0.95 * jaw.width,
+      1.01 * catchAngle(jaw, 0.95 * jaw.width, 1),
+    ],
+    ['off the axis at an angle beyond the far one', 0.5 * jaw.width, -1.01 * jaw.farAngle],
+    [
+      'off the axis beyond the far angle, inside the near one',
+      -0.5 * jaw.width,
+      (jaw.farAngle + catchAngle(jaw, 0.5 * jaw.width, 1)) / 2,
+    ],
+    ["just beyond the pin's play on the far side", -2 * jaw.play, 0.99 * jaw.angle],
   ])('misses %s: the eye meets the funnel at its mouth', (_, lateral, angle) => {
-    const sim = parkedSim(p, jaw, approach(p, lateral * jaw.width, angle * jaw.angle));
+    const sim = parkedSim(p, jaw, approach(p, lateral, angle));
     const s = reverse(sim, 0.2);
     expect(s.hitch).toMatchObject({ coupled: false, strike: null });
     expect(s.blocked).toBe('contact');
@@ -245,13 +291,13 @@ describe.each(pairs)('$name', ({ p, jaw }) => {
     expect(taken.contacts).toBe(0);
   });
 
-  it('strikes the eye on a closed jaw at the pin, and clears it driving off', () => {
+  it('strikes the eye on a closed jaw short of the pin, and clears it driving off', () => {
     const sim = parkedSim(p, jaw, approach(p, 0, 0), noContacts, { jawOpen: false });
     let s = reverse(sim, 0.2);
     expect(s.hitch).toMatchObject({ coupled: false, jawOpen: false, strike: 'jawClosed' });
     expect(s.contacts).toBe(1);
-    expect(offset(s).depth).toBeGreaterThan(0);
-    expect(offset(s).depth).toBeLessThan(V_MAX * DT);
+    expect(offset(s).depth).toBeGreaterThan(jaw.closedDepth);
+    expect(offset(s).depth).toBeLessThan(jaw.closedDepth + V_MAX * DT);
     for (let i = 0; i < 60; i++) s = sim.step(ctl({ lever: 0.2 }));
     expect(s.blocked).toBeNull();
     expect(s.hitch?.strike).toBeNull();
@@ -358,7 +404,9 @@ describe.each(pairs)('$name', ({ p, jaw }) => {
       [-1, 1],
       [-1, -1],
     ] as const) {
-      const sim = parkedSim(p, jaw, approach(p, k * side * jaw.width, k * turn * jaw.angle, 3));
+      const lateral = k * side * jaw.width;
+      const angle = k * turn * catchAngle(jaw, lateral, turn);
+      const sim = parkedSim(p, jaw, approach(p, lateral, angle, 3));
       const first = sim.step(ctl({ gear: 'R', lever: 0.2 }));
       const reach = drivenRig(p, first, noContacts, jaw).reach;
       const s = reverse(sim, 0.2);
@@ -409,7 +457,10 @@ describe.each(pairs)('$name', ({ p, jaw }) => {
     const closed = shut.step(ctl({ gear: 'R', lever: 0.2 }));
     const struck = drivenRig(p, closed, noContacts, jaw);
     expect(struck.reach).toBe(Infinity);
-    expect(predictCombination(struck.params, closed, struck.contacts).blockedAt).toBeCloseTo(3, 1);
+    expect(predictCombination(struck.params, closed, struck.contacts).blockedAt).toBeCloseTo(
+      3 - jaw.closedDepth,
+      1,
+    );
     // coupled, the rig is the whole combination again
     const coupled = parkedSim(p, jaw, approach(p, 0, 0, 0.5));
     const joined = reverse(coupled, 0.2);
@@ -435,15 +486,11 @@ it('drops a turntable stop with the trailer: uncoupled at the stop, the truck dr
 });
 
 describe("the frame end's limit", () => {
-  /** The most the funnel yaws the drawbar guiding an eye from the mouth's edge onto the axis. */
-  const yawOf = (p: VehicleParams, jaw: JawCatch): number =>
-    jaw.width / (p.drawbar * Math.cos(jaw.angle));
-
   it.each(pairs)(
-    '$name: the catch angle and the funnel yaw stay inside it, and an eye at the pin meets the frame end only beyond it',
+    '$name: the coupled angle stays inside it, and an eye at the pin meets the frame end only beyond it',
     ({ p, jaw }) => {
       const limit = frameEndLimit(p.couplingOffset - p.truckRear, jaw.shank);
-      expect(jaw.angle + yawOf(p, jaw)).toBeLessThanOrEqual(limit);
+      expect(jaw.angle).toBeLessThanOrEqual(limit);
       // at the pin the shank's near corner swings at most half the eye's width forward, at any angle
       expect(jaw.eyeWidth / 2).toBeLessThan(p.couplingOffset - p.truckRear);
       const overlaps = (angle: number): boolean => {
@@ -451,7 +498,7 @@ describe("the frame end's limit", () => {
         const { truck, drawbar } = frameEndAndAFrame(p, jaw, s);
         return obbOverlap(truck, drawbar);
       };
-      expect(overlaps(jaw.angle + yawOf(p, jaw))).toBe(false);
+      expect(overlaps(jaw.angle)).toBe(false);
       expect(overlaps(limit - DEG)).toBe(false);
       expect(overlaps(limit + DEG)).toBe(true);
     },
@@ -467,8 +514,8 @@ describe("the frame end's limit", () => {
 
   it('narrows the catch angle where it binds', () => {
     const [first] = pairs;
-    expect(jaw.angle).toBeLessThan((first?.jaw.angle ?? 0) - 4 * DEG);
-    expect(jaw.angle + yawOf(p, jaw)).toBeLessThanOrEqual(frameEndLimit(0.065, 0.15) + 1e-12);
+    expect(jaw.angle).toBe(frameEndLimit(0.065, 0.15));
+    expect(jaw.angle).toBeLessThan((first?.jaw.angle ?? 0) - 10 * DEG);
   });
 
   it.each([
@@ -478,7 +525,8 @@ describe("the frame end's limit", () => {
     [-1, -1],
   ])('keeps a clean approach at that catch angle (%i, %i) off the drawbar', (side, turn) => {
     for (const lever of [0.2, 1]) {
-      const sim = parkedSim(p, jaw, approach(p, 0.95 * side * jaw.width, 0.95 * turn * jaw.angle));
+      const angle = catchAngle(jaw, 0.95 * side * jaw.width, turn);
+      const sim = parkedSim(p, jaw, approach(p, 0.95 * side * jaw.width, 0.95 * turn * angle));
       const s = reverse(sim, lever);
       expect(s.hitch?.coupled).toBe(true);
       expect(s.contacts).toBe(0);
@@ -523,17 +571,19 @@ describe('guided', () => {
     expect(lateral).toBeCloseTo((jaw.width * depth) / jaw.depth, 9);
   });
 
-  it('jams an eye the far wall would push back out of the funnel', () => {
+  it('jams an eye the far wall would push back out of the funnel, and guides one the near wall pushes in', () => {
     expect(guided(p, jaw, pinFor(-45 * DEG, 0.06, 0.1), dolly, 0)).toBeNull();
+    expect(guided(p, jaw, pinFor(45 * DEG, 0.06, 0.1), dolly, 0)).not.toBeNull();
   });
 });
 
 describe('linedUp', () => {
-  const jaw = { width: 0.05, angle: 0.1 };
+  // near side: 0.1 centred, 0.1 − 0.2 · 0.05 = 0.09 at the lip
+  const jaw = { width: 0.05, angle: 0.1, yaw: 0.2, farAngle: 0.08, play: 0.001 };
 
   it('accepts the window edges and wraps the heading difference', () => {
-    expect(linedUp(jaw, 0.05, 0, 0.1)).toBe(true);
-    expect(linedUp(jaw, -0.05, 0.1, 0)).toBe(true);
+    expect(linedUp(jaw, 0.05, 0.09, 0)).toBe(true);
+    expect(linedUp(jaw, -0.05, 0, 0.09)).toBe(true);
     expect(linedUp(jaw, 0, Math.PI - 0.04, -Math.PI + 0.04)).toBe(true);
     expect(linedUp(jaw, 0, Math.PI - 0.06, -Math.PI + 0.06)).toBe(false);
   });
@@ -543,5 +593,24 @@ describe('linedUp', () => {
     expect(linedUp(jaw, -0.051, 0, 0)).toBe(false);
     expect(linedUp(jaw, 0, 0, 0.101)).toBe(false);
     expect(linedUp(jaw, 0, 0.101, 0)).toBe(false);
+  });
+
+  it("narrows the near side by the funnel's yaw from the centre to the lip", () => {
+    expect(linedUp(jaw, 0, 0.1, 0)).toBe(true);
+    expect(linedUp(jaw, 0.025, 0.095, 0)).toBe(true);
+    expect(linedUp(jaw, 0.025, 0.096, 0)).toBe(false);
+    expect(linedUp(jaw, 0.05, 0.091, 0)).toBe(false);
+    expect(linedUp(jaw, -0.05, 0, 0.091)).toBe(false);
+  });
+
+  it("holds an eye beyond the pin's play away from the turntable to the far angle", () => {
+    expect(linedUp(jaw, 0.01, 0, 0.08)).toBe(true);
+    expect(linedUp(jaw, 0.01, 0, 0.081)).toBe(false);
+    expect(linedUp(jaw, -0.01, 0.08, 0)).toBe(true);
+    expect(linedUp(jaw, -0.01, 0.081, 0)).toBe(false);
+    expect(linedUp(jaw, 0.0011, 0, 0.09)).toBe(false);
+    // within the play the pin takes it as centred
+    expect(linedUp(jaw, 0.001, 0, 0.09)).toBe(true);
+    expect(linedUp(jaw, -0.001, 0.09, 0)).toBe(true);
   });
 });

@@ -25,6 +25,7 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | MAN LE 18.280 | couplingOffset | 1250 mm | frame end plus coupling crossmember, no source found |
 | MAN LE 18.280 | coupling.catchAngle | 50 ° | UN R55 annex 7 1.3.4 requires coupling at 50° horizontally; taken as the cap, not a measured limit |
 | MAN LE 18.280 | coupling.friction | 0.1 | greased steel on steel, boundary lubrication: textbook range about 0.05 to 0.15, taken at 0.1; no source found for the coupling itself |
+| MAN LE 18.280 | coupling.pinPlay | 1 mm | a coupling pin about 2 mm under the 40 mm bore of ISO 8755 / DIN 74054, centred in it; unmeasured |
 | MAN LE 18.280 | coupling.height | 900 mm | jaw centre of the render model, inside the drawbar eye height range of UN R55 (released drawbar at least 200 mm above ground); no source found |
 | MAN LE 18.280 | frameTop | 1100 mm | chassis top and cab floor of the render model; no source found |
 | MAN LE 18.280 | bodyTop | 2750 mm | tarpaulin top of the body shell (render model); no source found |
@@ -66,6 +67,7 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | Mercedes-Benz Arocs 1835 AK | couplingOffset | 1500 mm | frame end plus coupling crossmember, no source found |
 | Mercedes-Benz Arocs 1835 AK | coupling.catchAngle | 50 ° | UN R55 annex 7 1.3.4 requires coupling at 50° horizontally; taken as the cap, not a measured limit |
 | Mercedes-Benz Arocs 1835 AK | coupling.friction | 0.1 | greased steel on steel, boundary lubrication: textbook range about 0.05 to 0.15, taken at 0.1; no source found for the coupling itself |
+| Mercedes-Benz Arocs 1835 AK | coupling.pinPlay | 1 mm | a coupling pin about 2 mm under the 40 mm bore of ISO 8755 / DIN 74054, centred in it; unmeasured |
 | Mercedes-Benz Arocs 1835 AK | coupling.height | 900 mm | jaw centre of the render model, inside the drawbar eye height range of UN R55 (released drawbar at least 200 mm above ground); no source found |
 | Mercedes-Benz Arocs 1835 AK | frameTop | 1100 mm | chassis top and cab floor of the render model; no source found |
 | Mercedes-Benz Arocs 1835 AK | bodyTop | 2500 mm | tipper wall top of the procedural body (render model); no source found |
