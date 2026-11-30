@@ -63,7 +63,7 @@ const KIT_ATLAS_A = 'src/render/assets/yard-kit-atlas-a.ktx2';
 const KIT_ATLAS_B = 'src/render/assets/yard-kit-atlas-b.ktx2';
 const KIT_LEAVES = 'src/render/assets/yard-kit-leaves.ktx2';
 const KIT_REBUILD =
-  '`tools/blender/yard_kit.py` (through the blender MCP) bakes the atlases from the files above, downloaded by `pnpm assets:fetch` to the git-ignored paths; it checks their SHA-256. `pnpm texture <key>` encodes the bake in `tools/blender/bake`, which is not committed; `tools/assets/textures.test.ts` fails when the committed ktx2 is stale.';
+  '`pnpm glb:build yard-kit` runs `tools/blender/yard_kit.py` in headless Blender (the blender MCP is the fallback) and bakes the atlases from the files above, downloaded by `pnpm assets:fetch` to the git-ignored paths; it checks their SHA-256. `pnpm texture <key>` encodes the bake in `tools/blender/bake`, which is not committed; `tools/assets/textures.test.ts` fails when the committed ktx2 is stale.';
 
 /** A yard-kit atlas tile cut from a PBR set: the colour map into the albedo atlas, the rest into the packed one. */
 const kitTile = (

@@ -38,6 +38,7 @@
     "glb:params": "node scripts/glb-params.mjs",
     "glb:optimise": "node scripts/glb-optimise.mjs",
     "glb:manifest": "node scripts/glb-manifest.mjs",
+    "glb:build": "node scripts/glb-build.mjs",
     "texture": "node scripts/texture.mjs",
     "assets:fetch": "node scripts/fetch-asset-sources.mjs",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test",

@@ -27,7 +27,7 @@ The entries below are generated from `tools/assets/sources.ts` by `pnpm credits`
 - **Changes:**
   - `src/render/assets/yard-kit-atlas-a.ktx2`: the colour map, box-filtered into the 512 × 512 cladding tile, tinted to the cladding hue.
   - `src/render/assets/yard-kit-atlas-b.ktx2`: the normal map's x and y, the roughness and, where the set has one, the AO map, box-filtered into the same tile.
-- **Rebuild:** `tools/blender/yard_kit.py` (through the blender MCP) bakes the atlases from the files above, downloaded by `pnpm assets:fetch` to the git-ignored paths; it checks their SHA-256. `pnpm texture <key>` encodes the bake in `tools/blender/bake`, which is not committed; `tools/assets/textures.test.ts` fails when the committed ktx2 is stale.
+- **Rebuild:** `pnpm glb:build yard-kit` runs `tools/blender/yard_kit.py` in headless Blender (the blender MCP is the fallback) and bakes the atlases from the files above, downloaded by `pnpm assets:fetch` to the git-ignored paths; it checks their SHA-256. `pnpm texture <key>` encodes the bake in `tools/blender/bake`, which is not committed; `tools/assets/textures.test.ts` fails when the committed ktx2 is stale.
 
 ## Yard-kit tile: `CorrugatedSteel007A`
 
@@ -57,7 +57,7 @@ The entries below are generated from `tools/assets/sources.ts` by `pnpm credits`
 - **Changes:**
   - `src/render/assets/yard-kit-atlas-a.ktx2`: the colour map, box-filtered into the 512 × 512 door tile, tinted to the door hue.
   - `src/render/assets/yard-kit-atlas-b.ktx2`: the normal map's x and y, the roughness and, where the set has one, the AO map, box-filtered into the same tile.
-- **Rebuild:** `tools/blender/yard_kit.py` (through the blender MCP) bakes the atlases from the files above, downloaded by `pnpm assets:fetch` to the git-ignored paths; it checks their SHA-256. `pnpm texture <key>` encodes the bake in `tools/blender/bake`, which is not committed; `tools/assets/textures.test.ts` fails when the committed ktx2 is stale.
+- **Rebuild:** `pnpm glb:build yard-kit` runs `tools/blender/yard_kit.py` in headless Blender (the blender MCP is the fallback) and bakes the atlases from the files above, downloaded by `pnpm assets:fetch` to the git-ignored paths; it checks their SHA-256. `pnpm texture <key>` encodes the bake in `tools/blender/bake`, which is not committed; `tools/assets/textures.test.ts` fails when the committed ktx2 is stale.
 
 ## Yard-kit tile: `concrete_floor_02`
 
@@ -80,7 +80,7 @@ The entries below are generated from `tools/assets/sources.ts` by `pnpm credits`
 - **Changes:**
   - `src/render/assets/yard-kit-atlas-a.ktx2`: the colour map, box-filtered into the 512 × 512 concrete tile, with its contrast scaled to 0.8.
   - `src/render/assets/yard-kit-atlas-b.ktx2`: the normal map's x and y, the roughness and, where the set has one, the AO map, box-filtered into the same tile.
-- **Rebuild:** `tools/blender/yard_kit.py` (through the blender MCP) bakes the atlases from the files above, downloaded by `pnpm assets:fetch` to the git-ignored paths; it checks their SHA-256. `pnpm texture <key>` encodes the bake in `tools/blender/bake`, which is not committed; `tools/assets/textures.test.ts` fails when the committed ktx2 is stale.
+- **Rebuild:** `pnpm glb:build yard-kit` runs `tools/blender/yard_kit.py` in headless Blender (the blender MCP is the fallback) and bakes the atlases from the files above, downloaded by `pnpm assets:fetch` to the git-ignored paths; it checks their SHA-256. `pnpm texture <key>` encodes the bake in `tools/blender/bake`, which is not committed; `tools/assets/textures.test.ts` fails when the committed ktx2 is stale.
 
 ## Yard-kit tile: `Facade001`
 
@@ -106,7 +106,7 @@ The entries below are generated from `tools/assets/sources.ts` by `pnpm credits`
 - **Changes:**
   - `src/render/assets/yard-kit-atlas-a.ktx2`: the colour map, box-filtered into the 256 × 256 glazing tile.
   - `src/render/assets/yard-kit-atlas-b.ktx2`: the normal map's x and y, the roughness and, where the set has one, the AO map, box-filtered into the same tile.
-- **Rebuild:** `tools/blender/yard_kit.py` (through the blender MCP) bakes the atlases from the files above, downloaded by `pnpm assets:fetch` to the git-ignored paths; it checks their SHA-256. `pnpm texture <key>` encodes the bake in `tools/blender/bake`, which is not committed; `tools/assets/textures.test.ts` fails when the committed ktx2 is stale.
+- **Rebuild:** `pnpm glb:build yard-kit` runs `tools/blender/yard_kit.py` in headless Blender (the blender MCP is the fallback) and bakes the atlases from the files above, downloaded by `pnpm assets:fetch` to the git-ignored paths; it checks their SHA-256. `pnpm texture <key>` encodes the bake in `tools/blender/bake`, which is not committed; `tools/assets/textures.test.ts` fails when the committed ktx2 is stale.
 
 ## Yard-kit tile: `container_side`
 
@@ -129,7 +129,7 @@ The entries below are generated from `tools/assets/sources.ts` by `pnpm credits`
 - **Changes:**
   - `src/render/assets/yard-kit-atlas-a.ktx2`: the colour map, box-filtered into the 256 × 256 container tile, tinted to the container hue.
   - `src/render/assets/yard-kit-atlas-b.ktx2`: the normal map's x and y, the roughness and, where the set has one, the AO map, box-filtered into the same tile.
-- **Rebuild:** `tools/blender/yard_kit.py` (through the blender MCP) bakes the atlases from the files above, downloaded by `pnpm assets:fetch` to the git-ignored paths; it checks their SHA-256. `pnpm texture <key>` encodes the bake in `tools/blender/bake`, which is not committed; `tools/assets/textures.test.ts` fails when the committed ktx2 is stale.
+- **Rebuild:** `pnpm glb:build yard-kit` runs `tools/blender/yard_kit.py` in headless Blender (the blender MCP is the fallback) and bakes the atlases from the files above, downloaded by `pnpm assets:fetch` to the git-ignored paths; it checks their SHA-256. `pnpm texture <key>` encodes the bake in `tools/blender/bake`, which is not committed; `tools/assets/textures.test.ts` fails when the committed ktx2 is stale.
 
 ## Yard-kit leaves: `LeafSet009`
 
@@ -149,7 +149,7 @@ The entries below are generated from `tools/assets/sources.ts` by `pnpm credits`
   - `src/render/assets/yard-kit-leaves.ktx2`: the leaf cards of the yard kit trees, hedge and grass tuft, runtime-cached
 - **Changes:**
   - `src/render/assets/yard-kit-leaves.ktx2`: the six leaves cut from the colour and opacity maps at 256 × 256, scattered into the lime, maple and hedge clusters and tinted to each cluster hue.
-- **Rebuild:** `tools/blender/yard_kit.py` (through the blender MCP) bakes the atlases from the files above, downloaded by `pnpm assets:fetch` to the git-ignored paths; it checks their SHA-256. `pnpm texture <key>` encodes the bake in `tools/blender/bake`, which is not committed; `tools/assets/textures.test.ts` fails when the committed ktx2 is stale.
+- **Rebuild:** `pnpm glb:build yard-kit` runs `tools/blender/yard_kit.py` in headless Blender (the blender MCP is the fallback) and bakes the atlases from the files above, downloaded by `pnpm assets:fetch` to the git-ignored paths; it checks their SHA-256. `pnpm texture <key>` encodes the bake in `tools/blender/bake`, which is not committed; `tools/assets/textures.test.ts` fails when the committed ktx2 is stale.
 
 ## Yard-kit leaves: `Foliage001`
 
@@ -169,7 +169,7 @@ The entries below are generated from `tools/assets/sources.ts` by `pnpm credits`
   - `src/render/assets/yard-kit-leaves.ktx2`: the leaf cards of the yard kit trees, hedge and grass tuft, runtime-cached
 - **Changes:**
   - `src/render/assets/yard-kit-leaves.ktx2`: the colour and opacity maps box-filtered to 512 × 512 as the grass tuft card, tinted to the tuft hue.
-- **Rebuild:** `tools/blender/yard_kit.py` (through the blender MCP) bakes the atlases from the files above, downloaded by `pnpm assets:fetch` to the git-ignored paths; it checks their SHA-256. `pnpm texture <key>` encodes the bake in `tools/blender/bake`, which is not committed; `tools/assets/textures.test.ts` fails when the committed ktx2 is stale.
+- **Rebuild:** `pnpm glb:build yard-kit` runs `tools/blender/yard_kit.py` in headless Blender (the blender MCP is the fallback) and bakes the atlases from the files above, downloaded by `pnpm assets:fetch` to the git-ignored paths; it checks their SHA-256. `pnpm texture <key>` encodes the bake in `tools/blender/bake`, which is not committed; `tools/assets/textures.test.ts` fails when the committed ktx2 is stale.
 
 ## Sky: `kloofendal_48d_partly_cloudy_puresky`
 
