@@ -34,6 +34,8 @@ export const TIPPER_WALL_TOP = 2.5;
 /** The shells' rim on a tipper's headboard and tarpaulin top (tools/blender/body_shell.py RIM, TARP_TOP); `glb-shells.test.ts` checks the glbs against them. */
 export const TIPPER_RIM = 0.06;
 export const TARP_TOP = 2.75;
+/** The box shell's roof (tools/blender/body_shell.py BOX_TOP); `glb-shells.test.ts` checks the glb against it. */
+export const BOX_TOP = 3;
 export const RAIL_HALF_GAP = 0.45; // lateral centre of each chassis rail
 export const RAIL_WIDTH = 0.2;
 export const MARKER_HEIGHT = 0.1; // side marker lamps; the yellow strip is thinner
@@ -100,6 +102,9 @@ export function bodyShellParams(spec: TruckSpec, look: TruckLook = TRUCK_LOOKS[s
       sill: metres(spec.tailLamp.sill),
       height: metres(spec.tailLamp.height),
     },
+    ...(look.body.kind === 'box'
+      ? { box: { top: BOX_TOP, stripe: CAB_STRIPE.map((z) => round(FRAME_TOP + z)) } }
+      : {}),
     ...(look.body.kind === 'tipper'
       ? {
           tipper: {

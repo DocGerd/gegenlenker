@@ -9,6 +9,8 @@ Every numeric vehicle dimension in `src/vehicles/*.ts` is either sourced from ma
 - https://www.codeready.org/trucks/man-trucks/man-le-18-280-off-road-truck
 - https://www.krone-trailer.com/fileadmin/media/downloads/DE/Wechselsysteme/Datenblaetter/Box_Carrier/AZW_18_eL3B9_DE.pdf
 - https://www.thw-hamburg-nord.de/kfz/90793.htm
+- https://storage.mtender.gov.md/get/bb1e0d48-1f75-4a63-936c-a6af847942d0-1769697605097
+- https://www.eurotransport.de/fahrzeuge/lkw/einsatzfahrzeuge-thw-setzt-auf-man/
 
 ## Estimated parameters
 
@@ -102,6 +104,51 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | Mercedes-Benz Arocs 1835 AK | mudflap.gap | 100 mm | typical for the vehicle class, no source found |
 | Mercedes-Benz Arocs 1835 AK | mudflap.clearance | 125 mm | typical for the vehicle class, no source found |
 | Mercedes-Benz Arocs 1835 AK | mudflap.height | 825 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | frontTrack | 2005 mm | dimension line of the MAN TGM 18.320 4x4 BB dimension drawing (SOURCES.TGM_4X4_BB) of the sibling chassis; its assignment to the front axle is inferred |
+| MAN TGM 18.290 4x4 GKW | coupling.mouthWidth | 360 mm | the Ringfeder 4040/G150 mouth (SOURCES.RF4040) every truck shares; the coupling fitted to the THW MAN TGM 4x4 is unverified |
+| MAN TGM 18.290 4x4 GKW | coupling.mouthHeight | 215 mm | the Ringfeder 4040/G150 mouth (SOURCES.RF4040) every truck shares; the coupling fitted to the THW MAN TGM 4x4 is unverified |
+| MAN TGM 18.290 4x4 GKW | coupling.mouthToPin | 126 mm | the Ringfeder 4040/G150 mouth (SOURCES.RF4040) every truck shares; the coupling fitted to the THW MAN TGM 4x4 is unverified |
+| MAN TGM 18.290 4x4 GKW | coupling.catchAngle | 50 ° | UN R55 annex 7 1.3.4 requires coupling at 50° horizontally; taken as the cap, not a measured limit |
+| MAN TGM 18.290 4x4 GKW | coupling.friction | 0.1 | greased steel on steel, boundary lubrication: textbook range about 0.05 to 0.15, taken at 0.1; no source found for the coupling itself |
+| MAN TGM 18.290 4x4 GKW | coupling.pinPlay | 1 mm | a coupling pin about 2 mm under the 40 mm bore of ISO 8755 / DIN 74054, centred in it; unmeasured |
+| MAN TGM 18.290 4x4 GKW | coupling.height | 900 mm | jaw centre of the render model, inside the drawbar eye height range of UN R55 (released drawbar at least 200 mm above ground); no source found |
+| MAN TGM 18.290 4x4 GKW | turningRadius | 8000 mm | half the 16 m turning diameter of a TGM 18.340 4x4 BB fire truck (https://www.idf.nrw.de/aktuelles/dokumente/2018/steckbrief_lf_kats_nrw.pdf), wheelbase not stated there; not measured on the THW trucks |
+| MAN TGM 18.290 4x4 GKW | frameTop | 1100 mm | chassis top and cab floor of the render model; the MAN TGM 18.320 4x4 BB dimension drawing (SOURCES.TGM_4X4_BB) gives about 870 mm (3091 mm cab height less 2217 mm), not used |
+| MAN TGM 18.290 4x4 GKW | steering.lockToLockTurns | 5 turns | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | steering.maxRate | 1.5 turns/s | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | mudflap.gap | 100 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | mudflap.clearance | 125 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | mudflap.height | 825 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | rearOverhang | 1900 mm | frame end 2325 mm behind the rear axle on the 4500 mm wheelbase of the sibling TGM 18.320 4x4 BB drawing (SOURCES.TGM_4X4_BB), shortened for the 4200 mm chassis and the box taken flush with it, which also keeps the slalom start outside its target with the longest trailer (content.test.ts); no GKW body length published |
+| MAN TGM 18.290 4x4 GKW | couplingOffset | 2000 mm | frame end plus coupling crossmember, no source found |
+| MAN TGM 18.290 4x4 GKW | width | 2500 mm | 4x4 BB bodies at the 2.5 m limit, e.g. https://www.idf.nrw.de/aktuelles/dokumente/2018/steckbrief_lf_kats_nrw.pdf; not published for the THW truck |
+| MAN TGM 18.290 4x4 GKW | bodyTop | 3000 mm | box roof of the body shell (render model, 1.7 m above the floor); no GKW body height published |
+| MAN TGM 18.290 4x4 GKW | eye.height | 2350 mm | cab floor 1.1 m above ground (render model), seated eye 1.25 m above it: seat height plus sitting eye height; no source found |
+| MAN TGM 18.290 4x4 GKW | eye.behindBumper | 1000 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | eye.leftOfCentre | 600 mm | about 0.65 m inboard of the 2.5 m cab side; no source found |
+| MAN TGM 18.290 4x4 GKW | mirror.lateral | 1470 mm | housing 0.3 m clear of the cab side, on arms straight out from the A-pillar (render model); the sibling TGM 18.320 4x4 BB drawing's 2981 mm over the mirrors would put the pivot at 1490 mm, not followed; no source found |
+| MAN TGM 18.290 4x4 GKW | mirror.glassOutboard | 200 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | mirror.behindBumper | 215 mm | arms meet the cab between its front corner and the side window, so the heads stand beside the A-pillar (render model); no source found |
+| MAN TGM 18.290 4x4 GKW | mirror.height | 2550 mm | class II glass from mid-window to near the roof line on THW photos (https://commons.wikimedia.org/wiki/File:MAN_LE_18-280_THW.jpg); no measured source |
+| MAN TGM 18.290 4x4 GKW | mirror.wideBelow | 400 mm | class IV glass stacked under the class II, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.height | 2900 mm | cab roof of the render model, shared by every truck; the sibling TGM 18.320 4x4 BB drawing (SOURCES.TGM_4X4_BB) gives 3091 mm for the new-generation double cab, not used |
+| MAN TGM 18.290 4x4 GKW | cab.windscreenInset | 150 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.glassSill | 900 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.glassHeight | 756 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.sideGlassSetback | 176 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.sideGlassLength | 924 mm | the render model's crew cab, as on the MAN LE 18.280, scaled to the 2.5 m cab width; no source found |
+| MAN TGM 18.290 4x4 GKW | cab.grilleWidth | 1250 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.grilleSill | 144 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.grilleHeight | 540 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.headlampInset | 125 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.headlampWidth | 400 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.lampSill | -250 mm | in the bumper, chosen inside UN R48 6.2.4.2's 1,200 mm; no source found |
+| MAN TGM 18.290 4x4 GKW | cab.lampHeight | 200 mm | in the bumper, chosen inside UN R48 6.2.4.2's 1,200 mm; no source found |
+| MAN TGM 18.290 4x4 GKW | bumperInset | 100 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | tailLamp.inset | 100 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | tailLamp.width | 420 mm | chambers for indicator, tail and stop, reversing and fog; no source found |
+| MAN TGM 18.290 4x4 GKW | tailLamp.sill | 15 mm | on the floor's rear face, chosen inside UN R48 6.4.4.2's 1,200 mm; no source found |
+| MAN TGM 18.290 4x4 GKW | tailLamp.height | 80 mm | on the floor's rear face, chosen inside UN R48 6.4.4.2's 1,200 mm; no source found |
 | Krone AZW 18 | eye.thickness | 30 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
 | Krone AZW 18 | eye.width | 90 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
 | Krone AZW 18 | eye.heightRange | 300 mm | UN R55 annex 5 5.3.2 requires at least 300 mm up and down; the trailer's own range is not published |

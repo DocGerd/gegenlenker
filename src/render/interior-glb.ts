@@ -20,6 +20,7 @@ import {
 } from './cockpit-interior';
 import arocsUrl from './assets/arocs-1835-ak-interior.glb?url';
 import manUrl from './assets/man-le-18-280-interior.glb?url';
+import gkwUrl from './assets/man-tgm-18-290-gkw-interior.glb?url';
 import { COCKPIT_PITCH } from './cockpit-camera';
 import type { InteriorMeshName } from './interior-dims';
 import {
@@ -47,6 +48,7 @@ import type { VehicleEnvironment } from './vehicle-pbr';
 export const INTERIOR_URLS = {
   'arocs-1835-ak-interior': arocsUrl,
   'man-le-18-280-interior': manUrl,
+  'man-tgm-18-290-gkw-interior': gkwUrl,
 } as const satisfies Record<`${TruckId}-interior`, string>;
 
 /** Mesh prototypes carrying the glTF node transforms; visuals share their geometry. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TRUCK_IDS } from '../contracts/vehicle';
 import { sharedJawHeight, trailerAnchors, truckAnchors } from '../vehicles/anchors';
 import { trailers, truckById, trucks } from '../vehicles/registry';
-import { TARP_TOP, TIPPER_WALL_TOP } from './body-dims';
+import { BOX_TOP, TARP_TOP, TIPPER_WALL_TOP } from './body-dims';
 import { CAB_HEIGHT, cabShellParams, FRAME_TOP, metres } from './cab-dims';
 import { TRUCK_LOOKS } from './livery';
 import { SWAP_BODY_HEIGHT } from './trailer-dims';
@@ -29,7 +29,9 @@ describe('vehicle height Params against the render model', () => {
     expect(metres(spec.cab.height)).toBe(CAB_HEIGHT);
     expect(metres(spec.frameTop)).toBe(FRAME_TOP);
     const kind = TRUCK_LOOKS[spec.id].body.kind;
-    expect(metres(spec.bodyTop)).toBe(kind === 'tarp' ? TARP_TOP : TIPPER_WALL_TOP);
+    expect(metres(spec.bodyTop)).toBe(
+      { tarp: TARP_TOP, tipper: TIPPER_WALL_TOP, box: BOX_TOP }[kind],
+    );
   });
 
   it.each(trucks)('$id: the jaw stands where the trailer models hold the drawbar eye', (spec) => {

@@ -232,6 +232,7 @@ test(
         /concrete-albedo-[\w-]+\.ktx2$/,
         /concrete-packed-[\w-]+\.ktx2$/,
         /man-le-18-280-interior-[\w-]+\.glb$/,
+        /man-tgm-18-290-gkw-interior-[\w-]+\.glb$/,
         /pavers-albedo-[\w-]+\.ktx2$/,
         /pavers-packed-[\w-]+\.ktx2$/,
         /sky-[\w-]+\.ktx2$/,

@@ -18,6 +18,8 @@ import arocsBodyUrl from './assets/arocs-1835-ak-body.glb?url';
 import arocsCabUrl from './assets/arocs-1835-ak-cab.glb?url';
 import manBodyUrl from './assets/man-le-18-280-body.glb?url';
 import manCabUrl from './assets/man-le-18-280-cab.glb?url';
+import gkwBodyUrl from './assets/man-tgm-18-290-gkw-body.glb?url';
+import gkwCabUrl from './assets/man-tgm-18-290-gkw-cab.glb?url';
 import { DARK_SLOT, SLOT_ATTRIBUTE } from './lamp-lens';
 import { AIDS_LAYER } from './seams';
 
@@ -35,10 +37,12 @@ export type ShellKind = 'cab' | 'body';
 export const CAB_SHELL_URLS = {
   'arocs-1835-ak-cab': arocsCabUrl,
   'man-le-18-280-cab': manCabUrl,
+  'man-tgm-18-290-gkw-cab': gkwCabUrl,
 } as const satisfies Record<`${TruckId}-cab`, string>;
 export const BODY_SHELL_URLS = {
   'arocs-1835-ak-body': arocsBodyUrl,
   'man-le-18-280-body': manBodyUrl,
+  'man-tgm-18-290-gkw-body': gkwBodyUrl,
 } as const satisfies Record<`${TruckId}-body`, string>;
 
 export const TRAILER_SHELL_URLS = {

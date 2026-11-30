@@ -3,7 +3,7 @@ import type { TrailerId, TruckId } from '../contracts/vehicle';
 // No `three` import: the Blender param scripts load this module under plain Node.
 
 export type CabStyle = 'day' | 'crew';
-export type TruckBodyKind = 'tipper' | 'tarp';
+export type TruckBodyKind = 'tipper' | 'tarp' | 'box';
 /** Twin rear tyres per side, or one wide single (4x4 off-road tyres, as on the front axle). */
 export type RearTyres = 'twin' | 'single';
 
@@ -25,6 +25,10 @@ export const TRUCK_LOOKS = {
   'man-le-18-280': {
     cab: { style: 'crew', length: 3 },
     body: { kind: 'tarp', rearTyres: 'single' },
+  },
+  'man-tgm-18-290-gkw': {
+    cab: { style: 'crew', length: 3 },
+    body: { kind: 'box', rearTyres: 'twin' },
   },
 } as const satisfies Record<TruckId, TruckLook>;
 

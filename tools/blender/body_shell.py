@@ -10,7 +10,9 @@ One vertex-coloured mesh, "body", in the sim body frame (blender_common.py). Liv
 lettering, emblems or maker logos. Kinds: "tipper" (three-way tipper body: low drop sides with
 horizontal profiles, a taller headboard, a tailgate hung from a top hinge bar with a red contour, a
 ladder at a rear corner, on a black subframe over black mudguards; an aluminium box and a tank on the
-chassis) and "tarp" (flatbed with drop sides under a boxy tarpaulin that sags between its bows, a strap
+chassis), "box" (a closed full-width box body with corner posts, a white side stripe level with the
+cab's, side door seams and recessed rear doors with a red contour, over white half wings; a tank,
+battery box and spare wheel on the chassis) and "tarp" (flatbed with drop sides under a boxy tarpaulin that sags between its bows, a strap
 and buckle at each hem hook, a laced and strapped rear flap over a tailgate on hinges with latches,
 rear corner posts with warning stripes, white half wings over single tyres; a tank, battery box and
 spare wheel on the chassis).
@@ -57,6 +59,14 @@ LEVER = (0.03, 0.36)  # lock lever rod width and length
 GUARD_CLEARANCE = (0.04, 0.09)  # rear mudguard: inner and outer radius beyond the tyre
 GUARD_ANGLES = (25, 155)
 GUARD_MARGIN = 0.03  # past the tyres on either side
+# box
+BOX_TOP = 3.0  # roof above the road
+BOX_POST = (0.12, 0.06)  # corner posts: length along the wall, and how far they stand proud
+BOX_DOOR_SET = 0.04  # the rear doors are recessed this far behind the rear posts
+BOX_SEAM = (0.02, 0.01)  # shut line width, and how far it stands proud
+BOX_SIDE_DOOR = (0.9, 1.7)  # side access door: width, height above the floor
+BOX_HANDLE = (0.03, 0.25)  # door handle width, length
+BOX_LOCK = (0.025, 0.9)  # rear lock rod width, length
 # tarp
 DROP_HEIGHT = 0.5  # drop sides
 DROP_THICKNESS = 0.05
@@ -151,7 +161,7 @@ def chassis_kit(p, shape, hues):
         for x in (tank_x[0] + 0.15, tank_x[1] - 0.2):
             shape.box((x, x + 0.05), (-(rail + 0.6), -(rail + 0.04)), (0.5, 1.06), black)
         return
-    # tarp: a silver tank and a black battery box on the left, a spare wheel on the right
+    # tarp and box: a silver tank and a black battery box on the left, a spare wheel on the right
     front = p["bodyFront"]
     cylinder_x(shape, (front - 0.85, front - 0.05), rail + 0.3, 0.75, 0.24, silver)
     shape.box((front - 1.35, front - 0.95), (rail + 0.05, hw - 0.15), (0.55, 1.0), black)
@@ -161,6 +171,53 @@ def chassis_kit(p, shape, hues):
     shape.tube((x, -y[1], radius + 0.12), (x, -y[0], radius + 0.12), radius, black, 12)
     shape.tube((x, -y[0] - 0.01, radius + 0.12), (x, -y[0], radius + 0.12), radius * 0.62, black, 12)
     shape.tube((x, -y[0] - 0.02, radius + 0.12), (x, -y[0] - 0.01, radius + 0.12), 0.08, silver)
+
+
+def box_body(p, shape, hues):
+    hw, relief = p["width"] / 2, p["relief"]
+    rear, front = p["rearX"], p["bodyFront"]
+    b = p["box"]
+    z0, top = p["floorTop"], b["top"]
+    body, white, black, silver, red = hues["body"], hues["white"], hues["black"], hues["silver"], hues["red"]
+    post_len, post_proud = BOX_POST
+    stripe = tuple(b["stripe"])
+    if not (z0 < stripe[0] < stripe[1] < top):
+        raise ValueError("the stripe does not fit on the box")
+    face = rear + BOX_DOOR_SET
+    shape.box((face, front), (-hw, hw), (z0, top), body)
+    side_x = (rear + post_len, front - post_len)
+    line, gap = STRIPE_LINE
+    seam, seam_proud = BOX_SEAM
+    door_w, door_h = BOX_SIDE_DOOR
+    door_x = (side_x[0] + 0.5, side_x[0] + 0.5 + door_w)
+    if door_x[1] > side_x[1]:
+        raise ValueError("the side door does not fit the box")
+    for side in (-1, 1):
+        for x in (rear, front - post_len):
+            shape.box((x, x + post_len), mirror(side, hw - post_len, hw + post_proud), (z0, top), body)
+        shape.box(side_x, mirror(side, hw, hw + relief), (stripe[0], stripe[0] + line), white)
+        shape.box(side_x, mirror(side, hw, hw + relief), (stripe[0] + line + gap, stripe[1]), white)
+        edge = mirror(side, hw, hw + seam_proud)
+        shape.box(side_x, edge, (top - 0.12, top - 0.12 + seam), black)
+        for x in door_x:
+            shape.box((x - seam / 2, x + seam / 2), edge, (z0 + 0.05, z0 + door_h), black)
+        for z in (z0 + 0.05, z0 + door_h - seam):
+            shape.box(door_x, edge, (z, z + seam), black)
+        handle_w, handle_l = BOX_HANDLE
+        shape.box((door_x[1] - 0.12 - handle_w, door_x[1] - 0.12), mirror(side, hw, hw + seam_proud * 2), (z0 + 0.8, z0 + 0.8 + handle_l), silver)
+    # the beam over the rear opening, and the doors set back between the posts
+    shape.box((rear, rear + post_len), (-hw, hw), (top - 0.12, top), body)
+    lo, hi = z0 + 0.04, top - 0.12 - 0.04
+    edge_y = hw - post_len - 0.02
+    shape.box((face - seam_proud, face), (-seam / 2, seam / 2), (lo, hi), black)
+    for hinge in (-1, 1):
+        shape.box((face - seam_proud, face), mirror(hinge, edge_y - 0.04, edge_y), (lo, hi), black)
+    rod_w, rod_l = BOX_LOCK
+    for y in (-0.3, 0.3):
+        shape.box((face - 0.02, face), (y - rod_w / 2, y + rod_w / 2), (z0 + 0.3, z0 + 0.3 + rod_l), silver)
+    for side in (-1, 1):
+        shape.box((face - 0.01, face), mirror(side, edge_y - 0.12 - CONTOUR, edge_y - 0.12), (lo + CONTOUR, hi - 0.1), red)
+    shape.box((face - 0.01, face), (-edge_y + 0.12, edge_y - 0.12), (lo, lo + CONTOUR), red)
 
 
 def tipper(p, shape, hues):
@@ -533,7 +590,7 @@ def check_bands(p, shape):
 
 def main():
     params = COMMON["load_params"](globals())
-    if params["kind"] not in ("tipper", "tarp"):
+    if params["kind"] not in ("tipper", "tarp", "box"):
         raise ValueError("unknown body kind " + repr(params["kind"]))
     hashes = COMMON["provenance"](
         __file__, {"commonSha256": COMMON_FILE, "lampCommonSha256": LAMP_FILE}, params
@@ -549,7 +606,10 @@ def main():
     else:
         floor(params, shape, hues)
         mudguards(params, shape, hues["white"], params["width"] / 2)
-        tarp(params, shape, hues)
+        if params["kind"] == "box":
+            box_body(params, shape, hues)
+        else:
+            tarp(params, shape, hues)
     chassis_kit(params, shape, hues)
     check_bands(params, shape)
     return COMMON["export"](OUT_PATH, "body-shell", hashes, [("body", shape)])
