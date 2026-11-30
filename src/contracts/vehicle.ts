@@ -85,11 +85,10 @@ export type TruckSpec = {
   readonly tailLamp: TailLampSpec; // sill from the frame top
   readonly mudflap: MudflapSpec;
 };
-export type TrailerSpec = {
+type TrailerBase = {
   readonly id: TrailerId;
   readonly name: string;
   readonly body: TrailerBody;
-  readonly drawbar: Param; // eye → turntable centre
   /** The drawbar eye (ISO 8755 / DIN 74054). */
   readonly eye: {
     readonly bore: Param;
@@ -98,11 +97,8 @@ export type TrailerSpec = {
     readonly heightRange: Param; // vertical adjustment of the drawbar, ± about its rest height
     readonly shank: Param; // drawbar tip behind the eye that enters the funnel
   };
-  readonly wheelbase: Param; // turntable → effective rear axle
   readonly rearAxleCount: Param;
   readonly rearAxleSpacing?: Param;
-  readonly frontOverhang: Param; // turntable → body front
-  readonly rearOverhang: Param; // effective rear axle → body rear
   readonly lengthToEye?: Param;
   readonly width: Param;
   readonly track: Param;
@@ -110,7 +106,6 @@ export type TrailerSpec = {
   readonly rampHeight?: Param; // folded loading ramps' top above the road; low-loaders only
   readonly swapBodyHeight?: Param; // above the deck; box bodies only
   readonly couplingLimit: Param;
-  readonly turntableLimit: Param;
   readonly underrunGuard: {
     readonly depth: Param;
     readonly inset: Param; // bar end to body side
@@ -122,6 +117,23 @@ export type TrailerSpec = {
   readonly tailLamp: TailLampSpec; // sill from the deck
   readonly mudflap: MudflapSpec;
 };
+/** The drawbar turns on a turntable ahead of the rear axle group. */
+export type TurntableTrailerSpec = TrailerBase & {
+  readonly joint: 'turntable';
+  readonly drawbar: Param; // eye → turntable centre
+  readonly wheelbase: Param; // turntable → effective rear axle
+  readonly frontOverhang: Param; // turntable → body front
+  readonly rearOverhang: Param; // effective rear axle → body rear
+  readonly turntableLimit: Param;
+};
+/** The drawbar is fixed to the body, which turns about its effective axle (the centre of the axle group). */
+export type RigidTrailerSpec = TrailerBase & {
+  readonly joint: 'rigid';
+  readonly drawbar: Param; // eye → effective axle: the theoretical drawbar length (UN R55)
+  readonly frontOverhang: Param; // effective axle → body front
+  readonly rearOverhang: Param; // effective axle → body rear
+};
+export type TrailerSpec = TurntableTrailerSpec | RigidTrailerSpec;
 /** Metres and radians; distances positive; steerRate in steer units (−1…1) per second. */
 export type TruckParams = {
   readonly wheelbase: number;
@@ -133,7 +145,8 @@ export type TruckParams = {
   readonly truckRear: number; // rear axle → rear end
   readonly truckWidth: number;
 };
-export type TrailerParams = {
+/** The keys keep their order, which the data fingerprint hashes. */
+export type TurntableTrailerParams = {
   readonly drawbar: number;
   readonly trailerWheelbase: number;
   readonly trailerFrontOverhang: number;
@@ -142,11 +155,30 @@ export type TrailerParams = {
   readonly couplingLimit: number;
   readonly turntableLimit: number;
 };
-/** A truck with its drawbar trailer; the keys keep their order, which the data fingerprint hashes. */
-export type VehicleParams = TruckParams & TrailerParams;
+/** `drawbar` runs to the effective axle, and the trailer's heading is the drawbar's. */
+export type RigidTrailerParams = {
+  readonly drawbar: number;
+  readonly trailerFrontOverhang: number;
+  readonly trailerRearOverhang: number;
+  readonly trailerWidth: number;
+  readonly couplingLimit: number;
+};
+export type TrailerParams = TurntableTrailerParams | RigidTrailerParams;
+export type TurntableVehicleParams = TruckParams & TurntableTrailerParams;
+export type RigidVehicleParams = TruckParams & RigidTrailerParams;
+/** A truck with its drawbar trailer. */
+export type VehicleParams = TurntableVehicleParams | RigidVehicleParams;
 /** What a run drives: a truck with its trailer, or the truck alone (solo). */
 export type RigParams = VehicleParams | TruckParams;
 export const hasTrailer = (p: RigParams): p is VehicleParams => 'drawbar' in p;
+export const hasTurntable = (p: RigParams): p is TurntableVehicleParams => 'turntableLimit' in p;
+/** From the bumper to the body rear, straight. */
+export const rigReach = (p: VehicleParams): number =>
+  p.truckFront +
+  p.couplingOffset +
+  p.drawbar +
+  (hasTurntable(p) ? p.trailerWheelbase : 0) +
+  p.trailerRearOverhang;
 /** A mirror on the truck, named by the mount its camera sits at. */
 export type MirrorId = 'mirrorLeft' | 'mirrorRight' | 'wideLeft' | 'wideRight' | 'front' | 'close';
 export type Vec3 = { readonly x: number; readonly y: number; readonly z: number };

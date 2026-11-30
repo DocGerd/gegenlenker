@@ -27,6 +27,8 @@ import type {
 } from '../contracts/sim';
 import {
   hasTrailer,
+  hasTurntable,
+  rigReach,
   type RigParams,
   type TrailerId,
   type TruckId,
@@ -293,14 +295,25 @@ function leadMotion(p: RigParams, s: SimSnapshot, gear: 'D' | 'R'): number {
   return s.truck.heading + Math.atan((p.truckFront * Math.tan(s.roadWheelAngle)) / p.wheelbase);
 }
 /** The rear body's heading change per metre reversed (left turn of the motion positive). */
-const trailerYaw = (p: RigParams, s: SimSnapshot): number =>
-  hasTrailer(p)
-    ? -Math.sin(s.turntableAngle) / p.trailerWheelbase
-    : -Math.tan(s.roadWheelAngle) / p.wheelbase;
+export function trailerYaw(p: RigParams, s: SimSnapshot): number {
+  if (!hasTrailer(p)) return -Math.tan(s.roadWheelAngle) / p.wheelbase;
+  if (hasTurntable(p)) return -Math.sin(s.turntableAngle) / p.trailerWheelbase;
+  // rigid: the drawbar's yaw about the effective axle
+  const phi = s.couplingAngle;
+  return (
+    (-Math.sin(phi) +
+      (p.couplingOffset / p.wheelbase) * Math.tan(s.roadWheelAngle) * Math.cos(phi)) /
+    p.drawbar
+  );
+}
 
-/** Length scale (m) of the reverse tracking LQR: a solo truck sets its rear curvature directly by steering, while a trailer's builds up through the turntable. */
-const TRACK_LENGTH = { trailer: 6, solo: 1.5 } as const;
-const rigKind = (p: RigParams): keyof typeof TRACK_LENGTH => (hasTrailer(p) ? 'trailer' : 'solo');
+/**
+ * Length scale (m) of the reverse tracking LQR (estimates): a solo truck sets its rear curvature directly
+ * by steering, while a trailer's builds up through the turntable, a rigid one's through the coupling alone.
+ */
+const TRACK_LENGTH = { trailer: 6, rigid: 4, solo: 1.5 } as const;
+const rigKind = (p: RigParams): keyof typeof TRACK_LENGTH =>
+  !hasTrailer(p) ? 'solo' : hasTurntable(p) ? 'trailer' : 'rigid';
 /** Each sign is judged this long (s) after it would act. */
 const TRACK_HORIZON = 2;
 /** A turn sign replaces the shown one only when nearer the wanted curvature by this share of a turn's. */
@@ -380,6 +393,7 @@ function trackCostToGo(L: number): number[][] {
 }
 const TRACK_COST = {
   trailer: trackCostToGo(TRACK_LENGTH.trailer),
+  rigid: trackCostToGo(TRACK_LENGTH.rigid),
   solo: trackCostToGo(TRACK_LENGTH.solo),
 };
 
@@ -441,41 +455,52 @@ function lqr(A: Matrix, B: readonly number[], Q: Matrix, r: number): { P: Matrix
 
 /**
  * The reversing combination linearised about the path's steady curve, per metre: the rear's cross-track
- * and heading error, the turntable, coupling and road-wheel deviations. `P` costs a state with the
- * wheel's rate as input (it slews); `K` steers the first four with the wheel itself as input.
+ * and heading error, the turntable (turntable trailers only), coupling and road-wheel deviations, the
+ * wheel last. `P` costs a state with the wheel's rate as input (it slews); `K` steers all but the wheel
+ * with the wheel itself as input.
  */
-function articulation(p: VehicleParams): {
+export function articulation(p: VehicleParams): {
   readonly p: VehicleParams;
   readonly A: Matrix;
   readonly P: Matrix;
-  /** The gain on all five, with the wheel's rate as input. */
-  readonly K5: readonly number[];
+  /** The gain on every state, with the wheel's rate as input. */
+  readonly Krate: readonly number[];
   readonly K: readonly number[];
   readonly Q: Matrix;
   readonly rate: number;
 } {
-  const { wheelbase: L, couplingOffset: a, drawbar: D, trailerWheelbase: L2 } = p;
+  const { wheelbase: L, couplingOffset: a, drawbar: D } = p;
   const h = 0.05;
-  const F: Matrix = [
-    [0, 1, 0, 0, 0],
-    [0, 0, -1 / L2, 0, 0],
-    [0, 0, 1 / L2, -1 / D, a / (L * D)],
-    [0, 0, 0, 1 / D, -(D + a) / (L * D)],
-    [0, 0, 0, 0, 0],
-  ];
+  const F: Matrix = hasTurntable(p)
+    ? [
+        [0, 1, 0, 0, 0],
+        [0, 0, -1 / p.trailerWheelbase, 0, 0],
+        [0, 0, 1 / p.trailerWheelbase, -1 / D, a / (L * D)],
+        [0, 0, 0, 1 / D, -(D + a) / (L * D)],
+        [0, 0, 0, 0, 0],
+      ]
+    : [
+        [0, 1, 0, 0],
+        [0, 0, -1 / D, a / (L * D)],
+        [0, 0, 1 / D, -(D + a) / (L * D)],
+        [0, 0, 0, 0],
+      ];
+  const n = F.length;
   const A = F.map((row, i) => row.map((x, j) => (i === j ? 1 : 0) + h * x));
   // the rear's cross-track error, and the cab's heading off the path, which swings its front
-  const cab = [0, 1, 1, 1, 0];
+  const cab = hasTurntable(p) ? [0, 1, 1, 1, 0] : [0, 1, 1, 0];
   const Q: Matrix = cab.map((ci, i) =>
     cab.map((cj, j) => (i + j === 0 ? 1 : 0) + WHEEL_CAB * ci * cj),
   );
-  const perStep = (n: number): Matrix =>
-    Q.slice(0, n).map((row) => row.slice(0, n).map((x) => x * h));
-  const { P, K: K5 } = lqr(A, [0, 0, 0, 0, h], perStep(5), WHEEL_RATE * h);
-  const A4 = A.slice(0, 4).map((row) => row.slice(0, 4));
-  const B4 = [0, 0, (h * a) / (L * D), (-h * (D + a)) / (L * D)];
-  const { K } = lqr(A4, B4, perStep(4), WHEEL_FOLLOW * h);
-  return { p, A, P, K5, K, Q, rate: WHEEL_RATE };
+  const perStep = (k: number): Matrix =>
+    Q.slice(0, k).map((row) => row.slice(0, k).map((x) => x * h));
+  const input = Array.from({ length: n }, (_, i) => (i === n - 1 ? h : 0));
+  const { P, K: Krate } = lqr(A, input, perStep(n), WHEEL_RATE * h);
+  const A4 = A.slice(0, n - 1).map((row) => row.slice(0, n - 1));
+  const wheelIn = [(h * a) / (L * D), (-h * (D + a)) / (L * D)];
+  const B4 = [...Array.from({ length: n - 3 }, () => 0), ...wheelIn];
+  const { K } = lqr(A4, B4, perStep(n - 1), WHEEL_FOLLOW * h);
+  return { p, A, P, Krate, K, Q, rate: WHEEL_RATE };
 }
 
 type Articulation = ReturnType<typeof articulation>;
@@ -486,25 +511,32 @@ type Articulation = ReturnType<typeof articulation>;
  * the cost ahead of a bend must see before the rig gets there.
  */
 function preview(a: Articulation, path: readonly Pt[]): { rho: number[][]; c: number[] } {
-  const { wheelbase: L, couplingOffset: off, drawbar: D, trailerWheelbase: L2 } = a.p;
-  const ix = [0, 1, 2, 3, 4];
+  const { wheelbase: L, couplingOffset: off, drawbar: D } = a.p;
+  const n = a.A.length;
+  const ix = Array.from({ length: n }, (_, i) => i);
+  const w = n - 1;
   const h = 0.05;
-  const BPB = entry(a.P, 4, 4) * h * h;
+  const BPB = entry(a.P, w, w) * h * h;
   const r = a.rate * h;
   const closed = ix.map((i) =>
-    ix.map((j) => entry(a.A, i, j) - (i === 4 ? h : 0) * (a.K5[j] ?? 0)),
+    ix.map((j) => entry(a.A, i, j) - (i === w ? h : 0) * (a.Krate[j] ?? 0)),
   );
-  const rho: number[][] = Array.from({ length: path.length }, () => [0, 0, 0, 0, 0]);
+  const rho: number[][] = Array.from({ length: path.length }, () => ix.map(() => 0));
   const c: number[] = path.map(() => 0);
   for (let j = path.length - 2; j >= 0; j--) {
     const [k0, k1] = [curvatureAt(path, j), curvatureAt(path, j + 1)];
-    const d = [0, 0, L2 * (k1 - k0), (D + off) * (k1 - k0), Math.atan(k1 * L) - Math.atan(k0 * L)];
-    const next = rho[j + 1] ?? [0, 0, 0, 0, 0];
+    const bend = [
+      ...(hasTurntable(a.p) ? [a.p.trailerWheelbase * (k1 - k0)] : []),
+      (D + off) * (k1 - k0),
+      Math.atan(k1 * L) - Math.atan(k0 * L),
+    ];
+    const d = [0, 0, ...bend];
+    const next = rho[j + 1] ?? ix.map(() => 0);
     const g = ix.map(
       (i) => ix.reduce((sum, k) => sum + entry(a.P, i, k) * (d[k] ?? 0), 0) + (next[i] ?? 0),
     );
     rho[j] = ix.map((i) => ix.reduce((sum, k) => sum + entry(closed, k, i) * (g[k] ?? 0), 0));
-    const bg = h * (g[4] ?? 0);
+    const bg = h * (g[w] ?? 0);
     c[j] =
       (c[j + 1] ?? 0) +
       quadratic(a.P, d) +
@@ -522,13 +554,14 @@ function articulationError(
   j: number,
 ): number[] {
   const q = path[j];
-  if (!q) return [0, 0, 0, 0, 0];
+  const size = hasTurntable(p) ? 5 : 4;
+  if (!q) return Array.from({ length: size }, () => 0);
   const { e, he } = pathError(q, s.trailerRear, rearMotion(p, s));
   const k = curvatureAt(path, j);
   return [
     e,
     he,
-    s.turntableAngle + k * p.trailerWheelbase,
+    ...(hasTurntable(p) ? [s.turntableAngle + k * p.trailerWheelbase] : []),
     s.couplingAngle + k * (p.drawbar + p.couplingOffset),
     s.roadWheelAngle + Math.atan(k * p.wheelbase),
   ];
@@ -541,7 +574,7 @@ const quadratic = (P: Matrix, z: readonly number[]): number =>
 const foldShare = (p: VehicleParams, s: SimSnapshot): number =>
   Math.max(
     Math.abs(s.couplingAngle) / p.couplingLimit,
-    Math.abs(s.turntableAngle) / p.turntableLimit,
+    hasTurntable(p) ? Math.abs(s.turntableAngle) / p.turntableLimit : 0,
   );
 
 /** `TRACK_COST` of the reversing rear's state about `path` at index `j`. */
@@ -579,9 +612,7 @@ const pathError = (p: Pt, at: Vec2, motion: number) => ({
 
 /** From the front bumper to the rear end, straight. */
 const reachOf = (p: RigParams): number =>
-  hasTrailer(p)
-    ? p.truckFront + p.couplingOffset + p.drawbar + p.trailerWheelbase + p.trailerRearOverhang
-    : p.truckFront + p.truckRear;
+  hasTrailer(p) ? rigReach(p) : p.truckFront + p.truckRear;
 
 const frontOf = (p: RigParams, s: SimSnapshot): Vec2 => ({
   x: s.truck.x + p.truckFront * Math.cos(s.truck.heading),
@@ -1146,7 +1177,7 @@ function scripted(world: World, planned: readonly Leg[]) {
     /** The articulation LQR's cost-to-go from `ms` at path index `j`. */
     const toGo = (ms: SimSnapshot, j: number): number => {
       const z = articulationError(a.p, ms, l.path, j);
-      const rho = ahead.rho[j] ?? [0, 0, 0, 0, 0];
+      const rho = ahead.rho[j] ?? [];
       return (
         quadratic(a.P, z) +
         2 * z.reduce((sum, x, i) => sum + x * (rho[i] ?? 0), 0) +
@@ -1645,7 +1676,24 @@ type Outcome = {
   couplingSpeed?: number | null;
 };
 
+/** Radius (m) of the reverse arc unless a pair's tuning sets one. */
+const ARC_RADIUS = 15;
+
+/** A pair's overrides of a leg's geometry and the Einweiser's policy (`PAIR_TUNING`). */
+type Tune = Partial<{
+  R: number;
+  /** How far (m) past the target the reverse runs before the forward leg pulls back onto it. */
+  over: number;
+  /** Reverse-bay: y (m) of the lane the forward leg ends on. */
+  lane: number;
+  /** Reverse-bay: radius (m) of the forward leg's lane-change arcs. */
+  radius: number;
+  /** Slalom: amplitude (m) of the weave the legs follow between the barriers. */
+  weave: number;
+}>;
+
 type Setup = {
+  readonly tune: Tune;
   readonly params: RigParams;
   readonly start: SimSnapshot;
   readonly contacts: ContactQuery;
@@ -1709,7 +1757,9 @@ export function runGate(
   const tracker = createRunTracker(exercise, 'einweiser');
   const pilot = createPilot(run.params, mode);
   let s = sim.snapshot();
+  const tune: Tune = PAIR_TUNING[`${exerciseId}:${mode}:${truckId}:${trailerId}`] ?? {};
   const setup = (from: SimSnapshot): Setup => ({
+    tune,
     params: run.params,
     start: from,
     contacts: run.contacts,
@@ -1869,10 +1919,14 @@ const reverseAnchors = (path: readonly Pt[], i: number): Vec2[] => [
 
 const laneCentre = (LANE.minY + LANE.maxY) / 2;
 const barrierSpacing = BARRIER_X[1] - BARRIER_X[0];
-const SLALOM_VIA = Array.from({ length: 24 }, (_, i) => {
-  const x = 20 + 3 * i;
-  return { x, y: laneCentre + 3 * Math.cos((Math.PI * (x - BARRIER_X[0])) / barrierSpacing) };
-});
+const slalomVia = (amplitude = 3): Vec2[] =>
+  Array.from({ length: 24 }, (_, i) => {
+    const x = 20 + 3 * i;
+    return {
+      x,
+      y: laneCentre + amplitude * Math.cos((Math.PI * (x - BARRIER_X[0])) / barrierSpacing),
+    };
+  });
 
 /**
  * How the Einweiser picks signs, per exercise (why each: PR #515, reverse-bay's since the side glass
@@ -1920,10 +1974,10 @@ function recovery(params: RigParams, s: SimSnapshot, target: Pose2, room: number
 }
 
 const LEGS: Partial<Record<ExerciseId, (setup: Setup) => Leg[]>> = {
-  'reverse-corner': ({ params, start }) => {
+  'reverse-corner': ({ params, start, tune }) => {
     const target = exerciseById('reverse-corner').target.pose;
-    const R = 15;
-    const over = 8;
+    const R = tune.R ?? ARC_RADIUS;
+    const over = tune.over ?? 8;
     const rear = start.trailerRear;
     const reverse = arcs({ x: rear.x, y: rear.y, heading: Math.PI }, [
       { len: rear.x - (target.x + R), k: 0 },
@@ -1954,12 +2008,12 @@ const LEGS: Partial<Record<ExerciseId, (setup: Setup) => Leg[]>> = {
       },
     ];
   },
-  'reverse-bay': ({ params, start }) => {
+  'reverse-bay': ({ params, start, tune }) => {
     const target = exerciseById('reverse-bay').target.pose;
-    const R = 15;
-    const lane = 40;
+    const R = tune.R ?? ARC_RADIUS;
+    const lane = tune.lane ?? 40;
     const shift = lane - start.truck.y;
-    const radius = 10;
+    const radius = tune.radius ?? 10;
     const alpha = Math.acos(1 - shift / (2 * radius));
     const front = frontOf(params, start);
     const forward = arcs({ ...front, heading: start.truck.heading }, [
@@ -1995,9 +2049,9 @@ const LEGS: Partial<Record<ExerciseId, (setup: Setup) => Leg[]>> = {
       },
     ];
   },
-  'dock-ramp': ({ params, startState, contacts }) => {
+  'dock-ramp': ({ params, startState, contacts, tune }) => {
     const target = exerciseById('dock-ramp').target.pose;
-    const R = 15;
+    const R = tune.R ?? ARC_RADIUS;
     const REAR_X = 62;
     const out = pursue(
       params,
@@ -2046,17 +2100,18 @@ const LEGS: Partial<Record<ExerciseId, (setup: Setup) => Leg[]>> = {
       },
     ];
   },
-  slalom: ({ params, startState, contacts }) => {
+  slalom: ({ params, startState, contacts, tune }) => {
+    const via = slalomVia(tune.weave);
     const waypoint = exerciseById('slalom').waypoint ?? { x: 92, y: 20 };
     const within = (r: number) => (s: SimSnapshot) =>
       Math.hypot(s.truck.x - waypoint.x, s.truck.y - waypoint.y) < r;
     const near = within(1.5);
-    const out = pursue(params, startState, contacts, [...SLALOM_VIA, waypoint], within(2.4));
+    const out = pursue(params, startState, contacts, [...via, waypoint], within(2.4));
     const forward = resample(out.map((s) => frontOf(params, s)));
     const target = exerciseById('slalom').target.pose;
     const reach = hasTrailer(params)
       ? params.trailerRearOverhang +
-        params.trailerWheelbase +
+        (hasTurntable(params) ? params.trailerWheelbase : 0) +
         params.drawbar +
         params.couplingOffset
       : params.truckRear;
@@ -2064,7 +2119,7 @@ const LEGS: Partial<Record<ExerciseId, (setup: Setup) => Leg[]>> = {
       params,
       { truck: { x: target.x + reach, y: target.y, heading: 0 } },
       contacts,
-      [...SLALOM_VIA, waypoint],
+      [...via, waypoint],
       near,
     );
     const reverse = resample(back.map((s) => s.trailerRear).reverse());
@@ -2124,6 +2179,23 @@ const COUPLINGS: Partial<Record<ExerciseId, Coupling>> = {
   },
 };
 
+/**
+ * Pairs whose legs depart from the default geometry, by `exercise:mode:truck:trailer` (GKW and MzGW, #685): the
+ * defaults dead-end in `place`/`walk` for them, and neighbouring values often do too, so re-sweep a
+ * value rather than nudge it.
+ */
+const PAIR_TUNING: Readonly<Record<string, Tune>> = {
+  'dock-ramp:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { R: 17 },
+  'reverse-bay:steering:man-tgm-18-290-mzgw:krone-azw-18': { R: 16 },
+  'reverse-bay:steering:man-tgm-18-290-gkw:krone-azw-18': { lane: 36, radius: 9, R: 16 },
+  'reverse-bay:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { lane: 36, radius: 11 },
+  'reverse-corner:steering:man-tgm-18-290-gkw:krone-azw-18': { R: 18, over: 11 },
+  'reverse-corner:steering:man-tgm-18-290-mzgw:krone-azw-18': { R: 16 },
+  'slalom:tail:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { weave: 3.4 },
+  'slalom:steering:man-tgm-18-290-gkw:krone-azw-18': { weave: 2.7 },
+  'slalom:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { weave: 2.7 },
+};
+
 /** Every truck with every trailer. */
 export const GATE_PAIRS = trucks.flatMap((t) =>
   trailers.map((r) => ({ truck: t.id, trailer: r.id })),
@@ -2136,18 +2208,8 @@ export const GATE_SOLO = EXERCISE_IDS.filter(
 export const GATE_TIMEOUT = 300_000;
 /** A passing case; the tests compare the whole outcome so a failure prints `phase`, `position` and `angle`. */
 export const GATE_PASS = { reached: true, faults: {}, contacts: 0, jackknifes: 0 } as const;
-/** Cases whose LEGS and POLICY are not yet tuned to the GKW and MzGW (`exercise:mode:truck:trailer`); pinned as failing until they are (#685). */
-const GATE_UNTUNED: ReadonlySet<string> = new Set([
-  'dock-ramp:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l',
-  'reverse-bay:steering:man-tgm-18-290-gkw:krone-azw-18',
-  'reverse-bay:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l',
-  'reverse-corner:steering:man-tgm-18-290-gkw:krone-azw-18',
-  'slalom:tail:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l',
-  'slalom:steering:man-tgm-18-290-gkw:krone-azw-18',
-  'slalom:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l',
-  'reverse-bay:steering:man-tgm-18-290-mzgw:krone-azw-18',
-  'reverse-corner:steering:man-tgm-18-290-mzgw:krone-azw-18',
-]);
+/** Cases whose LEGS and POLICY are not yet tuned (`exercise:mode:truck:trailer`); pinned as failing until they are. */
+const GATE_UNTUNED: ReadonlySet<string> = new Set();
 export const gateUntuned = (
   exercise: string,
   mode: string,

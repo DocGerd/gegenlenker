@@ -42,9 +42,12 @@ export function truckAnchors(spec: TruckSpec): TruckAnchors {
   };
 }
 
-/** `eyeHeight`: the drawbar eye above the road, as the hitch holds it. */
+/**
+ * `eyeHeight`: the drawbar eye above the road, as the hitch holds it. Rigid, the body frame starts at
+ * the effective axle, where the drawbar frame starts too, so `frontAxle` and `turntable` stand there.
+ */
 export function trailerAnchors(spec: TrailerSpec, eyeHeight = sharedJawHeight()): TrailerAnchors {
-  const wheelbase = m(spec.wheelbase.value);
+  const wheelbase = spec.joint === 'turntable' ? m(spec.wheelbase.value) : 0;
   let rearAxles: Vec3[];
   if (spec.rearAxleCount.value === 1) {
     rearAxles = [{ x: 0, y: 0, z: 0 }];
