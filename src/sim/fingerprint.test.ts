@@ -38,6 +38,20 @@ describe('data fingerprint', () => {
     expect(base).toBe('a4734945');
   });
 
+  // A coupling run also changes with its catch and COUPLING_REVISION, which no other run hashes.
+  it('is pinned for one coupling run', () => {
+    expect(resolveRun({ ...ids, layoutId: 'depot', exerciseId: 'coupling' }).fingerprint).toBe(
+      '482aa7df',
+    );
+  });
+
+  // the procedure differs from the in-line coupling it repeats only in its start and its required steps
+  it('hashes the coupling procedure apart from the coupling', () => {
+    const coupling = { ...ids, layoutId: 'depot', exerciseId: 'coupling' } as const;
+    const procedure = { ...coupling, exerciseId: 'coupling-procedure' } as const;
+    expect(resolveRun(procedure).fingerprint).not.toBe(resolveRun(coupling).fingerprint);
+  });
+
   it('differs per vehicle pair, exercise and layout', () => {
     const others = [
       { ...ids, trailerId: 'hueffermann-hpa-24-81-l' },

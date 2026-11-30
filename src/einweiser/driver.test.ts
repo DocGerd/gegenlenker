@@ -7,7 +7,7 @@ import { BRAKE_DECEL, DECEL, DT, V_MAX } from '../sim/constants';
 import { createSimulation } from '../sim/simulation';
 import { mirrorMounts } from '../vehicles/mirrors';
 import { trailers, trucks } from '../vehicles/registry';
-import { resolveJaw } from '../vehicles/resolve';
+import { resolveCoupling } from '../vehicles/resolve';
 import {
   CREEP_LEVER,
   createDriver,
@@ -495,7 +495,7 @@ describe.each(pairs)('coupling for $truck.id with $trailer.id', ({ truck, traile
   const g = sightGeometry(truck, trailer);
   // the parked trailer stands kinked at its turntable: coupled, the reverse law would steer against that
   const parked = { eye: { x: 0, y: 0 }, heading: 0, turntable: 20 * DEG };
-  const jaw = resolveJaw(truck);
+  const jaw = resolveCoupling(truck, trailer);
 
   it.each(SIGNALLING_MODES)(
     'reverses the truck alone onto the eye and halts as the jaw closes (%s)',

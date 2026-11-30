@@ -9,7 +9,8 @@ Run inside Blender with runpy.run_path(<this file>, init_globals={...}):
 Three vertex-coloured meshes in the sim body frame (blender_common.py): "cab", "cab-glass" with the
 windows (a node of their own so the renderer can keep them out of the sun shadow, #159), and "cab-lens"
 with the lamp lenses of `lenses` (src/render/lamp-layout.ts). Livery is colours only: no lettering, emblems or
-maker logos. Styles: "day" (short day cab, after the Arocs: two-tone grille, skid plate under the
+maker logos. Both styles carry door shut lines and handles, black window surrounds, wipers and black headlamp
+bezels. Styles: "day" (short day cab, after the Arocs: two-tone grille, skid plate under the
 bumper, light bar with end guards) and "crew" (double cab after the MAN L2000: a second side window
 row, wide arch flares, a roof rack, a light bar in a tubular frame and a front tow coupling). Both
 carry black mirror heads in the "cab" mesh, round the mirror cameras of `mirrors`.
@@ -17,6 +18,7 @@ carry black mirror heads in the "cab" mesh, round the mirror cameras of `mirrors
 Tested Blender version: 5.3.0 (bpy.app.version_string is printed and recorded in the manifest).
 """
 
+import math
 import os
 import runpy
 
@@ -60,6 +62,18 @@ HEAD_RIM, HEAD_DEPTH, GLASS_THICKNESS = 0.02, 0.1, 0.005
 # Each glass stands this far ahead of its camera (above it, for class VI), so no camera sits in a face.
 GLASS_GAP = 0.01
 ARM_RADIUS = {"day": 0.03, "crew": 0.018}  # the crew cab's heads hang on a thin tubular frame
+# Glass sits this far behind the relief face, so its black surrounds and the wipers can stand at the face.
+GLASS_RECESS = 0.01
+# Black rubber at the sides and foot of each pane. None over a pane: its underside would shade the sun coming
+# through the glass, which the cab's shadow keeps lit (src/render/cab-shadow.test.ts).
+SURROUND = 0.04
+COWL = {"day": 0.12, "crew": SURROUND}  # black band under the windscreen: the Arocs has a deep wiper cowl
+WIPER = (0.8, 5.0, 0.03)  # blade length as a share of the windscreen's half width, park angle (deg), width
+# Door shut lines: width, and how far behind its pane's surround each door ends. They stand half the relief proud
+# and the white livery breaks round them, so they read as grooves.
+SHUT = (0.015, 0.06)
+HANDLE = (0.2, 0.05, 0.04)  # length, height, gap ahead of the door's rear edge
+BEZEL = 0.03  # black margin round each headlamp cluster, inside the bumper
 
 
 def plan(rear, front, half, corner):
@@ -104,7 +118,8 @@ def front_fittings(p, shape, glass, hues):
 
     glass_z = above(c["glassSill"], c["glassHeight"])
     ws = hw - c["windscreenInset"]
-    glass.box(ahead, (-ws, ws), glass_z, hues["glass"])
+    glass.box((front, front + relief - GLASS_RECESS), (-ws, ws), glass_z, hues["glass"])
+    windscreen_trim(p, shape, hues, ws, glass_z)
     grille_y = (-c["grilleWidth"] / 2, c["grilleWidth"] / 2)
     if p["style"] == "day":
         black = c["grilleHeight"] * GRILLE_BLACK
@@ -112,21 +127,16 @@ def front_fittings(p, shape, glass, hues):
         shape.box(ahead, grille_y, above(c["grilleSill"] + black, c["grilleHeight"] - black), hues["body"])
     else:
         shape.box(ahead, grille_y, above(c["grilleSill"], c["grilleHeight"]), hues["grille"])
-    side_x = (
-        front - c["sideGlassSetback"] - c["sideGlassLength"],
-        front - c["sideGlassSetback"],
-    )
     for side in (-1, 1):
+        pane = (hw, hw + relief - GLASS_RECESS) if side > 0 else (-hw - relief + GLASS_RECESS, -hw)
         edge = (hw, hw + relief) if side > 0 else (-hw - relief, -hw)
-        glass.box(side_x, edge, glass_z, hues["glass"])
-        if p["style"] == "crew":
-            gap, length = CREW_GLASS
-            rear_x = (side_x[0] - gap - length, side_x[0] - gap)
-            glass.box(rear_x, edge, glass_z, hues["glass"])
-    half = hw - p["bumperInset"]
+        for x in side_panes(p):
+            glass.box(x, pane, glass_z, hues["glass"])
+            for box_x, box_z in side_surround(p, x, glass_z):
+                shape.box(box_x, edge, box_z, hues["black"])
     # The front face sits at frontX + relief, where the plate expects it.
     face = front + relief
-    shape.box((face - BUMPER_DEPTH, face), (-half, half), (p["railBottom"], p["frameTop"]), hues["white"])
+    bumper(p, shape, hues, face)
     if p["style"] == "day":
         # sloped skid plate under the bumper; (z, x) pairs in the "zx" frame
         height, depth, skid = SKID
@@ -135,25 +145,174 @@ def front_fittings(p, shape, glass, hues):
         shape.prism(section, -skid, skid, hues["silver"], frame="zx")
 
 
-def livery(p, shape, hues):
+def side_panes(p):
+    """The side windows' x ranges, front pane first."""
+    c, front = p["cab"], p["frontX"]
+    x1 = front - c["sideGlassSetback"]
+    panes = [(x1 - c["sideGlassLength"], x1)]
+    if p["style"] == "crew":
+        gap, length = CREW_GLASS
+        near = panes[0][0] - gap
+        panes.append((near - length, near))
+    return panes
+
+
+def side_surround(p, x, glass_z):
+    """A side pane's black surround as (x, z) ranges: a band at each end, then the foot."""
+    if x[1] + SURROUND > p["frontX"] - CORNER:
+        raise ValueError("no room for the side glass surround ahead of the pane")
+    z = (glass_z[0] - SURROUND, glass_z[1])
+    return [
+        ((x[1], x[1] + SURROUND), z),
+        ((x[0] - SURROUND, x[0]), z),
+        (x, (z[0], glass_z[0])),
+    ]
+
+
+def windscreen_trim(p, shape, hues, ws, glass_z):
+    """Black surround on the flat front face round the windscreen, and two wipers parked on the recessed glass."""
+    front, face = p["frontX"], p["frontX"] + p["relief"]
+    x = (front, face)
+    flat = p["width"] / 2 - CORNER
+    c = p["cab"]
+    cowl = glass_z[0] - COWL[p["style"]]
+    if cowl < p["frameTop"] + c["grilleSill"] + c["grilleHeight"]:
+        raise ValueError("the windscreen cowl reaches the grille")
+    shape.box(x, (-flat, flat), (cowl, glass_z[0]), hues["black"])
+    for y in ((ws, flat), (-flat, -ws)):
+        shape.box(x, y, glass_z, hues["black"])
+    # parked from a pivot near the driver's (+y) end of each half, rising towards -y
+    share, angle, width = WIPER
+    length = share * ws
+    a = math.radians(angle)
+    along = (-math.cos(a), math.sin(a))
+    across = (-along[1] * width / 2, along[0] * width / 2)
+    foot = glass_z[0] + width
+    first = 0.92 * ws
+    for pivot in (first, first - length - 0.05 * ws):
+        tip = (pivot + along[0] * length, foot + along[1] * length)
+        blade = [
+            (pivot - across[0], foot - across[1]),
+            (tip[0] - across[0], tip[1] - across[1]),
+            (tip[0] + across[0], tip[1] + across[1]),
+            (pivot + across[0], foot + across[1]),
+        ]
+        if any(abs(u) > ws - EPS or not glass_z[0] < v < glass_z[1] for u, v in blade):
+            raise ValueError("a wiper leaves the windscreen")
+        shape.prism(blade, face - GLASS_RECESS, face, hues["black"], frame="yz")
+
+
+def headlamp_bezels(p, half):
+    """Per side, the (y, z) ranges of the black bezel round its headlamp lenses, inside the bumper face."""
+    bezels = []
+    for side in (-1, 1):
+        boxes = [l["box"] for l in p["lenses"] if l["id"].startswith("headlamp-") and l["box"][1][0] * side > 0]
+        if not boxes:
+            continue
+        y = (max(min(b[1][0] for b in boxes) - BEZEL, -half), min(max(b[1][1] for b in boxes) + BEZEL, half))
+        z = (
+            max(min(b[2][0] for b in boxes) - BEZEL, p["railBottom"]),
+            min(max(b[2][1] for b in boxes) + BEZEL, p["frameTop"]),
+        )
+        if y[0] < y[1] and z[0] < z[1]:
+            bezels.append((y, z))
+    return bezels
+
+
+def bumper(p, shape, hues, face):
+    """The white bumper, tiled in bands so the black headlamp bezels share its front face without z-fighting."""
+    half = p["width"] / 2 - p["bumperInset"]
+    x = (face - BUMPER_DEPTH, face)
+    bezels = headlamp_bezels(p, half)
+    zs = sorted({p["railBottom"], p["frameTop"], *(v for _, z in bezels for v in z)})
+    ys = sorted({-half, half, *(v for y, _ in bezels for v in y)})
+    for za, zb in zip(zs, zs[1:]):
+        runs = []
+        for ya, yb in zip(ys, ys[1:]):
+            black = any(y[0] <= ya and yb <= y[1] and z[0] <= za and zb <= z[1] for y, z in bezels)
+            colour = hues["black"] if black else hues["white"]
+            if runs and runs[-1][2] == colour:
+                runs[-1][1] = yb
+            else:
+                runs.append([ya, yb, colour])
+        for ya, yb, colour in runs:
+            shape.box(x, (ya, yb), (za, zb), colour)
+
+
+def door_lines(p):
+    """The door shut lines' x ranges, front first: the first door's front edge behind its pane's surround, then
+    each door's rear edge behind its pane. The crew cab's rear door starts at the front door's rear edge."""
+    width, tail = SHUT
+    panes = side_panes(p)
+    front = panes[0][1] + SURROUND
+    lines = [(front, front + width)]
+    for x0, _ in panes:
+        rear = x0 - SURROUND - tail
+        lines.append((rear - width, rear))
+    return lines
+
+
+def spans(span, holes, shortest=0.005):
+    """`span` minus the `holes`, as sorted ranges; slivers shorter than `shortest` are dropped."""
+    out, lo = [], span[0]
+    for a, b in sorted(holes):
+        if b <= lo or a >= span[1]:
+            continue
+        if a - lo >= shortest:
+            out.append((lo, a))
+        lo = max(lo, b)
+    if span[1] - lo >= shortest:
+        out.append((lo, span[1]))
+    return out
+
+
+def doors(p, shape, hues, lines):
+    """Shut lines from the frame top to the roof's front edge with a top edge along it (clear of the panes, as
+    SURROUND), and a handle ahead of each door's rear edge, between the stripe and the pane's surround."""
+    hw, z0 = p["width"] / 2, p["frameTop"]
+    z1 = p["cabHeight"] - ROOF
+    width = SHUT[0]
+    length, height, gap = HANDLE
+    stripe_top = z0 + STRIPE[1]
+    sill = z0 + p["cab"]["glassSill"] - SURROUND
+    handle_z = ((stripe_top + sill - height) / 2, (stripe_top + sill + height) / 2)
+    if handle_z[0] < stripe_top + 0.01:
+        raise ValueError("no room for the door handles between the stripe and the side glass")
+    for side in (-1, 1):
+
+        def lateral(d):
+            return (hw, hw + d) if side > 0 else (-hw - d, -hw)
+
+        groove = lateral(p["relief"] / 2)
+        for x in lines:
+            shape.box(x, groove, (z0, z1), hues["black"])
+        panes = [(x0 - SURROUND, x1 + SURROUND) for x0, x1 in side_panes(p)]
+        for x in spans((lines[-1][0], lines[0][1]), panes):
+            shape.box(x, groove, (z1 - width, z1), hues["black"])
+        for _, edge in lines[1:]:
+            shape.box((edge + gap, edge + gap + length), lateral(p["relief"]), handle_z, hues["black"])
+
+
+def livery(p, shape, hues, lines):
     hw, front = p["width"] / 2, p["frontX"]
     rear = front - p["cabLength"]
     relief, z0 = p["relief"], p["frameTop"]
     radius = p["wheelRadius"]
     angles, clearance = ARCH[p["style"]]
-    # white lower front corners: the chamfers and the side panels just behind them
+    # white lower front corners: the chamfers and the side panels just behind them, broken by the door lines
     corner_z = (z0, z0 + CORNER_HEIGHT)
-    right = [(front - CORNER_LENGTH, -hw), (front - CORNER, -hw), (front, -hw + CORNER)]
-    left = [(front, hw - CORNER), (front - CORNER, hw), (front - CORNER_LENGTH, hw)]
-    for points in (right, left):
-        for a, b in zip(points, points[1:]):
-            shape.slab(a, b, relief, corner_z, hues["white"])
+    shape.slab((front - CORNER, -hw), (front, -hw + CORNER), relief, corner_z, hues["white"])
+    shape.slab((front, hw - CORNER), (front - CORNER, hw), relief, corner_z, hues["white"])
+    for a, b in spans((front - CORNER_LENGTH, front - CORNER), lines):
+        shape.slab((a, -hw), (b, -hw), relief, corner_z, hues["white"])
+        shape.slab((b, hw), (a, hw), relief, corner_z, hues["white"])
     line, gap = STRIPE_LINE
-    stripe_x = (rear + 0.1, front - CORNER_LENGTH - 0.1)
+    stripe_x = spans((rear + 0.1, front - CORNER_LENGTH - 0.1), lines)
     for side in (-1, 1):
         edge = (hw, hw + relief) if side > 0 else (-hw - relief, -hw)
-        shape.box(stripe_x, edge, (z0 + STRIPE[0], z0 + STRIPE[0] + line), hues["white"])
-        shape.box(stripe_x, edge, (z0 + STRIPE[0] + line + gap, z0 + STRIPE[1]), hues["white"])
+        for x in stripe_x:
+            shape.box(x, edge, (z0 + STRIPE[0], z0 + STRIPE[0] + line), hues["white"])
+            shape.box(x, edge, (z0 + STRIPE[0] + line + gap, z0 + STRIPE[1]), hues["white"])
         # white arch flares over the front wheels, outboard of the cab side
         shape.arch(
             (p["frontAxleX"], radius),
@@ -380,7 +539,9 @@ def main():
     shape, glass = Shape(), Shape()
     shell(params, shape, hues["body"])
     front_fittings(params, shape, glass, hues)
-    livery(params, shape, hues)
+    lines = door_lines(params)
+    livery(params, shape, hues, lines)
+    doors(params, shape, hues, lines)
     roof(params, shape, hues)
     if params["style"] == "crew":
         tow_coupling(params, shape, hues)

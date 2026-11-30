@@ -14,7 +14,7 @@ import { createContactQuery } from '../sim/collision';
 import { dataFingerprint, type RunData } from '../sim/fingerprint';
 import type { RunIds } from '../sim/replay';
 import { trailerById, truckById } from '../vehicles/registry';
-import { resolveJaw, resolveRig } from '../vehicles/resolve';
+import { resolveCoupling, resolveRig } from '../vehicles/resolve';
 import { exerciseById, layouts } from './registry';
 import { resolveLayout } from './resolve-layout';
 
@@ -42,13 +42,26 @@ export function resolveRun(ids: RunIds): ResolvedRun {
   const bend = trailer === null ? undefined : exercise?.startArticulation;
   const parked = exercise?.parkedTrailer;
   if (parked !== undefined && trailer === null) throw new Error('a coupling run has a trailer');
-  const jaw = parked === undefined ? undefined : resolveJaw(truck);
+  const jaw =
+    parked === undefined || trailer === null ? undefined : resolveCoupling(truck, trailer);
   let start: StartState =
     bend === undefined
       ? { truck: pose }
       : { truck: pose, couplingAngle: bend.coupling, turntableAngle: bend.turntable };
-  if (parked !== undefined && jaw !== undefined)
-    start = { ...start, parked: { trailer: parked, jaw } };
+  const procedure = exercise?.procedure;
+  if (parked !== undefined && jaw !== undefined) {
+    start = {
+      ...start,
+      parked:
+        procedure === undefined
+          ? { trailer: parked, jaw }
+          : {
+              trailer: { ...parked, eyeHeight: jaw.height - procedure.eyeLow },
+              jaw,
+              jawOpen: false,
+            },
+    };
+  }
   // Driver runs hash exactly the driver thresholds, so their stored runs keep their fingerprints.
   let scoring: RunData['scoring'] =
     ids.role === 'einweiser'

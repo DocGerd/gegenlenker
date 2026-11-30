@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { TRAILER_IDS, TRUCK_IDS } from '../../src/contracts/vehicle';
 import type { bodyShellParams } from '../../src/render/body-dims';
 import type { cabShellParams } from '../../src/render/cab-dims';
+import type { CouplingShellParams } from '../../src/render/coupling-dims';
 import type {
   bodyLampParams,
   cabLampParams,
@@ -105,6 +106,28 @@ describe.skipIf(!python)('trailer_shell.py geometry checks', () => {
     expect(run(short)).toMatch(/lamp tail-\d-\w+ has no surface/);
   });
 
+  it('refuse mudguards with no room between the tyres and the deck', () => {
+    const tall = { ...trailerParams('hueffermann-hpa-24-81-l'), wheelRadius: 0.55 };
+    expect(run(tall)).toMatch(/no room for the mudguards/);
+  });
+
+  it('refuse a drawbar head that reaches back to the hinge', () => {
+    const eye = { ...krone.drawbar.eye, shank: krone.dolly.eyeX - krone.dolly.kink };
+    expect(run({ ...krone, drawbar: { ...krone.drawbar, eye } })).toMatch(/reaches back/);
+  });
+
+  it('refuse a Haltefeder wider than the gap between the knuckles', () => {
+    const [, ...rest] = krone.drawbar.spring;
+    const drawbar = { ...krone.drawbar, spring: [0.2, ...rest] };
+    expect(run({ ...krone, drawbar })).toMatch(/Haltefeder does not fit/);
+  });
+
+  it('refuse a Haltefeder coil that rises above the plate behind the hinge', () => {
+    const [length, , wire, turns] = krone.drawbar.spring;
+    const drawbar = { ...krone.drawbar, spring: [length, 0.06, wire, turns] };
+    expect(run({ ...krone, drawbar })).toMatch(/rises into the trailer's swing/);
+  });
+
   it('refuse a lafette marker lens off the side guard', () => {
     expect(run({ ...krone, lenses: raise(krone.lenses, 'side-marker-0-left', 0.3) })).toMatch(
       /lamp side-marker-0-left has no surface/,
@@ -151,6 +174,11 @@ describe.skipIf(!python)('body_shell.py geometry checks', () => {
     expect(body(band)).toMatch(/crosses the side marking band/);
   });
 
+  it('refuse tarp bows that overlap on a short body', () => {
+    const man = bodyParams('man-le-18-280');
+    expect(body({ ...man, bodyFront: man.rearX + 0.6 })).toMatch(/tarp bows overlap/);
+  });
+
   it('refuse a stripe that does not fit on the drop sides', () => {
     if (arocs.tipper === undefined) throw new Error('the Arocs has no tipper');
     const high = { ...arocs, tipper: { ...arocs.tipper, stripe: [1.85, 1.95] } };
@@ -189,5 +217,31 @@ describe.skipIf(!python)('cab_shell.py geometry checks', () => {
       wideLeft: back(mirrors.wideLeft),
     };
     expect(cab({ ...arocs, mirrors: moved })).toMatch(/the mirrorLeft arms miss the A-pillar/);
+  });
+});
+
+describe.skipIf(!python)('coupling_shell.py geometry checks', () => {
+  const coupling = (params: CouplingShellParams): string => runScript('coupling_shell.py', params);
+  const committed = assetByKey('coupling').build() as unknown as CouplingShellParams;
+
+  it('pass the committed params', () => {
+    expect(coupling(committed)).toMatch(/passes$/);
+  });
+
+  it('refuse a bolt whose lift leaves it in the eye', () => {
+    const bolt = { ...committed.bolt, lift: 0.05 };
+    expect(coupling({ ...committed, bolt })).toMatch(
+      /the lifted bolt does not clear the eye's slot/,
+    );
+  });
+
+  it('refuse a lever that rises above the frame top', () => {
+    const lever = { ...committed.lever, arm: [0.12, 0.009] };
+    expect(coupling({ ...committed, lever })).toMatch(/lever rises above the frame top/);
+  });
+
+  it('refuse a funnel wider than the rails leave room for', () => {
+    const mouth = { ...committed.mouth, width: 0.72 };
+    expect(coupling({ ...committed, mouth })).toMatch(/housing reaches past the rails/);
   });
 });

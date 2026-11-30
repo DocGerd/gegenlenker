@@ -4,6 +4,7 @@ import type { Layout, LayoutId } from '../contracts/layout';
 import { coupling } from './exercises/coupling';
 import { couplingAngled } from './exercises/coupling-angled';
 import { couplingOffcentre } from './exercises/coupling-offcentre';
+import { couplingProcedure } from './exercises/coupling-procedure';
 import { dockRamp } from './exercises/dock-ramp';
 import { reverseBay } from './exercises/reverse-bay';
 import { reverseCorner } from './exercises/reverse-corner';
@@ -21,6 +22,7 @@ const byId: Readonly<Record<ExerciseId, ExerciseDefinition>> = {
   coupling,
   'coupling-offcentre': couplingOffcentre,
   'coupling-angled': couplingAngled,
+  'coupling-procedure': couplingProcedure,
   'dock-ramp': dockRamp,
   slalom,
 };

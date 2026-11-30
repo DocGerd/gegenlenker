@@ -153,8 +153,16 @@ test('collapsed panels stay collapsed in the next run', async ({ page }) => {
   await start(page, sizes[0] as (typeof sizes)[number]);
   await page.getByRole('button', { name: en.panelAids, exact: true }).click();
   await expect(page.locator('[data-hud="aids"]')).toBeHidden();
-  await page.reload();
-  await startExercise(page, en, 'straight-reverse');
-  await expect(page.locator('[data-hud="aids"]')).toBeHidden();
-  await expect(page.locator('[data-hud="gauges"]')).toBeVisible();
+  // A reload would rerun `startPinnedDrive`'s init script, which overwrites the saved settings: use
+  // a second page of the context, which shares the storage and has no such script.
+  const next = await page.context().newPage();
+  await next.goto('./');
+  await startExercise(next, en, 'straight-reverse');
+  // Gone and hidden look alike before the HUD mounts: wait for its toggle, which only a mounted HUD has.
+  await expect(next.getByRole('button', { name: en.panelAids, exact: true })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await expect(next.locator('[data-hud="aids"]')).toBeHidden();
+  await expect(next.locator('[data-hud="gauges"]')).toBeVisible();
 });

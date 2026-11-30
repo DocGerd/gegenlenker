@@ -35,8 +35,16 @@ export type TruckSpec = {
   readonly frontTrack: Param;
   readonly rearTrack: Param;
   readonly couplingOffset: Param; // rear axle → coupling pin, rearward
-  /** How far off the jaw's axis, either side, and at what angle to it the drawbar eye still couples. */
-  readonly jaw: { readonly catchWidth: Param; readonly catchAngle: Param };
+  /** The automatic coupling: funnel mouth, its lip to the pin, the angle cap and the jaw height. */
+  readonly coupling: {
+    readonly mouthWidth: Param;
+    readonly mouthHeight: Param;
+    readonly mouthToPin: Param; // funnel lip → pin, along the jaw
+    readonly catchAngle: Param;
+    readonly friction: Param; // μ of the greased jaw wall on the eye; its angle atan(μ) is the margin inside the wall's limit
+    readonly pinPlay: Param; // radial play of the pin in the drawbar eye's bore
+    readonly height: Param; // jaw centre above the road
+  };
   readonly turningRadius: Param; // outer front wheel, full lock
   readonly frameTop: Param; // chassis top and floor of cab and body, above the road
   readonly bodyTop: Param; // load body top above the road
@@ -77,6 +85,14 @@ export type TrailerSpec = {
   readonly name: string;
   readonly body: TrailerBody;
   readonly drawbar: Param; // eye → turntable centre
+  /** The drawbar eye (ISO 8755 / DIN 74054). */
+  readonly eye: {
+    readonly bore: Param;
+    readonly thickness: Param;
+    readonly width: Param; // across the eye ring
+    readonly heightRange: Param; // vertical adjustment of the drawbar, ± about its rest height
+    readonly shank: Param; // drawbar tip behind the eye that enters the funnel
+  };
   readonly wheelbase: Param; // turntable → effective rear axle
   readonly rearAxleCount: Param;
   readonly rearAxleSpacing?: Param;

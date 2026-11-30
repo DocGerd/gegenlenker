@@ -57,7 +57,7 @@ export function bakedPixels(run: Run, key: string, size: number, root: string): 
   const recordFile = join(root, KIT_BAKE_DIR, `${key}.json`);
   if (!existsSync(rgbaFile) || !existsSync(recordFile)) {
     throw new Error(
-      `${key}: no bake in ${KIT_BAKE_DIR}; run ${run.script} through the blender MCP with OUT_PATH in that directory`,
+      `${key}: no bake in ${KIT_BAKE_DIR}; run pnpm glb:build ${run.key} (or ${run.script} through the blender MCP with OUT_PATH in that directory)`,
     );
   }
   const record = JSON.parse(readFileSync(recordFile, 'utf8')) as BakeRecord;

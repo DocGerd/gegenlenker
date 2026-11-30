@@ -1,5 +1,59 @@
 [
   {
+    "version": "1.7.0",
+    "date": "2026-11-30",
+    "entries": [
+      {
+        "id": "651.changed",
+        "category": "changed",
+        "prs": [651],
+        "en": "Coupling works like a real automatic coupling: its funnel catches a drawbar eye that arrives off-centre or at an angle and guides it onto the pin, swinging the drawbar; an eye too high or too low, or a closed coupling, stops the truck with its own message; and a hard coupling is judged on the speed along the drawbar."
+      },
+      {
+        "id": "656.changed",
+        "category": "changed",
+        "prs": [656],
+        "en": "The trailer's drawbar is drawn in more detail, with its hinge, drawbar eye, shank and spring."
+      },
+      {
+        "id": "657.added",
+        "category": "added",
+        "prs": [657],
+        "en": "A new exercise, \"Couple step by step\", walks through the coupling as in the yard: open the coupling, set the drawbar eye's height, check the indicator pin, connect the lines and uncouple, each with U or the coupling button; the other coupling exercises offer the checks too, and the result counts any skipped before towing off, while in \"Couple step by step\" a skipped check or connect ends the run as soon as the truck tows off."
+      },
+      {
+        "id": "658.added",
+        "category": "added",
+        "prs": [658],
+        "en": "The truck's coupling now looks like a real automatic bolt coupling in the 3D views, with its funnel, bolt and hand lever, and the bolt and lever show whether the jaw is open; it needs the Balanced or High graphics setting."
+      },
+      {
+        "id": "669.changed",
+        "category": "changed",
+        "prs": [669],
+        "en": "The MAN tarp body shows bow ridges, hem straps with buckles, a laced rear flap and tailgate hinges and latches in the mirrors and outside view."
+      },
+      {
+        "id": "671.changed",
+        "category": "changed",
+        "prs": [671],
+        "en": "Both trailers show black mudguards over the rear tyres, a turntable ring and brake cylinders on the dolly, and the swap-body trailer shows I-beam rails, container locks, air tanks and brake cylinders."
+      },
+      {
+        "id": "673.changed",
+        "category": "changed",
+        "prs": [673],
+        "en": "Both truck cabs show door shut lines and handles, black window surrounds, wipers and black headlamp bezels in the mirrors and the outside view."
+      },
+      {
+        "id": "676.changed",
+        "category": "changed",
+        "prs": [676],
+        "en": "On the High preset the cockpit dash shows dials, vents and a glovebox, and looking around shows a passenger seat, door cards with armrests and, in the MAN, a crew bench."
+      }
+    ]
+  },
+  {
     "version": "1.6.0",
     "date": "2026-11-28",
     "entries": [

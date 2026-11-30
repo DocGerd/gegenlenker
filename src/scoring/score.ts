@@ -9,6 +9,7 @@ import type { LightingMode } from '../contracts/render';
 import type { ControlVector, SimSnapshot } from '../contracts/sim';
 import type { TrailerId, TruckId } from '../contracts/vehicle';
 import { wrapAngle } from '../sim/angle';
+import { NO_FAULTS, skippedAny } from '../sim/checklist';
 import { DT } from '../sim/constants';
 
 export const WAYPOINT_RADIUS = 3; // m, truck rear axle to waypoint
@@ -56,7 +57,8 @@ function stoppedInTarget(s: SimSnapshot, exercise: ExerciseDefinition): boolean 
  * `away`: no cue (turn point pending or far from the target); `outside`: near the target but beyond a tolerance;
  * `inside`: stopping now ends the run, or in a coupling run leaves the trailer there to uncouple. A coupling
  * run cues only once coupled, and again once the truck has driven away from the uncoupled trailer; guided
- * by the Einweiser, only while coupled, and stopping coupled inside ends it.
+ * by the Einweiser, only while coupled, and stopping coupled inside ends it. A procedure run that skipped a
+ * step can no longer reach the target: it ends at tow-off (`RunTracker.ended`) and cues nothing.
  */
 export type GoalState = 'away' | 'outside' | 'inside';
 
@@ -70,6 +72,8 @@ export type GoalCue = {
 
 export type RunTracker = {
   update(s: SimSnapshot): boolean;
+  /** The run is over short of the target: a driver's procedure run towed off with a walk-round step skipped. */
+  ended(s: SimSnapshot): boolean;
   goal(s: SimSnapshot): GoalState;
   goalCue(s: SimSnapshot): GoalCue;
   waypointVisited(): boolean;
@@ -82,14 +86,20 @@ export function leftTrailer(s: SimSnapshot): boolean {
   return Math.hypot(s.coupling.x - hitch.eye.x, s.coupling.y - hitch.eye.y) >= DRIVE_AWAY;
 }
 
-/** The Einweiser guides a coupling run's trailer into the target coupled: there is no uncoupling to call. */
+/**
+ * The Einweiser guides a coupling run's trailer into the target coupled: there is no uncoupling to call. A
+ * driver's procedure run reaches it only with no walk-round step skipped.
+ */
 export function createRunTracker(exercise: ExerciseDefinition, role: Role = 'driver'): RunTracker {
   const waypoint = exercise.waypoint;
   let waypointVisited = waypoint === null;
   const couples = exercise.parkedTrailer !== undefined;
   const tows = couples && role === 'einweiser';
+  const strict = couples && !tows && exercise.procedure !== undefined;
   const coupled = (s: SimSnapshot): boolean => s.hitch?.coupled === true;
-  const left = (s: SimSnapshot): boolean => !couples || (tows ? coupled(s) : leftTrailer(s));
+  const skipped = (s: SimSnapshot): boolean => strict && skippedAny(s.hitch?.faults ?? NO_FAULTS);
+  const left = (s: SimSnapshot): boolean =>
+    !couples || (tows ? coupled(s) : leftTrailer(s) && !skipped(s));
   const cue = (s: SimSnapshot): GoalCue => {
     const error = targetError(s, exercise.target);
     const ok = withinTolerance(error, exercise.tolerances);
@@ -100,6 +110,7 @@ export function createRunTracker(exercise: ExerciseDefinition, role: Role = 'dri
       couples &&
       (hitch === undefined ||
         hitch.couplingSpeed === null ||
+        skipped(s) ||
         (tows ? !hitch.coupled : !hitch.coupled && ok.position && ok.angle && !leftTrailer(s)));
     if (waypointVisited && !waiting) {
       if (ok.position && ok.angle) state = 'inside';
@@ -118,6 +129,7 @@ export function createRunTracker(exercise: ExerciseDefinition, role: Role = 'dri
       }
       return waypointVisited && left(s) && stoppedInTarget(s, exercise);
     },
+    ended: skipped,
     goal: (s) => cue(s).state,
     goalCue: cue,
     waypointVisited: () => waypointVisited,
@@ -162,6 +174,12 @@ export function runResult(
     time: s.time - startTime,
     ...(exercise.parkedTrailer === undefined
       ? {}
-      : { coupling: { speed: s.hitch?.couplingSpeed ?? null, left: leftTrailer(s) } }),
+      : {
+          coupling: {
+            speed: s.hitch?.couplingSpeed ?? null,
+            left: leftTrailer(s),
+            faults: s.hitch?.faults ?? NO_FAULTS,
+          },
+        }),
   };
 }

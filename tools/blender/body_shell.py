@@ -10,8 +10,10 @@ One vertex-coloured mesh, "body", in the sim body frame (blender_common.py). Liv
 lettering, emblems or maker logos. Kinds: "tipper" (three-way tipper body: low drop sides with
 horizontal profiles, a taller headboard, a tailgate hung from a top hinge bar with a red contour, a
 ladder at a rear corner, on a black subframe over black mudguards; an aluminium box and a tank on the
-chassis) and "tarp" (flatbed with drop sides under a boxy tarpaulin, rear corner posts with warning
-stripes, white half wings over single tyres; a tank, battery box and spare wheel on the chassis).
+chassis) and "tarp" (flatbed with drop sides under a boxy tarpaulin that sags between its bows, a strap
+and buckle at each hem hook, a laced and strapped rear flap over a tailgate on hinges with latches,
+rear corner posts with warning stripes, white half wings over single tyres; a tank, battery box and
+spare wheel on the chassis).
 `rearTyres` gives the tyres each mudguard covers.
 
 The shell stays inside the procedural body's footprint and out of the bands the procedural detail
@@ -22,6 +24,7 @@ sit on.
 Tested Blender version: 5.3.0 (bpy.app.version_string is printed and recorded in the manifest).
 """
 
+import math
 import os
 import runpy
 
@@ -69,6 +72,15 @@ LACING = (0.04, 0.12)  # rope lacing at the tarp's front edges: dash height and 
 POST_TARP = (0.1, 0.1)  # rear corner posts: depth, width
 POST_BELOW_TOP = 0.3  # posts stop under the stalk lamps at the rear top corners
 WARNING = 0.1  # red and white warning stripes on the posts, measured upright
+BOW_PITCH = 0.8
+BOW_SAG = 0.015  # between the bows the tarp sags in this far; at a bow it has the full section
+BOW_RAMP = 0.1  # from a bow's full section down to the sag
+BOW_PLATEAU = (0.02, 0.04, 0.14)  # full-section half width at a bow; at the rear end; at the front, under the work lamps
+STRAP = (0.035, 0.16, 0.006)  # hem straps: width, rise above the hem, thickness
+BUCKLE = (0.055, 0.04, 0.014)  # width, height, how far it stands off the tarp
+FLAP_INSET = 0.06  # the rear flap's edges stay this far inboard of the corner posts
+FLAP_STRAPS = 0.5  # rear flap straps, either side of the centreline
+HINGES = (0.0, 0.75)  # tailgate hinges, either side of the centreline
 
 
 def mirror(side, a, b):
@@ -264,7 +276,7 @@ def tarp(p, shape, hues):
     shape.box((post_x[0], post_x[0] + 0.05), (-hw + width, hw - width), (z0, deck), body)
     wt = hw - TARP_INSET
     z1 = TARP_TOP - TARP_SHOULDER
-    section = [
+    full = [
         (-wt, deck),
         (wt, deck),
         (wt, z1),
@@ -272,28 +284,180 @@ def tarp(p, shape, hues):
         (-wt + TARP_CROWN, TARP_TOP),
         (-wt, z1),
     ]
+    # the sagging tarp between the bows; the bows stand out of it to the full section
+    section = offset_section(full, -BOW_SAG)
     shape.prism(section, rear + 0.02, front, body, frame="yz")
+    mid = (post_x[1] + front) / 2
+    half = (front - post_x[1]) / 2
+    n = max(1, round(half / BOW_PITCH))
+    bows = [(rear + 0.02, BOW_PLATEAU[1])]
+    bows += [(mid + half * k / n, BOW_PLATEAU[0]) for k in range(1 - n, n)]
+    bows += [(front, BOW_PLATEAU[2])]
+    reaches = [(max(rear + 0.02, x - w - BOW_RAMP), min(front, x + w + BOW_RAMP)) for x, w in bows]
+    if any(a[1] > b[0] for a, b in zip(reaches, reaches[1:])):
+        raise ValueError("the tarp bows overlap")
+    for bow in bows:
+        bow_hoop(shape, full, bow, (rear + 0.02, front), body)
+
+    def skin(x):
+        return max([-BOW_SAG] + [bow_offset(x, b)[0] for b in bows])
+
     stripe_top = deck - DROP_STRIPE[1]
     stripe_z = (stripe_top - DROP_STRIPE[0], stripe_top)
-    mid = (post_x[1] + front) / 2
     hook_w, pitch, reach = HOOK
     dash, step = LACING
+    strap_w, rise, thick = STRAP
+    buckle_w, buckle_h, buckle_off = BUCKLE
     for side in (-1, 1):
         outer = mirror(side, hw, hw + relief)
         shape.box((post_x[1] + 0.05, mid - STAKE / 2), outer, stripe_z, white)
         shape.box((mid + STAKE / 2, front - 0.05), outer, stripe_z, white)
         shape.box((mid - STAKE / 2, mid + STAKE / 2), outer, (z0, deck), body)
-        shape.box((post_x[1], front), mirror(side, wt, wt + relief), (deck, deck + HEM), black)
+        shape.box((post_x[1], front), mirror(side, wt - BOW_SAG, wt + relief), (deck, deck + HEM), black)
         count = int((front - post_x[1] - 0.2) / pitch)
         for i in range(count + 1):
             x = post_x[1] + 0.1 + (front - post_x[1] - 0.2) * i / count
             if abs(x - mid) < STAKE:
                 continue
             shape.box((x - hook_w / 2, x + hook_w / 2), mirror(side, hw, hw + relief / 2), (deck - reach, deck), black)
+            # a strap from the hook up over the hem onto the tarp, with its buckle
+            shape.box((x - strap_w / 2, x + strap_w / 2), mirror(side, wt + relief, wt + relief + thick), (deck, deck + HEM), black)
+            face = wt + skin(x)
+            top = deck + HEM
+            shape.box((x - strap_w / 2, x + strap_w / 2), mirror(side, face - thick, face + thick), (top, top + rise), black)
+            lift = top + 0.03
+            shape.box((x - buckle_w / 2, x + buckle_w / 2), mirror(side, face - thick, face + buckle_off), (lift, lift + buckle_h), black)
         z = deck + HEM + step / 2
         while z + dash < z1 - 0.02:
             shape.box((front - 0.06, front - 0.02), mirror(side, wt, wt + relief), (z, z + dash), black)
             z += step
+    rear_flap(p, shape, hues, (z1, deck))
+    tailgate_hardware(p, shape, black)
+
+
+def offset_section(poly, offset):
+    """The section with every edge but its foot (the first, along the deck) moved out by `offset`."""
+    normals = [edge_normal(poly[k], poly[(k + 1) % len(poly)]) for k in range(len(poly))]
+    shifts = [0.0] + [offset] * (len(poly) - 1)
+    out = []
+    for k, (y, z) in enumerate(poly):
+        (a, b), (c, d) = normals[k - 1], normals[k]
+        r0 = a * y + b * z + shifts[k - 1]
+        r1 = c * y + d * z + shifts[k]
+        det = a * d - b * c
+        out.append(((r0 * d - b * r1) / det, (a * r1 - r0 * c) / det))
+    return out
+
+
+def edge_normal(p, q):
+    """Outward unit normal of the edge p -> q of a counter-clockwise (y, z) polygon."""
+    dy, dz = q[0] - p[0], q[1] - p[1]
+    length = (dy * dy + dz * dz) ** 0.5
+    return (dz / length, -dy / length)
+
+
+def bow_offset(x, bow):
+    """The tarp's offset from its full section at x near a bow (0 on the bow, -BOW_SAG beyond its ramp), and its slope."""
+    centre, plateau = bow
+    u = (abs(x - centre) - plateau) / BOW_RAMP
+    if u <= 0:
+        return 0.0, 0.0
+    if u >= 1:
+        return -BOW_SAG, 0.0
+    sign = 1 if x > centre else -1
+    return -BOW_SAG * (1 - math.cos(math.pi * u)) / 2, -sign * BOW_SAG * math.pi / (2 * BOW_RAMP) * math.sin(math.pi * u)
+
+
+def bow_hoop(shape, full, bow, ends, colour):
+    """The tarp lifted over one bow, from the sagging tarp up to the full section and back; smooth
+    normals across x so the ridge shades round. Where the hoop ends at the tarp's end it gets a rim
+    face from the full section down to the sag. The foot along the deck stays hidden and is not drawn."""
+    centre, plateau = bow
+    lo, hi = max(ends[0], centre - plateau - BOW_RAMP), min(ends[1], centre + plateau + BOW_RAMP)
+    ramp = [plateau + BOW_RAMP * i / 4 for i in range(5)]
+    xs = sorted({round(min(hi, max(lo, centre + s * r)), 9) for r in ramp for s in (-1, 1)})
+    stations = [(x, *bow_offset(x, bow)) for x in xs]
+    normals = [edge_normal(full[k], full[(k + 1) % len(full)]) for k in range(len(full))]
+    for (xa, ga, sa), (xb, gb, sb) in zip(stations, stations[1:]):
+        pa, pb = offset_section(full, ga), offset_section(full, gb)
+        for k in range(1, len(full)):
+            j = (k + 1) % len(full)
+            ny, nz = normals[k]
+            corners = [(xa, *pa[k]), (xa, *pa[j]), (xb, *pb[j]), (xb, *pb[k])]
+            na, nb = unit((-sa, ny, nz)), unit((-sb, ny, nz))
+            add_face(shape, corners, colour, (0.0, ny, nz), [na, na, nb, nb])
+    sag = offset_section(full, -BOW_SAG)
+    for x, want in ((ends[0], -1.0), (ends[1], 1.0)):
+        if abs(x - (lo if want < 0 else hi)) > EPS:
+            continue
+        for k in range(1, len(full)):
+            j = (k + 1) % len(full)
+            add_face(shape, [(x, *full[k]), (x, *full[j]), (x, *sag[j]), (x, *sag[k])], colour, (want, 0.0, 0.0))
+
+
+def unit(v):
+    length = math.sqrt(sum(c * c for c in v))
+    return tuple(c / length for c in v)
+
+
+def add_face(shape, corners, colour, outward, normals=None):
+    """One planar convex face, wound to face `outward`; custom corner normals must lean the same way."""
+    n = [0.0, 0.0, 0.0]
+    for i, a in enumerate(corners):
+        b = corners[(i + 1) % len(corners)]
+        n[0] += (a[1] - b[1]) * (a[2] + b[2])
+        n[1] += (a[2] - b[2]) * (a[0] + b[0])
+        n[2] += (a[0] - b[0]) * (a[1] + b[1])
+    if sum(p * q for p, q in zip(n, outward)) < 0:
+        corners = corners[::-1]
+        normals = None if normals is None else normals[::-1]
+        n = [-c for c in n]
+    if normals is not None and any(sum(p * q for p, q in zip(n, c)) <= 0 for c in normals):
+        raise ValueError("a tarp normal leans against its face")
+    shape.add(corners, [tuple(range(len(corners)))], colour, None if normals is None else [normals])
+
+
+def rear_flap(p, shape, hues, z):
+    """The tarp's rear flap between the corner posts: a dark hem, zigzag lacing down both edges and two
+    straps with buckles down onto the tailgate. Everything stays within the 20 mm the tarp is set
+    forward of the rear face."""
+    hw, rear = p["width"] / 2, p["rearX"]
+    body, black = hues["body"], hues["black"]
+    z1, deck = z
+    edge = hw - POST_TARP[1] - FLAP_INSET
+    bottom, top = deck + 0.01, z1 - 0.06
+    shape.box((rear + 0.012, rear + 0.02), (-edge, edge), (bottom, top), body)
+    shape.box((rear + 0.008, rear + 0.012), (-edge, edge), (bottom, bottom + HEM), black)
+    dash, step = LACING
+    for side in (-1, 1):
+        inner, outer = edge - 0.03, edge + 0.02
+        zc, k = bottom + HEM + 0.02, 0
+        while zc + step / 2 + dash < top - 0.02:
+            a, b = (inner, outer) if k % 2 == 0 else (outer, inner)
+            poly = [(side * a, zc), (side * b, zc + step / 2), (side * b, zc + step / 2 + dash), (side * a, zc + dash)]
+            shape.prism(poly, rear + 0.007, rear + 0.012, black, frame="yz")
+            zc += step / 2
+            k += 1
+        y = side * FLAP_STRAPS
+        strap_w = STRAP[0]
+        shape.box((rear + 0.008, rear + 0.012), (y - strap_w / 2, y + strap_w / 2), (bottom + HEM, deck + 0.45), black)
+        shape.box((rear + 0.005, rear + 0.01), (y - strap_w / 2, y + strap_w / 2), (deck - 0.14, bottom), black)
+        shape.box((rear + 0.004, rear + 0.012), (y - BUCKLE[0] / 2, y + BUCKLE[0] / 2), (deck + 0.12, deck + 0.12 + BUCKLE[1]), black)
+        shape.box((rear + 0.003, rear + 0.01), (y - 0.04, y + 0.04), (deck - 0.17, deck - 0.13), black)
+
+
+def tailgate_hardware(p, shape, black):
+    """Hinges along the tailgate's foot and a latch at each top corner, on its rear face."""
+    hw, rear = p["width"] / 2, p["rearX"]
+    z0 = p["floorTop"]
+    deck = z0 + DROP_HEIGHT
+    for y in sorted({side * h for h in HINGES for side in (-1, 1)}):
+        shape.box((rear + 0.004, rear + 0.01), (y - 0.04, y + 0.04), (z0 + 0.015, z0 + 0.14), black)
+        shape.box((rear, rear + 0.01), (y - 0.05, y + 0.05), (z0, z0 + 0.03), black)
+    edge = hw - POST_TARP[1]
+    for side in (-1, 1):
+        shape.box((rear + 0.004, rear + 0.01), mirror(side, edge - 0.14, edge - 0.04), (deck - 0.14, deck - 0.05), black)
+        shape.box((rear, rear + 0.004), mirror(side, edge - 0.13, edge - 0.05), (deck - 0.11, deck - 0.09), black)
 
 
 def warning_stripes(shape, rear, side, y, z, hues):

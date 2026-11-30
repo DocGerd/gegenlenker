@@ -8,7 +8,14 @@ import {
 } from '../contracts/exercise';
 import { LAYOUT_IDS } from '../contracts/layout';
 import { DEFAULT_LIGHTING, LIGHTING_MODES } from '../contracts/render';
-import type { ControlVector, Gear, InputChange, Simulation, SimSnapshot } from '../contracts/sim';
+import {
+  HITCH_TASKS,
+  type ControlVector,
+  type Gear,
+  type InputChange,
+  type Simulation,
+  type SimSnapshot,
+} from '../contracts/sim';
 import { TRAILER_IDS, TRUCK_IDS } from '../contracts/vehicle';
 
 const GEARS: readonly Gear[] = ['P', 'R', 'N', 'D'];
@@ -30,14 +37,23 @@ const sameControl = (a: ControlVector, b: ControlVector): boolean =>
   a.lever === b.lever &&
   a.brake === b.brake &&
   a.gear === b.gear &&
-  a.uncouple === b.uncouple;
+  a.uncouple === b.uncouple &&
+  a.task === b.task;
 
-const copyControl = ({ steer, lever, brake, gear, uncouple }: ControlVector): ControlVector => ({
+const copyControl = ({
+  steer,
+  lever,
+  brake,
+  gear,
+  uncouple,
+  task,
+}: ControlVector): ControlVector => ({
   steer,
   lever,
   brake,
   gear,
   ...(uncouple === true ? { uncouple } : {}),
+  ...(task === undefined ? {} : { task }),
 });
 
 export function createInputRecorder(): InputRecorder {
@@ -52,7 +68,7 @@ export function createInputRecorder(): InputRecorder {
     },
     finish(meta, steps) {
       return {
-        version: 4,
+        version: 5,
         ...meta,
         steps: Math.min(steps, MAX_REPLAY_STEPS),
         changes: [...changes],
@@ -136,13 +152,22 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 
 const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-function parseControl(v: unknown): ControlVector | null {
+/** `tasks`: whether the log's version has the coupling's walk-round steps (5 on). */
+function parseControl(v: unknown, tasks: boolean): ControlVector | null {
   if (!isRecord(v)) return null;
-  const { steer, lever, brake, gear, uncouple } = v;
+  const { steer, lever, brake, gear, uncouple, task } = v;
   if (!isFiniteNumber(steer) || !isFiniteNumber(lever)) return null;
   if (typeof brake !== 'boolean' || !isMember(GEARS, gear)) return null;
   if (uncouple !== undefined && uncouple !== true) return null;
-  return { steer, lever, brake, gear, ...(uncouple === true ? { uncouple } : {}) };
+  if (task !== undefined && !(tasks && isMember(HITCH_TASKS, task))) return null;
+  return {
+    steer,
+    lever,
+    brake,
+    gear,
+    ...(uncouple === true ? { uncouple } : {}),
+    ...(task === undefined ? {} : { task }),
+  };
 }
 
 /** Null unless `items` is an array of entries with strictly increasing steps, each accepted by `parse`. */
@@ -202,12 +227,13 @@ export function parseInputLog(
   } catch {
     return null;
   }
-  if (!isRecord(data) || ![1, 2, 3, 4].includes(data.version as number)) return null;
-  const { layoutId, exerciseId, truckId, steps, changes } = data;
+  if (!isRecord(data) || ![1, 2, 3, 4, 5].includes(data.version as number)) return null;
+  const { version, layoutId, exerciseId, truckId, steps, changes } = data;
   const trailerId =
     data.trailerId === null || isMember(TRAILER_IDS, data.trailerId) ? data.trailerId : undefined;
+  const roles = version === 4 || version === 5;
   // Versions 1 to 3 predate roles: every such run was driven.
-  const role = data.version === 4 ? data.role : 'driver';
+  const role = roles ? data.role : 'driver';
   if (!isMember(ROLES, role)) return null;
   const einweiser = role === 'einweiser' ? parseTrack(data.einweiser) : undefined;
   if (einweiser === null || (role === 'driver' && data.einweiser !== undefined)) return null;
@@ -218,8 +244,8 @@ export function parseInputLog(
   const mirrorsOnly = data.version === 1 || data.version === 2 ? false : data.mirrorsOnly;
   if (typeof mirrorsOnly !== 'boolean') return null;
   if (!isMember(LAYOUT_IDS, layoutId) || !isMember(TRUCK_IDS, truckId)) return null;
-  // solo (no trailer) is a v4 run only
-  const soloRefused = trailerId === null && data.version !== 4;
+  // solo (no trailer) is a run from version 4 on
+  const soloRefused = trailerId === null && !roles;
   if (trailerId === undefined || soloRefused || !isStep(steps)) return null;
   if (exerciseId !== null && !isMember(EXERCISE_IDS, exerciseId)) return null;
   let expected: string;
@@ -231,12 +257,12 @@ export function parseInputLog(
   }
   if (data.fingerprint !== expected) return null;
   const parsed = parseSteps(changes, (change, step): InputChange | null => {
-    const control = parseControl(change.control);
+    const control = parseControl(change.control, version === 5);
     return control === null ? null : { step, control };
   });
   if (parsed === null) return null;
   return {
-    version: 4,
+    version: 5,
     role,
     ...(einweiser === undefined ? {} : { einweiser }),
     layoutId,

@@ -54,6 +54,29 @@ const COUPLING_LOG = {
   ],
 } as const;
 
+// As version 5 writes it: opens the coupling and sets the eye height, couples, checks the pin and connects,
+// then tows the trailer into the target, uncouples there and drives away.
+const PROCEDURE_LOG = {
+  version: 5,
+  role: 'driver',
+  lighting: 'day',
+  mirrorsOnly: false,
+  steps: 4330,
+  changes: [
+    { step: 0, control: { ...ctl({ brake: true }), task: 'open' } },
+    { step: 1, control: { ...ctl({ brake: true }), task: 'height' } },
+    { step: 2, control: ctl({ lever: 0.2, gear: 'R' }) },
+    { step: 1600, control: ctl({ brake: true }) },
+    { step: 1620, control: { ...ctl({ brake: true }), task: 'check' } },
+    { step: 1621, control: { ...ctl({ brake: true }), task: 'connect' } },
+    { step: 1622, control: ctl({ lever: 0.5 }) },
+    { step: 3322, control: ctl({ brake: true }) },
+    { step: 3422, control: { ...ctl({ brake: true }), uncouple: true } },
+    { step: 3423, control: ctl({ lever: 0.4 }) },
+    { step: 4042, control: ctl({ brake: true }) },
+  ],
+} as const;
+
 const fnv = (text: string): string => {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
@@ -65,7 +88,7 @@ const fnv = (text: string): string => {
 
 function pinned(
   layoutId: 'depot' | 'logistics',
-  exerciseId: 'slalom' | 'reverse-bay' | 'coupling',
+  exerciseId: 'slalom' | 'reverse-bay' | 'coupling' | 'coupling-procedure',
   trailerId: TrailerId | null = 'krone-azw-18',
   fixed: object = FIXED_LOG,
 ) {
@@ -134,7 +157,15 @@ describe('run behaviour pin', () => {
   it('depot coupling', () => {
     expect(pinned('depot', 'coupling', 'krone-azw-18', COUPLING_LOG)).toEqual({
       SIM_REVISION: 2,
-      digest: '32e6fe84',
+      digest: '7b1b006c',
+    });
+  });
+
+  // reached: no step skipped
+  it('depot coupling procedure', () => {
+    expect(pinned('depot', 'coupling-procedure', 'krone-azw-18', PROCEDURE_LOG)).toEqual({
+      SIM_REVISION: 2,
+      digest: '1d7faa61',
     });
   });
 });
@@ -282,7 +313,7 @@ describe('Einweiser run pin', () => {
   // A change here without an EINWEISER_REVISION bump keeps stored Einweiser runs that would replay with other faults.
   it('depot', () => {
     expect(pinnedEinweiser('depot', 'slalom')).toEqual({
-      EINWEISER_REVISION: 4,
+      EINWEISER_REVISION: 5,
       digest: '4d55ab0a',
       result: {
         runOver: false,
@@ -302,7 +333,7 @@ describe('Einweiser run pin', () => {
 
   it('logistics', () => {
     expect(pinnedEinweiser('logistics', 'reverse-bay')).toEqual({
-      EINWEISER_REVISION: 4,
+      EINWEISER_REVISION: 5,
       digest: 'a29c260e',
       result: {
         runOver: false,
@@ -325,7 +356,7 @@ describe('Einweiser run pin', () => {
     expect(
       pinnedEinweiser('depot', 'coupling', 'krone-azw-18', COUPLING_EINWEISER_LOG, COUPLING_TRACK),
     ).toEqual({
-      EINWEISER_REVISION: 4,
+      EINWEISER_REVISION: 5,
       digest: 'd83f2daa',
       result: {
         runOver: false,
@@ -338,6 +369,7 @@ describe('Einweiser run pin', () => {
           lateHalt: 0,
           noAchtung: 0,
         },
+        inPathCoupling: 0,
         walkedBackwards: true,
       },
     });
@@ -345,7 +377,7 @@ describe('Einweiser run pin', () => {
 
   it('logistics solo', () => {
     expect(pinnedEinweiser('logistics', 'reverse-bay', null)).toEqual({
-      EINWEISER_REVISION: 4,
+      EINWEISER_REVISION: 5,
       digest: 'f5a56a86',
       result: {
         runOver: false,

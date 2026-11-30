@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TRUCK_IDS } from '../contracts/vehicle';
-import { truckAnchors } from '../vehicles/anchors';
+import { sharedJawHeight, trailerAnchors, truckAnchors } from '../vehicles/anchors';
 import { trailers, truckById, trucks } from '../vehicles/registry';
 import { TARP_TOP, TIPPER_WALL_TOP } from './body-dims';
 import { CAB_HEIGHT, cabShellParams, FRAME_TOP, metres } from './cab-dims';
@@ -30,6 +30,11 @@ describe('vehicle height Params against the render model', () => {
     expect(metres(spec.frameTop)).toBe(FRAME_TOP);
     const kind = TRUCK_LOOKS[spec.id].body.kind;
     expect(metres(spec.bodyTop)).toBe(kind === 'tarp' ? TARP_TOP : TIPPER_WALL_TOP);
+  });
+
+  it.each(trucks)('$id: the jaw stands where the trailer models hold the drawbar eye', (spec) => {
+    expect(truckAnchors(spec).coupling.z).toBe(sharedJawHeight());
+    for (const trailer of trailers) expect(trailerAnchors(trailer).eye.z).toBe(sharedJawHeight());
   });
 
   it.each(trailers)('$id: a swap body is as tall as drawn', (spec) => {

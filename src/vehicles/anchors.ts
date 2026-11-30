@@ -5,10 +5,17 @@ import type {
   TruckSpec,
   Vec3,
 } from '../contracts/vehicle';
-
-export const COUPLING_HEIGHT = 0.9;
+import { trucks } from './registry';
 
 const m = (mm: number): number => mm / 1000;
+
+/** The jaw height every truck shares: where a trailer drawn without its truck holds the drawbar eye. */
+export function sharedJawHeight(): number {
+  const [first, ...rest] = trucks.map((t) => t.coupling.height.value);
+  if (first === undefined || rest.some((h) => h !== first))
+    throw new Error('the trucks share one jaw height');
+  return m(first);
+}
 
 export function truckAnchors(spec: TruckSpec): TruckAnchors {
   const L = m(spec.wheelbase.value);
@@ -20,7 +27,7 @@ export function truckAnchors(spec: TruckSpec): TruckAnchors {
   return {
     rearAxle: { x: 0, y: 0, z: 0 },
     frontAxle: { x: L, y: 0, z: 0 },
-    coupling: { x: -m(spec.couplingOffset.value), y: 0, z: COUPLING_HEIGHT },
+    coupling: { x: -m(spec.couplingOffset.value), y: 0, z: m(spec.coupling.height.value) },
     frontX: F,
     rearX: -m(spec.rearOverhang.value),
     eye: {
@@ -35,7 +42,8 @@ export function truckAnchors(spec: TruckSpec): TruckAnchors {
   };
 }
 
-export function trailerAnchors(spec: TrailerSpec): TrailerAnchors {
+/** `eyeHeight`: the drawbar eye above the road, as the hitch holds it. */
+export function trailerAnchors(spec: TrailerSpec, eyeHeight = sharedJawHeight()): TrailerAnchors {
   const wheelbase = m(spec.wheelbase.value);
   let rearAxles: Vec3[];
   if (spec.rearAxleCount.value === 1) {
@@ -50,7 +58,7 @@ export function trailerAnchors(spec: TrailerSpec): TrailerAnchors {
     throw new Error(`Unsupported rear axle configuration for trailer ${spec.id}`);
   }
   return {
-    eye: { x: m(spec.drawbar.value), y: 0, z: COUPLING_HEIGHT },
+    eye: { x: m(spec.drawbar.value), y: 0, z: eyeHeight },
     frontAxle: { x: 0, y: 0, z: 0 },
     turntable: { x: wheelbase, y: 0, z: 0 },
     rearAxles,

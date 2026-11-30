@@ -819,7 +819,7 @@ function scripted(world: World, planned: readonly Leg[]) {
     if (straightHere === null) return false;
     const pose = { ...c, heading: facing(s, c) };
     // he must be able to steer the leg from here too
-    const side = steering ? (hasTrailer(p) ? 'lenkenLinks' : null) : 'links';
+    const side = steering ? 'lenkenLinks' : 'links';
     if (sideless(s, at, pose, side)) return false;
     const occ = local(s, c);
     const signs: SignId[] = [straightHere, 'halt'];
@@ -849,8 +849,9 @@ function scripted(world: World, planned: readonly Leg[]) {
     nearest(l.path, leadingEnd(s, l.gear), idx, 400);
   /**
    * The vehicle from `s` while he signals from `at`: `shown` (the sign up, `age` steps old) is read
-   * when due, then a rough follower steers it along the path (turn signs read at once) until `halt`
-   * steps, when Halt goes up; `each` sees every step and may end it.
+   * when due, then a rough follower steers it along the path (turn signs read at once, but the wheel
+   * signs of a reverse with a trailer once shown long enough) until `halt` steps, when Halt goes up;
+   * `each` sees every step and may end it.
    */
   function follow(
     s: SimSnapshot,
@@ -924,8 +925,13 @@ function scripted(world: World, planned: readonly Leg[]) {
             const want = err > 0.04 && sided ? -1 : err < -0.04 && sided ? 1 : 0;
             next = want === 0 ? S0 : want > 0 ? left : right;
           }
-          if (next !== read) reading = { kind: 'recognised', sign: next, station: at };
-          read = next;
+          if (art !== null && tracked(l) && next !== null && next !== read) {
+            wanted = next;
+            due = k + Math.round(recognitionTime(next) / DT) - 1;
+          } else {
+            if (next !== read) reading = { kind: 'recognised', sign: next, station: at };
+            read = next;
+          }
         }
       }
       stepModel(p, m, reading, pose);
@@ -945,13 +951,32 @@ function scripted(world: World, planned: readonly Leg[]) {
   };
   /** Spots whose last cycle gained next to nothing: tried again only on the next leg. */
   const spent = new Set<string>();
+  /** The obstacles reaching within 30 m of the truck, by extent: a kerb's centre can lie far off. */
+  const contactsNear = (s: SimSnapshot): ContactQuery =>
+    createContactQuery(
+      obstacles.filter(
+        ({ obb }) =>
+          Math.hypot(obb.cx - s.truck.x, obb.cy - s.truck.y) -
+            Math.hypot(obb.halfLength, obb.halfWidth) <
+          30,
+      ),
+    );
   const keyOf = (c: Vec2): string => `${Math.round(c.x * 2)},${Math.round(c.y * 2)}`;
-  /** How far the leading end gets along the path (m) while `c` stays valid once he signals from it. */
+  /**
+   * How far the leading end gets along the path (m) while `c` stays valid once he signals from it;
+   * forward also only as far as it touches nothing, as no rescue backs it out.
+   */
   function reach(s: SimSnapshot, l: Leg, c: Vec2): { gain: number; whole: boolean } {
     const at = station(g, s.truck, c);
     const future = ahead(s, l, at, { ...c, heading: facing(s, c) });
+    const hits = l.gear === 'D' ? world.contacts : null;
     let last = 0;
-    while (last < future.length && valid(future[last] ?? s, c, l.gear)) last++;
+    while (
+      last < future.length &&
+      valid(future[last] ?? s, c, l.gear) &&
+      (hits === null || hits(bodyFootprints(p, future[last] ?? s)) === null)
+    )
+      last++;
     // the stop after the last valid sample takes about three more
     const usable = future[last - 4];
     const gain = usable === undefined ? 0 : (progress(l, usable) - idx) * DS;
@@ -1020,7 +1045,7 @@ function scripted(world: World, planned: readonly Leg[]) {
           !canShow(m, { x: held.x, y: held.y, heading: facing(m, held) }, 'halt')
         )
           ok = false;
-        return !ok || (k > 3 * HOLD_STEPS && m.speed === 0);
+        return !ok || (k > 2 * HOLD_STEPS + read && m.speed === 0);
       },
     );
     return ok;
@@ -1193,9 +1218,7 @@ function scripted(world: World, planned: readonly Leg[]) {
     const goal = l.path.length - 1;
     doomed = false;
     replanAt = 0;
-    contacts = createContactQuery(
-      obstacles.filter((o) => Math.hypot(o.obb.cx - s.truck.x, o.obb.cy - s.truck.y) < 30),
-    );
+    contacts = contactsNear(s);
     const mu = motionOf(s, l.gear);
     const cos = Math.cos(held.heading - mu);
     const left: SignId = cos > 0 ? 'links' : 'rechts';
@@ -1314,7 +1337,7 @@ function scripted(world: World, planned: readonly Leg[]) {
   /**
    * Pull straight forward along the truck heading until the combination is straight, then reverse
    * on a fresh loop-free arc–straight–arc path back onto `l`, as late as it reaches; null without
-   * room for either.
+   * room for either, except in steering mode with a trailer, which then pulls forward anyway.
    */
   function rescue(s: SimSnapshot, l: Leg): Leg[] | null {
     const inside = (q: Vec2, margin: number): boolean =>
@@ -1373,9 +1396,14 @@ function scripted(world: World, planned: readonly Leg[]) {
       if (distance < d - 1e-6) break;
     }
     if (best === null) {
-      // steering with a trailer: with no way back found, straighten forward and take up the leg again
-      if (art === null || first < RESCUE_MIN) return null;
-      const ahead = straight(frontOf(p, s), s.truck.heading, first);
+      // steering with a trailer: with no way back found, straighten forward and take up the leg again;
+      // when that gets under `RESCUE_MIN` (already straight, or blocked), pull forward against the leg's travel
+      if (art === null) return null;
+      const travel = l.path[idx]?.h ?? s.trailer.heading + Math.PI;
+      const ahead =
+        first >= RESCUE_MIN
+          ? straight(frontOf(p, s), s.truck.heading, first)
+          : straight(frontOf(p, s), travel + Math.PI, reachOf(p));
       return [
         {
           gear: 'D',
@@ -1715,7 +1743,7 @@ export function runGate(
       ...world,
       g: { ...g, params: view.params, heights: { truck: g.heights.truck ?? 0 } },
       occluders: [...occluders, ...parked],
-      contacts: drivenRig(run.params, s, run.contacts).contacts,
+      contacts: drivenRig(run.params, s, run.contacts, g.jaw).contacts,
       recover: null,
     };
     return scripted(soloWorld, coupling?.approach({ ...setup(view.s), params: view.params }) ?? []);

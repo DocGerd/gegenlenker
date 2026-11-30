@@ -23,7 +23,7 @@ import { createSimulation } from '../sim/simulation';
 import { bodyFootprints } from '../sim/geometry';
 import { joints, type KinematicState } from '../sim/kinematics';
 import { trailers, trucks } from '../vehicles/registry';
-import { resolveCombination, resolveJaw, resolveRig } from '../vehicles/resolve';
+import { resolveCombination, resolveCoupling, resolveRig } from '../vehicles/resolve';
 import { CAB_HEIGHT, RELIEF } from './cab-dims';
 import {
   CHASE_MAX_DISTANCE,
@@ -431,7 +431,10 @@ describe('chase camera while uncoupled', () => {
       params,
       {
         truck: coupling.start,
-        parked: { trailer: coupling.parkedTrailer as ParkedTrailer, jaw: resolveJaw(truck) },
+        parked: {
+          trailer: coupling.parkedTrailer as ParkedTrailer,
+          jaw: resolveCoupling(truck, trailer),
+        },
       },
       () => null,
     );

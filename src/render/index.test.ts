@@ -36,6 +36,8 @@ vi.mock('./glb-shells', () => ({
   BODY_SHELL_URLS: {},
   TRAILER_SHELL_URLS: {},
   trailerShellFrom: vi.fn(),
+  COUPLING_URLS: { coupling: 'coupling.glb' },
+  couplingShellFrom: vi.fn(),
   startGlbAsset: (
     urls: Record<string, string>,
     _parse: unknown,
@@ -330,6 +332,27 @@ describe('scene renderer attach hooks', () => {
     expect(marker()).toBe('krone-trailer');
     mocks.onAttached?.('krone-trailer', false);
     expect(marker()).toBeUndefined();
+  });
+
+  describe('coupling asset', () => {
+    const couplingAsset = (): (typeof mocks.glbAssets)[number] => {
+      const found = mocks.glbAssets.find((a) => 'coupling' in a.urls);
+      if (found === undefined) throw new Error('the coupling asset was not started');
+      return found;
+    };
+
+    it('asks for the asset only on a preset that draws it, and publishes its own marker', () => {
+      mocks.glbAssets.length = 0;
+      const renderer = createSceneRenderer();
+      const { setEnabled, onAttached } = couplingAsset();
+      for (const preset of ['low', 'balanced', 'high'] as const) renderer.setQuality(preset);
+      expect((setEnabled.mock.calls as [boolean][]).map(([on]) => on)).toEqual([false, true, true]);
+      onAttached('coupling', true);
+      expect(attribute(ATTACHMENTS.coupling.marker)).toBe('on');
+      expect(attribute(ATTACHMENTS.shells.marker)).toBeUndefined();
+      onAttached('coupling', false);
+      expect(attribute(ATTACHMENTS.coupling.marker)).toBeUndefined();
+    });
   });
 
   describe('cockpit interior asset', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ControlVector, SimSnapshot, Vec2 } from '../contracts/sim';
+import type { ControlVector, HitchTask, SimSnapshot, Vec2 } from '../contracts/sim';
 import type { Role } from '../contracts/exercise';
 import { TRAILER_IDS, TRUCK_IDS } from '../contracts/vehicle';
 import { COUPLING_SPEED, createRunTracker, DRIVE_AWAY, runResult } from '../scoring/score';
@@ -7,6 +7,7 @@ import { BRAKE_DECEL } from '../sim/constants';
 import { wrapAngle } from '../sim/angle';
 import { jawOffset } from '../sim/hitch';
 import { createSimulation } from '../sim/simulation';
+import { exerciseById } from './registry';
 import { resolveRun } from './run';
 
 const CAP = 20_000;
@@ -125,7 +126,11 @@ describe.each(runs)('$truckId + $trailerId', (ids) => {
     expect(s.speed).toBe(0);
     expect(goal).toBe('inside');
     expect(result.reached).toBe(false);
-    expect(result.coupling).toEqual({ speed: expect.any(Number) as number, left: false });
+    expect(result.coupling).toEqual({
+      speed: expect.any(Number) as number,
+      left: false,
+      faults: { unchecked: 1, unconnected: 1 },
+    });
   });
 
   it('guided by the Einweiser, reaches it standing coupled in the target, and only there', () => {
@@ -170,4 +175,148 @@ it('is refused solo', () => {
   if (ids === undefined) throw new Error('no run');
   expect(() => resolveRun({ ...ids, trailerId: null })).toThrow();
   expect(resolveRun({ ...ids, role: 'einweiser' }).start.parked).toBeDefined();
+});
+
+it.each([...EXERCISES, 'coupling-procedure'] as const)(
+  '%s starts ready to back on, or with the jaw closed and the eye low in the procedure',
+  (exerciseId) => {
+    for (const truckId of TRUCK_IDS) {
+      for (const trailerId of TRAILER_IDS) {
+        const ids = { layoutId: 'depot', exerciseId, truckId, trailerId, role: 'driver' } as const;
+        const run = resolveRun(ids);
+        const jaw = run.start.parked?.jaw;
+        if (jaw === undefined) throw new Error('a coupling run has a jaw');
+        const { hitch } = createSimulation(run.params, run.start, run.contacts).snapshot();
+        expect(hitch).toMatchObject(
+          exerciseId === 'coupling-procedure'
+            ? { jawOpen: false, eyeHeight: jaw.height - 0.15, next: 'open' }
+            : { jawOpen: true, eyeHeight: jaw.height, next: null },
+        );
+      }
+    }
+  },
+);
+
+const procedures = TRUCK_IDS.flatMap((truckId) =>
+  TRAILER_IDS.map(
+    (trailerId) =>
+      ({
+        layoutId: 'depot',
+        exerciseId: 'coupling-procedure',
+        truckId,
+        trailerId,
+        role: 'driver',
+      }) as const,
+  ),
+);
+
+/**
+ * Walks round before backing on and once coupled, leaving out `skip`, then tows the trailer into the
+ * target, uncouples there and drives away; stops at the first reach, where the eye strikes, or where a skipped step ends the run at tow-off.
+ */
+function walkRound(ids: (typeof procedures)[number], skip: readonly HitchTask[] = []) {
+  const run = resolveRun(ids);
+  const { exercise } = run;
+  const parked = exercise?.parkedTrailer;
+  if (exercise === null || parked === undefined) throw new Error('coupling exercise expected');
+  const sim = createSimulation(run.params, run.start, run.contacts);
+  const maxRoad = run.params.maxRoadWheelAngle;
+  const tracker = createRunTracker(exercise);
+  const dropAt = exercise.target.pose.x;
+  const unless = (tasks: readonly HitchTask[]) => tasks.filter((t) => !skip.includes(t));
+  const pending = unless(['open', 'height']);
+  let s: SimSnapshot = sim.snapshot();
+  let phase: Phase = 'couple';
+  let reached = false;
+  const stopsBy = (x: number): boolean => x + (s.speed * s.speed) / (2 * BRAKE_DECEL) >= dropAt;
+  for (
+    let i = 0;
+    i < CAP && !reached && !tracker.ended(s) && (s.hitch?.strike ?? null) === null;
+    i++
+  ) {
+    const task = s.speed === 0 ? pending.shift() : undefined;
+    let control: ControlVector;
+    if (task !== undefined) control = ctl({ brake: true, task });
+    else if (phase === 'couple') control = aim(s, parked.eye, parked.heading, maxRoad);
+    else if (phase === 'tow')
+      control = stopsBy(s.trailerRear.x)
+        ? ctl({ brake: true })
+        : follow(s, exercise.target.pose.y, maxRoad);
+    else if (phase === 'drop') control = ctl({ brake: true, uncouple: true });
+    else if (phase === 'leave') control = ctl({ lever: 0.4 });
+    else control = ctl({ brake: true });
+    s = sim.step(control);
+    reached = tracker.update(s);
+    const eye = s.hitch?.eye ?? s.coupling;
+    const gap = Math.hypot(s.coupling.x - eye.x, s.coupling.y - eye.y);
+    if (phase === 'couple' && s.hitch?.coupled === true) {
+      phase = 'tow';
+      pending.push(...unless(['check', 'connect']));
+    } else if (phase === 'tow' && s.speed === 0 && stopsBy(s.trailerRear.x)) phase = 'drop';
+    else if (phase === 'drop' && s.hitch?.coupled === false) phase = 'leave';
+    else if (phase === 'leave' && gap >= DRIVE_AWAY + 0.5) phase = 'halt';
+  }
+  const result = runResult(
+    s,
+    exercise,
+    ids.truckId,
+    ids.trailerId,
+    reached,
+    true,
+    false,
+    0,
+    'day',
+    false,
+  );
+  return { s, result, phase, goal: tracker.goal(s), ended: tracker.ended(s) };
+}
+
+describe.each(procedures)('coupling-procedure, $truckId + $trailerId', (ids) => {
+  it('walks round, couples, tows into the target, uncouples there and reaches it', () => {
+    const { result } = walkRound(ids);
+    expect(result).toMatchObject({ reached: true, contacts: 0, jackknifes: 0 });
+    expect(result.coupling?.faults).toEqual({ unchecked: 0, unconnected: 0 });
+    expect(result.coupling?.speed).toBeLessThanOrEqual(COUPLING_SPEED);
+  });
+
+  it.each([
+    ['check', { unchecked: 1, unconnected: 0 }],
+    ['connect', { unchecked: 0, unconnected: 1 }],
+  ] as const)(
+    'ends the run at tow-off with the %s skipped, and cues nothing',
+    (skipped, faults) => {
+      const { result, s, phase, goal, ended } = walkRound(ids, [skipped]);
+      expect(ended).toBe(true);
+      expect(phase).toBe('tow');
+      expect(result).toMatchObject({
+        reached: false,
+        contacts: 0,
+        coupling: { left: false, faults },
+      });
+      expect(s.hitch?.coupled).toBe(true);
+      expect(goal).toBe('away');
+    },
+  );
+
+  it('does not end the run with every step done', () => {
+    expect(walkRound(ids).ended).toBe(false);
+  });
+
+  it("ends no run but the driver's procedure run: not the Einweiser's, nor a coupling without the procedure", () => {
+    const { s } = walkRound(ids, ['check']);
+    const { exercise } = resolveRun(ids);
+    if (exercise === null) throw new Error('coupling exercise expected');
+    expect(createRunTracker(exercise).ended(s)).toBe(true);
+    expect(createRunTracker(exercise, 'einweiser').ended(s)).toBe(false);
+    expect(createRunTracker(exerciseById('coupling')).ended(s)).toBe(false);
+  });
+
+  it.each([
+    ['open', 'jawClosed'],
+    ['height', 'eyeLow'],
+  ] as const)('backs onto the eye with %s skipped: the eye strikes', (skipped, strike) => {
+    const { s } = walkRound(ids, [skipped]);
+    expect(s.hitch).toMatchObject({ coupled: false, strike });
+    expect(s.contacts).toBe(1);
+  });
 });

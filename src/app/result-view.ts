@@ -1,6 +1,7 @@
 import { exerciseById } from '../content/registry';
 import type { EinweiserFault, EinweiserResult } from '../contracts/einweiser';
 import type { RunResult } from '../contracts/exercise';
+import type { CouplingFault } from '../contracts/sim';
 import { formatNumber, formatSeconds, t } from '../i18n/i18n';
 import type { MessageKey } from '../i18n/en';
 import { isAction } from '../input/keymap';
@@ -9,6 +10,8 @@ import {
   deltasToBest,
   endedMoving,
   faultLines,
+  stepLines,
+  stepsSkipped,
   type Deltas,
   type FaultBasis,
 } from '../scoring/debrief';
@@ -134,6 +137,10 @@ const FAULT_LABEL: Readonly<Record<EinweiserFault, MessageKey>> = {
   lateHalt: 'faultLateHalt',
   noAchtung: 'faultNoAchtung',
 };
+const COUPLING_FAULT_LABEL: Readonly<Record<CouplingFault, MessageKey>> = {
+  unchecked: 'towedUnchecked',
+  unconnected: 'towedUnconnected',
+};
 const BASIS_LABEL: Readonly<Record<FaultBasis, MessageKey>> = {
   dguv70: 'basisDguv70',
   dguv70Coupling: 'basisDguv70Coupling',
@@ -149,8 +156,8 @@ function einweiserSection(e: EinweiserResult, couples: boolean): HTMLElement {
   heading.id = 'result-einweiser-title';
   const values = element('dl', 'result-values');
   values.append(
-    ...faultLines(e, couples).map(({ fault, count, basis }) =>
-      row(FAULT_LABEL[fault], formatNumber(count, 0), {
+    ...faultLines(e, couples).map(({ fault, count, basis, coupling }) =>
+      row(coupling === true ? 'faultInPathCoupling' : FAULT_LABEL[fault], formatNumber(count, 0), {
         basis: BASIS_LABEL[basis],
         bad: count > 0,
       }),
@@ -196,6 +203,8 @@ export function showResult(
     header.append(element('p', 'result-reason', t('runOver')));
   } else if (result.waypointMissed) {
     header.append(element('p', 'result-reason', t('waypointMissed')));
+  } else if (stepsSkipped(result, exercise)) {
+    header.append(element('p', 'result-reason', t('stepsSkipped')));
   } else if (!result.reached && result.einweiser === undefined && result.coupling?.left === false) {
     header.append(element('p', 'result-reason', t('trailerNotLeft')));
   } else if (!result.reached && result.coupling?.speed === null) {
@@ -245,6 +254,9 @@ export function showResult(
         limit: kmh(COUPLING_SPEED),
         bad: speed !== null && speed > COUPLING_SPEED,
       }),
+      ...stepLines(result).map(({ fault, count }) =>
+        row(COUPLING_FAULT_LABEL[fault], formatNumber(count, 0), { bad: count > 0 }),
+      ),
     );
   }
   values.append(

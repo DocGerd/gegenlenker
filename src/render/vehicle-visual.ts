@@ -32,8 +32,10 @@ import {
 } from './body-dims';
 import { cabShadowCaster } from './cab-shadow';
 import { CAB_HEIGHT, CAB_LENGTH, FRAME_TOP, RAIL_BOTTOM, TRUCK_WHEEL_RADIUS } from './cab-dims';
+import { BOLT_LIFT, LEVER_PIVOT, LEVER_SWING } from './coupling-dims';
 import {
   applyShell,
+  type CouplingShell,
   type Shell,
   type Shells,
   type TrailerShell,
@@ -79,6 +81,7 @@ import {
   RAMP_WIDTH,
   SWAP_BODY_HEIGHT,
   TRAILER_WHEEL_WIDTH,
+  drawbarPitch,
   lowLoaderDeck,
   trailerFrame,
 } from './trailer-dims';
@@ -114,6 +117,15 @@ const BODY_SHADOW = { alpha: 0.5, squareness: 4, margin: 0.7 } as const;
 const WHEEL_SHADOW = { alpha: 0.6, squareness: 2, growX: 1.3, growY: 1.4 } as const;
 const DRAWBAR_SHADOW_HALF_WIDTH = 0.3;
 const DRAWBAR_SHADOW_ALPHA = 0.25;
+/** The group a trailer's drawbar pitches in, at its hinge. */
+export const HINGE_NAME = 'drawbar-hinge';
+/** The truck's Blender coupling: its mount at the pin, the bolt's group that lifts and the lever's that swings. */
+export const COUPLING_NAMES = {
+  mount: 'coupling',
+  bolt: 'coupling-bolt',
+  lever: 'coupling-lever',
+} as const;
+const COUPLING_KEY = 'coupling';
 /** A parked trailer's controls: no brake, no reverse lamp. */
 const PARKED: ControlVector = { steer: 0, lever: 0, brake: false, gear: 'P' };
 
@@ -207,11 +219,11 @@ function resources(palette: ScenePalette, env?: VehicleEnvironment) {
       mesh.visible = glowOn && level > 0;
     }
   };
-  /** Puts each token and its twin on the layers the shell and night states call for. */
+  /** Puts each token and its twin on the layers the shell and night states call for; a hidden token hides its twin. */
   const syncTwins = (): void => {
     for (const { token, shelled, twin } of twins) {
       placeToken(token, shelled(), twinsOn);
-      twin.visible = twinsOn;
+      twin.visible = twinsOn && token.visible;
     }
   };
   const track = <M extends Material>(material: M): M => {
@@ -482,12 +494,13 @@ export function proceduralTruck(
       [RAIL_BOTTOM, FRAME_TOP],
     ),
     box([a.frontX - 0.12, a.frontX], [-(hw - 0.1), hw - 0.1], [RAIL_BOTTOM, FRAME_TOP]),
+  ];
+  const couplingToken = (): BufferGeometry =>
     box(
       [a.coupling.x - 0.05, Math.max(a.rearX, a.coupling.x) + 0.3],
       [-0.12, 0.12],
       [a.coupling.z - 0.08, a.coupling.z + 0.08],
-    ),
-  ];
+    );
 
   const floorTop = FLOOR_TOP;
   const body = [box([a.rearX, bodyFront], [-hw, hw], [FRAME_TOP, floorTop])];
@@ -567,7 +580,13 @@ export function proceduralTruck(
 
   const cabBox = res.mesh(merge(cab), cabMaterial);
   const cabFront = res.cabFront(detail.cabFront);
-  const chassisBox = res.mesh(merge(chassis), chassisMaterial);
+  // The coupling's box rides in the chassis until the Blender coupling shows; then the chassis drops
+  // it and a token of its own takes it top-down, so a preset without the glb draws what it always did.
+  const chassisWithCoupling = merge([...chassis.map((g) => g.clone()), couplingToken()]);
+  const chassisWithoutCoupling = res.own(merge(chassis));
+  const chassisBox = res.mesh(chassisWithCoupling, chassisMaterial);
+  const couplingBox = res.mesh(couplingToken(), chassisMaterial);
+  couplingBox.visible = false;
   const bodyBox = res.mesh(merge(body), bodyMaterial);
   const detailMesh = res.detail(detail.geometry);
   const rearWheelMesh = res.mesh(merge(rearWheels), wheelMaterial);
@@ -587,6 +606,7 @@ export function proceduralTruck(
     res.shadow(blobShadow(truckBlobs, SHADOW_HEIGHT)),
     cabBox,
     chassisBox,
+    couplingBox,
     bodyBox,
     rearWheelMesh,
     detailMesh,
@@ -595,13 +615,32 @@ export function proceduralTruck(
   );
   let cabShown = false;
   let bodyShown = false;
+  let couplingShown = false;
   let rebaking = false;
   const night = nightPalette(palette);
+  const nightChassis = res.material(night.chassis);
+  const chassisTwin = res.twin(chassisBox, nightChassis);
   group.add(
     res.twin(cabBox, res.material(night.cab), () => cabShown),
-    res.twin(chassisBox, res.material(night.chassis)),
+    chassisTwin,
+    res.twin(couplingBox, nightChassis, () => couplingShown),
     res.twin(bodyBox, res.material(night.body), () => bodyShown),
   );
+
+  // coupling frame (coupling-dims.ts): origin on the pin at the jaw centre
+  const couplingMount = new Group();
+  couplingMount.name = COUPLING_NAMES.mount;
+  couplingMount.position.set(a.coupling.x, a.coupling.z, -a.coupling.y);
+  const boltMount = new Group();
+  boltMount.name = COUPLING_NAMES.bolt;
+  const leverPivot = new Group();
+  leverPivot.name = COUPLING_NAMES.lever;
+  leverPivot.position.set(LEVER_PIVOT.x, LEVER_PIVOT.z, -LEVER_PIVOT.y);
+  const leverMount = new Group();
+  leverMount.position.set(-LEVER_PIVOT.x, -LEVER_PIVOT.z, LEVER_PIVOT.y);
+  leverPivot.add(leverMount);
+  couplingMount.add(boltMount, leverPivot);
+  group.add(couplingMount);
 
   // each front wheel yaws about its own kingpin, so the two share one geometry; the detailed rims face out, one each
   const frontWheel = wheelGeometry(TRUCK_WHEEL_RADIUS, TRUCK_WHEEL_WIDTH);
@@ -750,21 +789,75 @@ export function proceduralTruck(
     else attachBody(loaded);
   });
 
+  let couplingGlb = false;
+  let couplingParts: Applied[] | null = null;
+  const showCoupling = (on: boolean): void => {
+    const next = on && couplingParts !== null;
+    if (next === couplingShown) return;
+    for (const part of couplingParts ?? []) part.setEnabled(next);
+    // small and mostly inside the housing: their shadow passes would buy nothing
+    for (const mount of [boltMount, leverMount]) {
+      for (const child of mount.children) child.castShadow = false;
+    }
+    couplingShown = next;
+    chassisBox.geometry = chassisTwin.geometry = next
+      ? chassisWithoutCoupling
+      : chassisWithCoupling;
+    couplingBox.visible = next;
+    res.syncTwins();
+    shells?.coupling?.attached(COUPLING_KEY, next);
+  };
+  const attachCoupling = (shell: CouplingShell): void => {
+    const material = res.detailMaterial();
+    const nodes = [
+      [couplingMount, shell.housing, [couplingBox]],
+      [boltMount, shell.bolt, []],
+      [leverMount, shell.lever, []],
+    ] as const;
+    const parts: Applied[] = [];
+    try {
+      for (const [mount, node, toAids] of nodes) {
+        slotShell(node, []);
+        parts.push(
+          applyShell(
+            mount,
+            node,
+            { toAids, remove: [], layer: PERSPECTIVE_LAYER },
+            { material, enabled: false },
+          ),
+        );
+      }
+    } catch (error) {
+      for (const part of parts) part.dispose();
+      throw error;
+    }
+    couplingParts = parts;
+    showCoupling(couplingGlb);
+    res.setPbr(group);
+  };
+  const cancelCoupling = shells?.coupling?.onLoaded(COUPLING_KEY, attachCoupling);
+
   return {
     object: group,
     update(snapshot, switches) {
       placePose(group, snapshot.truck);
       pivotRight.rotation.y = snapshot.roadWheelAngle;
       pivotLeft.rotation.y = snapshot.roadWheelAngle;
+      // coupled, solo or without a parked trailer, the jaw is closed
+      const open = snapshot.hitch?.jawOpen ?? false;
+      boltMount.position.y = open ? BOLT_LIFT : 0;
+      leverPivot.rotation.z = open ? LEVER_SWING : 0;
       res.updateLamps(snapshot, switches);
       res.syncBlobs();
     },
     setLook({ flags, grade, mode, shadow, lamps, lampLight, lampShadow }) {
       cabGlb = flags.cabGlb;
       vehicleGlb = flags.vehicleGlb;
+      couplingGlb = flags.couplingGlb;
       setWheelDetail(flags.wheelDetail);
       cabShell?.setEnabled(cabOn());
       bodyShell?.setEnabled(bodyOn());
+      showCoupling(couplingGlb);
       res.setGrade(grade.on);
       res.setSunShadow(shadow);
       res.setLamps(lamps);
@@ -775,8 +868,11 @@ export function proceduralTruck(
     dispose() {
       cancelCab?.();
       cancelBody?.();
+      cancelCoupling?.();
       cabShell?.dispose();
       bodyShell?.dispose();
+      showCoupling(false);
+      for (const part of couplingParts ?? []) part.dispose();
       res.dispose();
       schematic.dispose();
     },
@@ -789,8 +885,9 @@ export function proceduralTrailer(
   shells?: Shells<TrailerShell>,
   env?: VehicleEnvironment,
 ): VehicleVisual {
+  const frame = trailerFrame(spec);
   const { a, hw, track, deck, isBox, underside, radius, axleZ, plateBottom, plateMid, kink } =
-    trailerFrame(spec);
+    frame;
   const res = resources(palette, env);
 
   // Dolly frame: the turntable centre is the origin; eye and front axle are read as given.
@@ -799,18 +896,22 @@ export function proceduralTrailer(
     [kink, side * DRAWBAR_SPREAD * (1 - kink / a.eye.x), plateMid],
     [a.eye.x, 0, a.eye.z],
   ];
-  const arm = (side: number): BufferGeometry[] => {
-    const [start, bend, end] = armPath(side);
-    return [strut(start, bend, ARM_WIDTH, ARM_HEIGHT), strut(bend, end, ARM_WIDTH, ARM_HEIGHT)];
+  // the dolly's frame ends at the drawbar's hinge, at the bend
+  const rearArm = (side: number): BufferGeometry => {
+    const [start, bend] = armPath(side);
+    return strut(start, bend, ARM_WIDTH, ARM_HEIGHT);
   };
-  const dollyChassis = [
-    ...arm(-1),
-    ...arm(1),
+  const frontArm = (side: number): BufferGeometry => {
+    const [, bend, end] = armPath(side);
+    return strut(bend, end, ARM_WIDTH, ARM_HEIGHT);
+  };
+  const eyeBlock = (): BufferGeometry =>
     box(
       [a.eye.x - EYE_BLOCK.back, a.eye.x + EYE_BLOCK.front],
       [-EYE_BLOCK.halfWidth, EYE_BLOCK.halfWidth],
       [a.eye.z - EYE_BLOCK.halfHeight, a.eye.z + EYE_BLOCK.halfHeight],
-    ),
+    );
+  const running = (): BufferGeometry[] => [
     new CylinderGeometry(PLATE_RADIUS, PLATE_RADIUS, PLATE_THICKNESS, WHEEL_SEGMENTS).translate(
       0,
       plateMid,
@@ -827,6 +928,17 @@ export function proceduralTrailer(
       axleZ,
     ),
   ];
+  // the top-down token keeps the drawbar at rest; the perspective views draw it pitched
+  const dollyChassis = [
+    rearArm(-1),
+    frontArm(-1),
+    rearArm(1),
+    frontArm(1),
+    eyeBlock(),
+    ...running(),
+  ];
+  const dollyFrame = [rearArm(-1), rearArm(1), ...running()];
+  const drawbarParts = [frontArm(-1), frontArm(1), eyeBlock()];
   const dollyWheels = [-1, 1].map((side) =>
     wheelAt(radius, TRAILER_WHEEL_WIDTH, a.frontAxle.x, (side * track) / 2),
   );
@@ -946,6 +1058,10 @@ export function proceduralTrailer(
   ];
 
   const dollyChassisMesh = res.mesh(merge(dollyChassis), chassisMaterial);
+  dollyChassisMesh.layers.set(AIDS_LAYER);
+  const dollyFrameMesh = res.mesh(merge(dollyFrame), chassisMaterial);
+  const drawbarMesh = res.mesh(merge(drawbarParts), chassisMaterial);
+  for (const mesh of [dollyFrameMesh, drawbarMesh]) mesh.layers.set(PERSPECTIVE_LAYER);
   const bodyMesh = res.mesh(merge(bodyParts), bodyMaterial);
   const frameMesh = res.mesh(merge([...rails, ...axleBeams]), chassisMaterial);
   const detailMesh = res.detail(trailerRig.geometry);
@@ -954,13 +1070,23 @@ export function proceduralTrailer(
     res.mesh(merge(dollyWheels), wheelMaterial),
     res.mesh(merge(trailerWheels), wheelMaterial),
   ] as const;
+  // the drawbar group sits in the dolly frame; its hinge pitches it about the lateral axis there
+  const drawbar = new Group();
+  drawbar.position.set(-kink, -plateMid, 0);
+  drawbar.add(drawbarMesh);
+  const hinge = new Group();
+  hinge.name = HINGE_NAME;
+  hinge.position.set(kink, plateMid, 0);
+  hinge.add(drawbar);
   const dolly = new Group();
   dolly.add(
     res.shadow(blobShadow(dollyBlobs, SHADOW_HEIGHT)),
     dollyChassisMesh,
+    dollyFrameMesh,
     wheelMeshes[0],
     dollyPlan.mesh,
     rimsMesh,
+    hinge,
   );
   const trailer = new Group();
   trailer.add(
@@ -979,7 +1105,8 @@ export function proceduralTrailer(
     res.twin(bodyMesh, res.material(night.body), () => shown),
     res.twin(frameMesh, nightChassis, () => shown),
   );
-  dolly.add(res.twin(dollyChassisMesh, nightChassis, () => shown));
+  // the token never draws in perspective: the dolly frame and drawbar meshes, or the shell, do
+  dolly.add(res.twin(dollyChassisMesh, nightChassis, () => true));
   setWeatherFrame(dolly, { axles: [a.frontAxle.x], wheelRadius: radius });
   setWeatherFrame(trailer, { axles: a.rearAxles.map((axle) => axle.x), wheelRadius: radius });
   const group = new Group();
@@ -995,20 +1122,21 @@ export function proceduralTrailer(
   if (dollyGlow !== null) dolly.add(dollyGlow);
 
   type Applied = ReturnType<typeof applyShell>;
-  let applied: { readonly trailer: Applied; readonly dolly: Applied } | null = null;
+  /** The body, dolly and drawbar shells, applied. */
+  let applied: readonly Applied[] | null = null;
   let vehicleGlb = true;
   let loaded: TrailerShell | null = null;
   const key = `${spec.id}-trailer`;
-  /** Both halves switch together or not at all; the shell counts as attached only while both show. */
+  /** The parts switch together or not at all; the shell counts as attached only while all show. */
   const showShell = (on: boolean, report = true): void => {
     if (applied === null || on === shown) return;
-    const halves = [applied.trailer, applied.dolly];
+    const parts = applied;
     try {
-      for (const half of halves) half.setEnabled(on);
+      for (const part of parts) part.setEnabled(on);
     } catch (error) {
       console.warn(`Shell ${key} could not be switched; keeping the previous state`, error);
       try {
-        for (const half of halves) half.setEnabled(shown);
+        for (const part of parts) part.setEnabled(shown);
       } catch (undoError) {
         console.warn(`Shell ${key} could not be restored`, undoError);
       }
@@ -1019,7 +1147,7 @@ export function proceduralTrailer(
     res.syncTwins();
     if (report) shells?.attached(key, on);
   };
-  /** Bakes both halves, switched off, for the wheels the look shows. */
+  /** Bakes every part, switched off, for the wheels the look shows. */
   const bake = (shell: TrailerShell): void => {
     const shellLamps = trailerLamps(spec, 'shell').lamps;
     slotShell(
@@ -1027,6 +1155,7 @@ export function proceduralTrailer(
       shellLamps.filter((l) => l.shell && l.part === 'trailer'),
     );
     slotShell(shell.dolly, []);
+    slotShell(shell.drawbar, []);
     const material = res.detailMaterial();
     // a bare chassis drops the swap body's marking; a low-loader's detail follows its deck
     // both start off, so a failure here leaves the groups as they were
@@ -1048,18 +1177,35 @@ export function proceduralTrailer(
     } finally {
       rig.shellGeometry?.dispose();
     }
-    const onDolly = applyShell(
-      dolly,
-      shell.dolly,
-      {
-        toAids: [dollyChassisMesh],
-        remove: [rimsMesh],
-        detail: rimsDetail(wheelDetail),
-        layer: PERSPECTIVE_LAYER,
-      },
-      { material, enabled: false },
-    );
-    applied = { trailer: onBody, dolly: onDolly };
+    const parts = [onBody];
+    try {
+      // the dolly chassis token is top-down only already: the shells replace its perspective copies
+      parts.push(
+        applyShell(
+          dolly,
+          shell.dolly,
+          {
+            toAids: [],
+            remove: [dollyFrameMesh, rimsMesh],
+            detail: rimsDetail(wheelDetail),
+            layer: PERSPECTIVE_LAYER,
+          },
+          { material, enabled: false },
+        ),
+      );
+      parts.push(
+        applyShell(
+          drawbar,
+          shell.drawbar,
+          { toAids: [], remove: [drawbarMesh], layer: PERSPECTIVE_LAYER },
+          { material, enabled: false },
+        ),
+      );
+    } catch (error) {
+      for (const part of parts) part.dispose();
+      throw error;
+    }
+    applied = parts;
   };
   const attach = (shell: TrailerShell): void => {
     loaded = shell;
@@ -1078,8 +1224,7 @@ export function proceduralTrailer(
     if (applied === null || loaded === null) return;
     // a rebake reports only a change of state
     const was = shown;
-    applied.trailer.dispose();
-    applied.dolly.dispose();
+    for (const part of applied) part.dispose();
     applied = null;
     shown = false;
     try {
@@ -1098,6 +1243,7 @@ export function proceduralTrailer(
     update(snapshot, switches) {
       placePose(dolly, snapshot.dolly);
       placePose(trailer, snapshot.trailer);
+      hinge.rotation.z = drawbarPitch(frame, snapshot.hitch?.eyeHeight ?? a.eye.z);
       // uncoupled, nothing feeds its lamps
       if (snapshot.hitch?.coupled === false) res.updateLamps({ ...snapshot, control: PARKED }, DAY);
       else res.updateLamps(snapshot, switches);
@@ -1117,8 +1263,7 @@ export function proceduralTrailer(
     dispose() {
       cancel?.();
       showShell(false);
-      applied?.trailer.dispose();
-      applied?.dolly.dispose();
+      for (const part of applied ?? []) part.dispose();
       res.dispose();
       dollyPlan.dispose();
       trailerPlan.dispose();

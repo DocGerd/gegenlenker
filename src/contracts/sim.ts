@@ -1,14 +1,25 @@
 export type Vec2 = { readonly x: number; readonly y: number };
 export type Pose2 = { readonly x: number; readonly y: number; readonly heading: number };
 export type Gear = 'P' | 'R' | 'N' | 'D';
+/** The walk-round steps at the coupling before and after it closes (`checklist.ts`); uncoupling is `uncouple`. */
+export const HITCH_TASKS = ['open', 'height', 'check', 'connect'] as const;
+export type HitchTask = (typeof HITCH_TASKS)[number];
+/** The step the coupling button and U take next. */
+export type HitchStep = HitchTask | 'uncouple';
+/** Towed off with the indicator pin not checked, or with the lines not connected. */
+export const COUPLING_FAULTS = ['unchecked', 'unconnected'] as const;
+export type CouplingFault = (typeof COUPLING_FAULTS)[number];
+export type CouplingFaults = Readonly<Record<CouplingFault, number>>;
 /** steer: target wheel position, −1 full right … 1 full left; lever: 0 … 1 of the speed cap. */
 export type ControlVector = {
   readonly steer: number;
   readonly lever: number;
   readonly brake: boolean;
   readonly gear: Gear;
-  /** Opens the coupling on this step: a stopped truck leaves the trailer it coupled to. Absent otherwise. */
+  /** Takes the lines off and opens the coupling on this step: a stopped truck leaves the trailer it coupled to. Absent otherwise. */
   readonly uncouple?: true;
+  /** Does this walk-round step on this step, at a standstill. Absent otherwise. */
+  readonly task?: HitchTask;
 };
 export type BodyId = 'truck' | 'drawbar' | 'trailer';
 export type BlockReason = 'coupling' | 'turntable' | 'contact';
@@ -20,35 +31,84 @@ export type Obb = {
   readonly heading: number;
 };
 export type BodyFootprint = { readonly body: BodyId; readonly obb: Obb };
+/** The drawbar eye meeting the coupling where it cannot enter: above or below the funnel mouth, or the jaw shut. */
+export type Strike = 'eyeHigh' | 'eyeLow' | 'jawClosed';
 /** `obstacleId` 'self': truck against trailer body. `point` is where the boxes overlap, on the ground. */
 export type SimContact = {
   readonly body: BodyId;
   readonly obstacleId: string;
   readonly point: Vec2;
+  /** The eye struck the coupling. */
+  readonly strike?: Strike;
 };
 export type ContactQuery = (bodies: readonly BodyFootprint[]) => SimContact | null;
-/** How far off the drawbar eye may meet the jaw and still couple: metres either side, radians. */
-export type JawCatch = { readonly width: number; readonly angle: number };
+/** The automatic coupling's funnel as it catches a drawbar eye (`resolveCoupling`), in the truck's frame: metres, radians. */
+export type JawCatch = {
+  /** Either side of the jaw's axis, how far off the eye's centre may enter the mouth; the funnel narrows to the pin. */
+  readonly width: number;
+  /** The most the truck's heading may differ from the drawbar's once coupled; an eye enters the mouth `yaw` per metre off the axis inside it. */
+  readonly angle: number;
+  /** Per metre off the axis, how far the near wall swings the drawbar guiding the eye onto it, rad/m. */
+  readonly yaw: number;
+  /** The most the headings may differ as an eye enters beyond `play` off the axis away from the turntable's side: the far wall jams a steeper drawbar. */
+  readonly farAngle: number;
+  /** Either side of the axis, how far off the eye's centre the pin takes it: there it meets no wall. */
+  readonly play: number;
+  /** From the mouth to the pin, along the jaw. */
+  readonly depth: number;
+  /** Closed, how far behind the pin the jaw stops the eye's centre. */
+  readonly closedDepth: number;
+  /** The jaw's centre above the road. */
+  readonly height: number;
+  /** Above and below `height`, how far off the eye's centre may enter the mouth. */
+  readonly rise: number;
+  /** The drawbar behind the eye that enters the funnel, as wide as the eye: the frame end stands clear of it. */
+  readonly shank: number;
+  /** Across the eye ring. */
+  readonly eyeWidth: number;
+  /** Above and below its parked height, how far the drawbar's height adjuster sets the eye. */
+  readonly eyeRange: number;
+};
 /** A trailer standing uncoupled: its drawbar eye, the drawbar's heading toward it, and the turntable angle (drawbar − trailer heading). */
 export type ParkedTrailer = {
   readonly eye: Vec2;
   readonly heading: number;
   readonly turntable: number;
+  /** The eye above the road; absent, at the jaw's height. */
+  readonly eyeHeight?: number;
 };
 export type StartState = {
   readonly truck: Pose2;
   readonly couplingAngle?: number;
   readonly turntableAngle?: number;
-  /** The truck starts uncoupled from this trailer; ignored solo. */
-  readonly parked?: { readonly trailer: ParkedTrailer; readonly jaw: JawCatch };
+  /** The truck starts uncoupled from this trailer, its jaw open unless `jawOpen` is false; ignored solo. */
+  readonly parked?: {
+    readonly trailer: ParkedTrailer;
+    readonly jaw: JawCatch;
+    readonly jawOpen?: boolean;
+  };
 };
 /** Present exactly in a run that starts with a parked trailer. */
 export type HitchState = {
   readonly coupled: boolean;
   /** The drawbar eye; coupled, the coupling point. */
   readonly eye: Vec2;
-  /** The fastest approach a coupling closed at (m/s); null before the first. */
+  /** The eye above the road: coupled, and once uncoupled, the jaw's height. */
+  readonly eyeHeight: number;
+  /** Open, the jaw takes an eye; coupled, it is closed on one. */
+  readonly jawOpen: boolean;
+  /** What the eye struck, while that blocks the truck. */
+  readonly strike: Strike | null;
+  /** The fastest a coupling closed at (m/s), axially: the jaw's approach along the drawbar; null before the first. */
   readonly couplingSpeed: number | null;
+  /** Coupled: the indicator pin was checked since the jaw closed. */
+  readonly checked: boolean;
+  /** Coupled: air, electrics and EBS are on and the trailer's parking brake is released. */
+  readonly connected: boolean;
+  /** The step the checklist waits for; null while there is none (uncoupled, ready to back on). */
+  readonly next: HitchStep | null;
+  /** The steps the run skipped so far, counted each time the coupled truck first pulled forward without them. */
+  readonly faults: CouplingFaults;
 };
 /**
  * Solo, `dolly`, `trailer` and `trailerRear` describe the truck as the rear body (`joints`) and both angles stay 0.

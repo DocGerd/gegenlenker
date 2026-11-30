@@ -8,6 +8,10 @@ import { SIM_CONSTANTS } from './constants';
 // behaviour are dropped. Not for which result is kept as the best (`recordBest`): a run's outcome is unchanged.
 export const SIM_REVISION = 2;
 
+// Bump when the coupling's catch, funnel, strikes or walk-round steps change behaviour: only runs that
+// couple hash it (`jaw`), so every other stored run is kept.
+export const COUPLING_REVISION = 4;
+
 /** What `JSON.stringify` keeps as is: a `Set`, a function or `undefined` would hash as `{}` or not at all. */
 export type JsonData =
   number | string | boolean | null | readonly JsonData[] | { readonly [key: string]: JsonData };
@@ -47,10 +51,11 @@ export function dataFingerprint({
       exercise.waypoint,
       ...(exercise.startArticulation === undefined ? [] : [exercise.startArticulation]),
       ...(exercise.parkedTrailer === undefined ? [] : [{ parkedTrailer: exercise.parkedTrailer }]),
+      ...(exercise.procedure === undefined ? [] : [{ procedure: exercise.procedure }]),
     ],
     SIM_CONSTANTS,
     scoring,
-    ...(jaw === undefined ? [] : [jaw]),
+    ...(jaw === undefined ? [] : [{ COUPLING_REVISION, ...jaw }]),
   ]);
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {

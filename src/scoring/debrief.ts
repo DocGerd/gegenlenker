@@ -3,7 +3,9 @@ import {
   type EinweiserFault,
   type EinweiserResult,
 } from '../contracts/einweiser';
-import type { RunResult, Tolerances } from '../contracts/exercise';
+import type { ExerciseDefinition, RunResult, Tolerances } from '../contracts/exercise';
+import { COUPLING_FAULTS, type CouplingFault } from '../contracts/sim';
+import { skippedAny } from '../sim/checklist';
 import { withinTolerance } from './score';
 
 export type Criterion = {
@@ -23,6 +25,25 @@ export function criteria(r: RunResult, tolerances: Tolerances): readonly Criteri
 export function endedMoving(r: RunResult, tolerances: Tolerances): boolean {
   return !r.reached && !r.waypointMissed && criteria(r, tolerances).every((c) => c.passed);
 }
+
+/** The walk-round steps a coupling run skipped, a line per kind: the driver's only, as the Einweiser's driver tows off without them. */
+export const stepLines = (r: RunResult): readonly { fault: CouplingFault; count: number }[] => {
+  const faults = r.einweiser === undefined ? r.coupling?.faults : undefined;
+  return faults === undefined
+    ? []
+    : COUPLING_FAULTS.map((fault) => ({ fault, count: faults[fault] }));
+};
+
+/** A driver's run of a procedure exercise that missed its target for a skipped step. */
+export const stepsSkipped = (
+  r: RunResult,
+  exercise: Pick<ExerciseDefinition, 'procedure'>,
+): boolean =>
+  !r.reached &&
+  exercise.procedure !== undefined &&
+  r.einweiser === undefined &&
+  r.coupling !== undefined &&
+  skippedAny(r.coupling.faults);
 
 export type Deltas = Readonly<
   Record<
@@ -66,12 +87,21 @@ export type FaultLine = {
   readonly fault: EinweiserFault;
   readonly count: number;
   readonly basis: FaultBasis;
+  /** The `inPath` incidents of the uncoupled approach to the eye. */
+  readonly coupling?: true;
 };
 
-/** One line per fault kind, in contract order, zero counts included; in a run that `couples`, `inPath` cites §40(2). */
+/**
+ * One line per fault kind, in contract order, zero counts included; in a run that `couples`, `inPath` splits
+ * into the uncoupled approach to the eye, which §40(2) covers, and the rest.
+ */
 export const faultLines = (e: EinweiserResult, couples = false): readonly FaultLine[] =>
-  EINWEISER_FAULTS.map((fault) => ({
-    fault,
-    count: e.faults[fault],
-    basis: couples && fault === 'inPath' ? 'dguv70Coupling' : FAULT_BASIS[fault],
-  }));
+  EINWEISER_FAULTS.flatMap((fault): FaultLine[] => {
+    const line = { fault, count: e.faults[fault], basis: FAULT_BASIS[fault] };
+    if (!couples || fault !== 'inPath') return [line];
+    const approach = e.inPathCoupling ?? 0;
+    return [
+      { fault, count: approach, basis: 'dguv70Coupling', coupling: true },
+      { ...line, count: line.count - approach },
+    ];
+  });
