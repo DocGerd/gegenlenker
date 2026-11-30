@@ -106,6 +106,11 @@ describe.skipIf(!python)('trailer_shell.py geometry checks', () => {
     expect(run(short)).toMatch(/lamp tail-\d-\w+ has no surface/);
   });
 
+  it('refuse mudguards with no room between the tyres and the deck', () => {
+    const tall = { ...trailerParams('hueffermann-hpa-24-81-l'), wheelRadius: 0.55 };
+    expect(run(tall)).toMatch(/no room for the mudguards/);
+  });
+
   it('refuse a drawbar head that reaches back to the hinge', () => {
     const eye = { ...krone.drawbar.eye, shank: krone.dolly.eyeX - krone.dolly.kink };
     expect(run({ ...krone, drawbar: { ...krone.drawbar, eye } })).toMatch(/reaches back/);

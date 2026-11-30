@@ -18,8 +18,11 @@ under galvanised covers, a raised front section and a grated rear section slopin
 aluminium ramps folded upright behind it, perforated treads forward and solid backs with ECE R70
 plates; THW-blue side members, crossmembers and beams, lashing points, a rear lamp carrier,
 galvanised boxes ahead of and between the tandem axles and retracted rear support legs) and "lafette"
-(a bare swap-body chassis: black frame, white side guard carrying the side contour and marker lamps,
-silver toolbox, yellow locating stops).
+(a bare swap-body chassis: black frame on I-beam rails, white side guard carrying the side contour and
+marker lamps, silver toolbox and air tanks, brake chambers, four container locks with yellow heads).
+Both kinds have black half-shell mudguards over the body's tyres (not the dolly's: the deck leaves them
+no room at the turntable) and a silver turntable ring: the lower race on the dolly plate, the upper
+race under the frame.
 
 The shell stays inside the procedural trailer's footprint and clear of what the procedural detail
 owns: the lamps (`mounts`, which need a face of the shell: the ramps, a lamp carrier), the underrun guard,
@@ -75,10 +78,20 @@ HINGE = (0.12, 0.04, 0.08)  # hinge block width, reach below and above the rear 
 CROSS_WIDTH = 0.12
 CROSS_DEPTH = 0.14
 CROSS_PITCH = 1.0
-STOP = (0.12, 0.3)  # footprint and height of a locating stop
-STOP_OFFSETS = (0.15, 0.45)
+FLANGE = (0.02, 0.04)  # rail flange thickness, web width
+LOCKS = (0.8, 5.853, 1.1295)  # front lock behind the deck front, lock spacing (Krone datasheet), lateral centre (ISO castings)
+LOCK_CASTING = (0.16, 0.12, 0.06)  # length, width, height
+LOCK_HEAD = ((0.1, 0.06), (0.05, 0.03), 0.07)  # base and top (length, width), height
+LOCK_HANDLE = (0.02, 0.03)  # square section, reach outboard
 STAY = (0.06, 0.2)  # width and reach inboard
 TOOLBOX = ((1.3, 2.5), (0.6, 1.15), 0.4)  # x, y, height below the frame
+AIR_TANK = (0.12, 0.85, 0.02)  # radius, length, clearance from the rail
+AIR_TANKS = ((1.0, -1), (2.65, 1))  # rear end, side: clear of the toolbox and the side guard's stays
+STRAP = (0.04, 0.006, 0.15)  # width, thickness, inset from the tank ends
+BRAKE = (0.06, 0.16, 0.7)  # chamber radius, length behind the axle, lateral centre
+# both kinds
+MUDGUARD = (0.03, 0.01, 0.02, 10)  # gap over the tyre, thickness, lateral margin, lowest angle above the axle in degrees
+RACE = (0.06, 0.04, 0.06)  # turntable race width, lower race height, upper race height
 # dolly
 SEGMENTS = 16
 TUBE_SEGMENTS = 8
@@ -220,6 +233,8 @@ def deck_low_loader(p, shape, hues):
         shape.box((d["slopeStart"], reach), mirror(side, beam_in, beam_out), (under - beam_d, deck - PLATE - PAN), base)
     for x in p["rearAxleXs"]:
         shape.box((x - p["axleHalf"], x + p["axleHalf"]), (-p["track"] / 2, p["track"] / 2), p["axleZ"], black)
+    mudguards(p, shape, under, black)
+    upper_race(p, shape, silver)
 
     # lashing points along the side members' tops
     length, height, spacing = LASHING
@@ -319,12 +334,15 @@ def deck_lafette(p, shape, hues):
     hw, rear, front = p["width"] / 2, p["rearX"], p["frontX"]
     z0, deck = p["underside"], p["deck"]
     base, white, silver, yellow = hues["base"], hues["white"], hues["silver"], hues["yellow"]
+    dark = hues.get("black", base)
     rail = p["rail"]
+    flange, web = FLANGE
     for side in (-1, 1):
-        y = (rail["halfGap"] - rail["width"] / 2, rail["halfGap"] + rail["width"] / 2)
-        if side < 0:
-            y = (-y[1], -y[0])
-        shape.box((rear, front), y, (z0, deck), base)
+        yc = side * rail["halfGap"]
+        y = (yc - rail["width"] / 2, yc + rail["width"] / 2)
+        shape.box((rear, front), y, (z0, z0 + flange), base)
+        shape.box((rear, front), (yc - web / 2, yc + web / 2), (z0 + flange, deck - flange), base)
+        shape.box((rear, front), y, (deck - flange, deck), base)
     reach = hw - 0.1
     span = front - rear - CROSS_WIDTH
     count = int(span / CROSS_PITCH + EPS) + 1
@@ -334,14 +352,7 @@ def deck_lafette(p, shape, hues):
     guard = p["lafette"]
     bar = guard["lampBar"]
     shape.box((rear, rear + bar["depth"]), (-hw, hw), (deck, deck + bar["height"]), base)
-    size, height = STOP
-    for side in (-1, 1):
-        y = (hw - 0.2 - size / 2, hw - 0.2 + size / 2)
-        if side < 0:
-            y = (-y[1], -y[0])
-        for offset in STOP_OFFSETS:
-            for x in (rear + offset, front - offset - size):
-                shape.box((x, x + size), y, (deck, deck + height), yellow)
+    container_locks(p, shape, base, yellow, silver)
     start, end = guard["guardSpan"]
     bars = guard["guardBars"]
     stay_w, stay_reach = STAY
@@ -362,6 +373,99 @@ def deck_lafette(p, shape, hues):
     shape.box((1.85, 1.95), (y1, y1 + 0.02), (z0 - drop + 0.1, z0 - drop + 0.2), base)
     for x in p["rearAxleXs"]:
         shape.box((x - p["axleHalf"], x + p["axleHalf"]), (-p["track"] / 2, p["track"] / 2), p["axleZ"], base)
+    # after the axles, so a misplaced axle reports its own fault first
+    brake_chambers(p, shape, p["rearAxleXs"], dark)
+    top = mudguards(p, shape, deck - CROSS_DEPTH, dark)
+    if top is not None:
+        # a stay from the rail out to each mudguard's crown
+        rail_out = rail["halfGap"] + rail["width"] / 2
+        for x in p["rearAxleXs"]:
+            for side in (-1, 1):
+                shape.box((x - 0.03, x + 0.03), mirror(side, rail_out, p["track"] / 2), (top - MUDGUARD[1], z0 + 0.04), dark)
+    air_tanks(p, shape, silver, dark)
+    upper_race(p, shape, silver)
+
+
+def container_locks(p, shape, base, yellow, silver):
+    """Four container locks on 20 ft centres: a casting on the frame, a tapered head and a handle outboard."""
+    front_offset, spacing, yc = LOCKS
+    length, width, height = LOCK_CASTING
+    head_base, head_top, head_h = LOCK_HEAD
+    handle, reach = LOCK_HANDLE
+    deck = p["deck"]
+    for xc in (p["frontX"] - front_offset, p["frontX"] - front_offset - spacing):
+        for side in (-1, 1):
+            y = side * yc
+            shape.box((xc - length / 2, xc + length / 2), (y - width / 2, y + width / 2), (deck, deck + height), base)
+            frustum(shape, (xc, y), head_base, head_top, (deck + height, deck + height + head_h), yellow)
+            shape.box((xc - handle / 2, xc + handle / 2), mirror(side, yc + width / 2, yc + width / 2 + reach), (deck + 0.02, deck + 0.02 + handle), silver)
+
+
+def frustum(shape, centre, base, top, z, colour):
+    """A rectangular frustum about a vertical axis; base and top are (length, width)."""
+    cx, cy = centre
+    verts = []
+    for (length, width), h in ((base, z[0]), (top, z[1])):
+        verts += [(cx - length / 2, cy - width / 2, h), (cx + length / 2, cy - width / 2, h), (cx + length / 2, cy + width / 2, h), (cx - length / 2, cy + width / 2, h)]
+    faces = [(3, 2, 1, 0), (4, 5, 6, 7)] + [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)]
+    shape.add(verts, faces, colour)
+
+
+def air_tanks(p, shape, silver, dark):
+    """Air tanks hung beside the rails below the frame, each on two strapped brackets."""
+    radius, length, clearance = AIR_TANK
+    strap_w, strap_t, inset = STRAP
+    rail_out = p["rail"]["halfGap"] + p["rail"]["width"] / 2
+    yc = rail_out + clearance + radius
+    zc = p["underside"] - clearance - radius
+    for x0, side in AIR_TANKS:
+        y = side * yc
+        shape.tube((x0, y, zc), (x0 + length, y, zc), radius, silver, 12)
+        for x in (x0 + inset, x0 + length - inset - strap_w):
+            shape.tube((x, y, zc), (x + strap_w, y, zc), radius + strap_t, dark, 12)
+            shape.box((x, x + strap_w), mirror(side, rail_out, yc), (zc, p["underside"]), dark)
+
+
+def brake_chambers(p, shape, axles, colour):
+    """A brake chamber behind each axle, inboard of the tyres."""
+    radius, length, yc = BRAKE
+    zc = sum(p["axleZ"]) / 2
+    for x in axles:
+        back = x - p["axleHalf"]
+        for side in (-1, 1):
+            shape.tube((back, side * yc, zc), (back - length, side * yc, zc), radius, colour, TUBE_SEGMENTS)
+
+
+def mudguards(p, shape, ceiling, colour):
+    """Half-shell mudguards over the body's tyres, split around the crown where the structure above
+    leaves no room over the tread; returns the crown's height when whole, else None."""
+    gap, thickness, margin, low = MUDGUARD
+    cz = p["wheelRadius"]
+    radii = (cz + gap, cz + gap + thickness)
+    crown = cz + radii[1]
+    if crown <= ceiling:
+        spans = [(low, 180 - low)]
+    else:
+        clip = math.degrees(math.asin((ceiling - cz) / radii[1]))
+        if clip <= low:
+            raise ValueError("no room for the mudguards under the deck")
+        spans = [(low, clip), (180 - clip, 180 - low)]
+    half = p["wheelWidth"] / 2 + margin
+    for x in p["rearAxleXs"]:
+        for side in (-1, 1):
+            for a0, a1 in spans:
+                segments = max(2, round((a1 - a0) / 12))
+                shape.arch((x, cz), radii, (a0, a1), mirror(side, p["track"] / 2 - half, p["track"] / 2 + half), colour, segments)
+    return crown if len(spans) == 1 else None
+
+
+def upper_race(p, shape, colour):
+    """The turntable's upper race under the frame, above the bearing gap over the dolly plate; a ring about
+    the turntable axis clears the dolly at every turntable angle."""
+    d = p["dolly"]
+    width, _, height = RACE
+    centre = (d["turntableX"], 0.0, p["underside"] + height / 2)
+    ring(shape, centre, 2 * (d["plateRadius"] - width), 2 * d["plateRadius"], height, colour)
 
 
 def arm_y(d):
@@ -370,7 +474,8 @@ def arm_y(d):
 
 
 def dolly(p, shape, hues):
-    """The dolly's frame up to the drawbar hinge: rear arms, hinge knuckles and pin, plate, post and axle."""
+    """The dolly's frame up to the drawbar hinge: rear arms, hinge knuckles and pin, plate under the
+    turntable's lower race, post, axle and brake chambers."""
     d, b = p["dolly"], p["drawbar"]
     base = hues["base"]
     dark = hues.get("black", base)
@@ -381,18 +486,21 @@ def dolly(p, shape, hues):
         y = side * half
         shape.tube((kink, y - knuckle_half, mid), (kink, y + knuckle_half, mid), knuckle, dark, TUBE_SEGMENTS)
     shape.tube((kink, -half, mid), (kink, half, mid), b["hingeRadius"], dark, TUBE_SEGMENTS)
-    ring = [
+    outline = [
         (d["plateRadius"] * math.cos(2 * math.pi * i / SEGMENTS), d["plateRadius"] * math.sin(2 * math.pi * i / SEGMENTS))
         for i in range(SEGMENTS)
     ]
-    shape.prism(ring, d["plateBottom"], d["plateTop"], base)
+    width, height, _ = RACE
+    shape.prism(outline, d["plateBottom"], d["plateTop"] - height, base)
+    ring(shape, (0.0, 0.0, d["plateTop"] - height / 2), 2 * (d["plateRadius"] - width), 2 * d["plateRadius"], height, hues["silver"])
     ax, post = d["axleX"], d["postHalf"]
     shape.box((ax - post, ax + post), (-post, post), (p["axleZ"][1], d["plateBottom"]), base)
     shape.box((ax - p["axleHalf"], ax + p["axleHalf"]), (-p["track"] / 2, p["track"] / 2), p["axleZ"], dark)
+    brake_chambers(p, shape, [ax], dark)
 
 
-def eye_ring(shape, centre, bore, width, thickness, colour):
-    """The Zugöse: a flat ring about a vertical axis, its bore and rim shaded round."""
+def ring(shape, centre, bore, width, thickness, colour):
+    """A flat ring about a vertical axis (the Zugöse, the turntable races), its bore and rim shaded round."""
     cx, cy, cz = centre
     r_in, r_out = bore / 2, width / 2
     z0, z1 = cz - thickness / 2, cz + thickness / 2
@@ -451,7 +559,7 @@ def drawbar(p, shape, hues):
     shape.tube((front, 0.0, ez), (front + sleeve_length, 0.0, ez), sleeve_radius, dark, TUBE_SEGMENTS)
     rim = eye["width"] / 2
     shape.tube((front + sleeve_length, 0.0, ez), (ex - rim + b["shankOverlap"], 0.0, ez), b["shankRadius"], dark, TUBE_SEGMENTS)
-    eye_ring(shape, (ex, 0.0, ez), eye["bore"], eye["width"], eye["thickness"], silver)
+    ring(shape, (ex, 0.0, ez), eye["bore"], eye["width"], eye["thickness"], silver)
     length, radius, wire, turns = b["spring"]
     if length / 2 + wire > half - knuckle_half or radius - wire < b["hingeRadius"]:
         raise ValueError("the Haltefeder does not fit between the arms around the hinge pin")
