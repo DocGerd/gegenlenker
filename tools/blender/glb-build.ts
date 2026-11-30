@@ -9,7 +9,7 @@ import { bodyLampParams, cabLampParams, trailerLampParams } from '../../src/rend
 import { TRUCK_LOOKS } from '../../src/render/livery';
 import { cabMirrorParams } from '../../src/render/mirror-fields';
 import { trailerShellParams } from '../../src/render/trailer-dims';
-import { trailerById, truckById } from '../../src/vehicles/registry';
+import { trailerById, truckById, turntableTrailerById } from '../../src/vehicles/registry';
 import { yardKitParams } from './kit-params';
 import { canonicalJson, fileSha256, type Json, ROOT, sha256 } from '../assets/provenance';
 
@@ -95,7 +95,7 @@ export const ASSETS: readonly Asset[] = [
   ]),
   ...TRAILER_IDS.map((id) =>
     asset(id, 'trailer', () => ({
-      ...trailerShellParams(trailerById(id)),
+      ...trailerShellParams(turntableTrailerById(id)),
       ...trailerLampParams(trailerById(id)),
     })),
   ),

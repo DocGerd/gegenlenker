@@ -12,7 +12,7 @@ import {
   type TruckAnchors,
 } from '../contracts/vehicle';
 import { predictCombination } from '../sim/predict';
-import { trailerAnchors, truckAnchors } from '../vehicles/anchors';
+import { hingeX, trailerAnchors, truckAnchors } from '../vehicles/anchors';
 import { trailerById, truckById } from '../vehicles/registry';
 import { resolveCombination } from '../vehicles/resolve';
 import { createSceneRenderer, extraMirrors } from './index';
@@ -47,8 +47,10 @@ function snapshotAt(
   centre: Vec2,
   truckAnchor: TruckAnchors,
   trailerAnchor: TrailerAnchors,
-  [couplingAngle, turntableAngle]: Fold,
+  [couplingAngle, foldAngle]: Fold,
 ): SimSnapshot {
+  // a rigid drawbar is fixed to the body: the coupling is the only joint
+  const turntableAngle = trailerAnchor.joint === 'turntable' ? foldAngle : 0;
   const phase = (SPEED / RADIUS) * seconds;
   const truck: Pose2 = {
     x: centre.x + RADIUS * Math.cos(phase),
@@ -63,7 +65,7 @@ function snapshotAt(
   };
   const trailerHeading = dollyHeading - turntableAngle;
   const trailer: Pose2 = {
-    ...advance(dolly, trailerHeading, -trailerAnchor.turntable.x),
+    ...advance(dolly, trailerHeading, -hingeX(trailerAnchor)),
     heading: trailerHeading,
   };
   const control = { steer: 0.3, lever: 0.2, brake: false, gear: 'D' } as const;

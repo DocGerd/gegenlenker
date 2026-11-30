@@ -191,12 +191,22 @@ export type TruckAnchors = {
   readonly frontX: number;
   readonly rearX: number;
 };
-/** eye and frontAxle in the dolly frame; the rest in the trailer body frame. */
-export type TrailerAnchors = {
-  readonly eye: Vec3;
-  readonly frontAxle: Vec3;
-  readonly turntable: Vec3;
+/** Anchors every trailer has, in the trailer body frame (the effective rear axle is the origin). */
+type TrailerBodyAnchors = {
   readonly rearAxles: readonly Vec3[];
   readonly frontX: number;
   readonly rearX: number;
 };
+/** `eye` and `frontAxle` in the dolly frame (the turntable centre is the origin); the rest in the body frame. */
+export type TurntableTrailerAnchors = TrailerBodyAnchors & {
+  readonly joint: 'turntable';
+  readonly eye: Vec3;
+  readonly frontAxle: Vec3;
+  readonly turntable: Vec3;
+};
+/** Everything in the body frame: the drawbar is fixed to the body, so `eye` is a body anchor too. */
+export type RigidTrailerAnchors = TrailerBodyAnchors & {
+  readonly joint: 'rigid';
+  readonly eye: Vec3;
+};
+export type TrailerAnchors = TurntableTrailerAnchors | RigidTrailerAnchors;

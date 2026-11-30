@@ -6,7 +6,7 @@ import type { ScenePalette } from '../contracts/render';
 import type { SimSnapshot } from '../contracts/sim';
 import { TRAILER_IDS, TRUCK_IDS, type TrailerId } from '../contracts/vehicle';
 import { truckAnchors } from '../vehicles/anchors';
-import { trailerById, truckById } from '../vehicles/registry';
+import { turntableTrailerById, truckById } from '../vehicles/registry';
 import { resolveCombination } from '../vehicles/resolve';
 import { createSimulation } from '../sim/simulation';
 import { createMirror } from './mirror';
@@ -68,7 +68,7 @@ function planDistance(tx: number, p: Vector3, q: Vector3): number {
 }
 
 describe.each(TRAILER_IDS)('trailer shell asset of %s', (id) => {
-  const spec = trailerById(id);
+  const spec = turntableTrailerById(id);
   const f = trailerFrame(spec);
   const params = trailerShellParams(spec);
 
@@ -325,7 +325,7 @@ const partsOf = (visual: { object: Object3D }) => {
 };
 
 describe.each(TRAILER_IDS)('trailer shell swap of %s', (id) => {
-  const spec = trailerById(id);
+  const spec = turntableTrailerById(id);
   const isBox = spec.body === 'box';
 
   it('moves the procedural body and frame to the top-down view, swaps the dolly and drawbar copies for the shells and shows them to the perspective views', async () => {
@@ -752,7 +752,7 @@ describe('parseTrailerShell', () => {
 const PLAN_DRIFT = 0.2;
 
 describe.each(TRAILER_IDS)('drawbar pitch of %s', (id) => {
-  const spec = trailerById(id);
+  const spec = turntableTrailerById(id);
   const f = trailerFrame(spec);
   const range = spec.eye.heightRange.value / 1000;
   const heights = [-range, -range / 3, 0, range / 3, range].map((dz) => f.a.eye.z + dz);

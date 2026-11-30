@@ -509,7 +509,9 @@ export function trailerDetail(p: TrailerDetailParams): {
   const withShell = p.isBox || deck !== null;
   if (withShell) {
     lamps(replaced, trailerLamps(p.spec, 'procedural'), ['trailer'], false);
-    lamps(shellOnly, trailerLamps(p.spec, 'shell'), ['trailer'], true);
+    // a rigid trailer has no shell to carry its own lamps
+    if (p.spec.joint === 'turntable')
+      lamps(shellOnly, trailerLamps(p.spec, 'shell'), ['trailer'], true);
   } else {
     lamps(c, trailerLamps(p.spec, 'procedural'), ['trailer'], false);
   }
