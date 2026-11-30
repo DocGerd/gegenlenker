@@ -35,8 +35,9 @@ import type { VehicleEnvironment } from './vehicle-pbr';
 
 /*
  * The cab interior as a Blender asset (tools/blender/interior_shell.py, #159): the dashboard with its
- * binnacle, the door tops, the A-pillars at the windscreen's corners, the header band with the roof
- * lining and the stowed visor, and the steering wheel, all in the truck's frame. They are depth
+ * binnacle, dials, vents and glovebox, the doors with their cards, the A-pillars at the windscreen's
+ * corners, the header band with the roof lining and the stowed visor, the steering wheel, and for
+ * looking around the cab behind the eye with its seats, all in the truck's frame. They are depth
  * tested, so each hides what lies behind it. Where the preset lights the perspective views they wear
  * the lit material and take the sun's shadow; elsewhere they stay unlit. Until the asset is in place,
  * and wherever the preset does not draw it, the flat overlay shows.

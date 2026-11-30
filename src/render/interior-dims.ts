@@ -41,6 +41,7 @@ export const HUMP = { halfWidth: 0.3, top: -0.475, drop: 0.12 } as const;
 /** The dash and hump stay this far (degrees) under the sight cone's lower edge. */
 export const CONE_MARGIN_DEG = 1.5;
 const DASH_BOTTOM = 1.6;
+const DOOR_BOTTOM = 1.55;
 
 /** The steering wheel as the cab's driver sees it, in the camera's frame: ahead, with the rim's top at `topNdc`. */
 export const WHEEL = {
@@ -332,8 +333,8 @@ const VENTS: readonly (readonly [number, number])[] = [
   [1.5, 1.66],
 ];
 const VENT = { below: 0.015, height: 0.05, slots: 3 } as const;
-/** The glovebox lid on the passenger side, down to `bottom` metres above ground. */
-const GLOVEBOX = { across: [1.0, 1.45], below: 0.06, bottom: 1.72 } as const;
+/** The glovebox lid on the passenger side, down to `overDashBottom` metres above the dash face's bottom. */
+const GLOVEBOX = { across: [1.0, 1.45], below: 0.06, overDashBottom: 0.12 } as const;
 
 /** Instrument faces, vents and the glovebox on the dash face, in lighter hues than the dash. */
 function instruments(a: Anchors): Solid[] {
@@ -371,7 +372,10 @@ function instruments(a: Anchors): Solid[] {
   const lidTop = lid.z - GLOVEBOX.below;
   const mid = (lid.y[0] + lid.y[1]) / 2;
   parts.push(
-    box('anthracite', [lid.x - 0.008, lid.x], lid.y, [GLOVEBOX.bottom, lidTop]),
+    box('anthracite', [lid.x - 0.008, lid.x], lid.y, [
+      DASH_BOTTOM + GLOVEBOX.overDashBottom,
+      lidTop,
+    ]),
     box(
       'whiteAluminium',
       [lid.x - 0.02, lid.x],
@@ -398,7 +402,8 @@ const DOOR_CARD = {
   armrestProud: 0.09,
   /** The lighter upper panel stays this far under the door top. */
   topGap: 0.04,
-  pocket: [1.58, 1.72],
+  /** The map pocket reaches from this far over the door bottom to this far under the armrest. */
+  pocket: { overDoorBottom: 0.03, underArmrest: 0.11 },
 } as const;
 
 /** Both door cards: a lighter upper panel, the armrest with its pull and the map pocket. */
@@ -432,7 +437,10 @@ function doorCards(a: Anchors): Solid[] {
         [armBottom, armTop],
       ),
       box('whiteAluminium', [ex + 0.22, ex + 0.36], lane(0.04), [armTop + 0.03, armTop + 0.05]),
-      box('chevronBlack', [ex + 0.1, a.glass - 0.15], lane(0.05), DOOR_CARD.pocket),
+      box('chevronBlack', [ex + 0.1, a.glass - 0.15], lane(0.05), [
+        DOOR_BOTTOM + DOOR_CARD.pocket.overDoorBottom,
+        armBottom - DOOR_CARD.pocket.underArmrest,
+      ]),
     );
   }
   return parts;
@@ -440,14 +448,13 @@ function doorCards(a: Anchors): Solid[] {
 
 function doors(a: Anchors): Solid[] {
   const back = doorBack(a);
-  const bottom = 1.55;
   return ([-1, 1] as const).map((side) => {
     const y: [number, number] = side > 0 ? [a.inner, a.half] : [-a.half, -a.inner];
     const ring = (x: number, z: number): Vec3[] => [
       [x, y[0], z],
       [x, y[1], z],
     ];
-    const lo = (x: number): Vec3[] => ring(x, bottom);
+    const lo = (x: number): Vec3[] => ring(x, DOOR_BOTTOM);
     const hi = (x: number): Vec3[] => ring(x, doorTop(a, x));
     return hexahedron(
       'anthracite',
@@ -552,7 +559,7 @@ function pillars(a: Anchors): Solid[] {
 /**
  * The cab behind the forward view, as extra solids of the four meshes: the door lining on to the
  * B-pillar and the rear quarter panel behind it, the rail above the side window, the sill panel,
- * floor and bulkhead, the rear wall and the roof lining on to it, the seats and the centre console. The
+ * floor and bulkhead, the rear wall and the roof lining on to it, and the seats. The
  * window above the door and ahead of the B-pillar stays open, like the glass of the cab shell.
  */
 function lookAround(a: Anchors): Record<InteriorMeshName, Solid[]> {
@@ -565,7 +572,6 @@ function lookAround(a: Anchors): Record<InteriorMeshName, Solid[]> {
   const rear = a.rear + SKIN_GAP;
   const front = a.front - SKIN_GAP;
   const wall = rear + REAR_WALL;
-  const doorBottom = 1.55;
   const lane = (side: 1 | -1, from: number, to: number): [number, number] =>
     side > 0 ? [from, to] : [-to, -from];
   const interior: Solid[] = [];
@@ -577,12 +583,12 @@ function lookAround(a: Anchors): Record<InteriorMeshName, Solid[]> {
     if (back > bPillar) {
       // the door on to the B-pillar, level with the forward door where they meet
       interior.push(
-        box('anthracite', [bPillar, back], lining, [doorBottom, doorTop(a, back)], skin),
+        box('anthracite', [bPillar, back], lining, [DOOR_BOTTOM, doorTop(a, back)], skin),
       );
     }
     interior.push(
       // the sill panel under the door, which the forward door leaves open below its bottom
-      box('anthracite', [bPillar, a.glass], lining, [FRAME_TOP, doorBottom], skin),
+      box('anthracite', [bPillar, a.glass], lining, [FRAME_TOP, DOOR_BOTTOM], skin),
       // the rear quarter panel behind the B-pillar, floor to roof lining
       box('anthracite', [wall, quarterFront], lining, [FRAME_TOP, ROOF_TOP], skin),
     );
@@ -622,19 +628,22 @@ function lookAround(a: Anchors): Record<InteriorMeshName, Solid[]> {
     ),
     box('headliner', [rear, ex + EYE_PLANE_LAP], [a.inner, outer], [CEILING, ROOF_TOP], [FACE.y1]),
   ];
-  interior.push(...seats(a), ...centreConsole(a));
+  interior.push(...seats(a, wall));
   return { interior, wheel: [], header, pillars };
 }
 
 /**
- * The seats: the cushion top sits `cushionBelowEye` under the eye and the hip `hip` behind it. The
- * passenger's seat mirrors the driver's across the cab; a crew bench stands at the rear wall where the
- * cab leaves `benchRoom` behind the front seats.
+ * The seats: the cushion top sits `cushionBelowEye` under the eye and the hip `hip` behind it; the
+ * backrest's front face starts `backFront` behind the hip. The passenger's seat mirrors the driver's
+ * across the cab; a crew bench stands at the rear wall where the cab leaves `benchRoom` behind the
+ * front seats.
  */
 const SEAT = {
   cushionBelowEye: 0.78,
   hip: 0.1,
   halfWidth: 0.25,
+  backFront: 0.16,
+  backDepth: 0.12,
   backHeight: 0.62,
   recline: 0.14,
   benchRoom: 0.9,
@@ -666,11 +675,14 @@ function leaning(
 const SEAT_LEAN = SEAT.recline / SEAT.backHeight;
 const FLOOR_TOP = FRAME_TOP + FLOOR;
 
+/** The rearmost x of a seat's backrest, at its top, for a seat with its hip at `hip`. */
+const seatBackRear = (hip: number): number => hip - SEAT.backFront - SEAT.recline - SEAT.backDepth;
+
 /** A seat on its pedestal, centred at `y`, with its hip at `hip` and its cushion top at `cushion`. */
 function seat(y: number, hip: number, cushion: number): Solid[] {
   const w = SEAT.halfWidth;
   const backTop = cushion + SEAT.backHeight;
-  const front = hip - 0.16;
+  const front = hip - SEAT.backFront;
   const at = (z: number): number => front - SEAT_LEAN * (z - cushion);
   const insert: [number, number] = [cushion + 0.08, backTop - 0.1];
   return [
@@ -683,7 +695,7 @@ function seat(y: number, hip: number, cushion: number): Solid[] {
     ),
     box('anthracite', [hip - 0.18, hip + 0.35], [y - w, y + w], [cushion - 0.1, cushion]),
     box('headliner', [hip - 0.12, hip + 0.3], [y - 0.15, y + 0.15], [cushion, cushion + 0.015]),
-    leaning('anthracite', y, w, front, 0.12, [cushion, backTop], SEAT_LEAN),
+    leaning('anthracite', y, w, front, SEAT.backDepth, [cushion, backTop], SEAT_LEAN),
     leaning('headliner', y, 0.15, at(insert[0]) + 0.012, 0.012, insert, SEAT_LEAN),
     box(
       'anthracite',
@@ -738,38 +750,13 @@ function bench(wall: number, inner: number): Solid[] {
   return parts;
 }
 
-/** The passenger's seat, and the crew bench where the cab has room for it. */
-function seats(a: Anchors): Solid[] {
+/** The passenger's seat, and the crew bench against the rear wall's face at `wall` where the cab has room for it. */
+function seats(a: Anchors, wall: number): Solid[] {
   const [ex, ey, ez] = a.eye;
   const hip = ex - SEAT.hip;
   const parts = seat(-ey, hip, ez - SEAT.cushionBelowEye);
-  const wall = a.rear + SKIN_GAP + REAR_WALL;
-  const behind = hip - 0.16 - SEAT.recline - 0.12;
-  if (behind - wall >= SEAT.benchRoom) parts.push(...bench(wall, a.inner));
+  if (seatBackRear(hip) - wall >= SEAT.benchRoom) parts.push(...bench(wall, a.inner));
   return parts;
-}
-
-/** The centre console: a padded box beside the driver's hip, then a lower tunnel on to the dash face. */
-const CONSOLE = { halfWidth: 0.17, back: 0.35, step: 0.1, padBelowEye: 0.72 } as const;
-
-function centreConsole(a: Anchors): Solid[] {
-  const [ex, ey, ez] = a.eye;
-  const w = CONSOLE.halfWidth;
-  const rear = ex - CONSOLE.back;
-  const step = ex + CONSOLE.step;
-  const face = dashSpan(a, ey - w, ey + w).x - 0.005;
-  const pad = ez - CONSOLE.padBelowEye;
-  return [
-    box('anthracite', [rear, step], [-w, w], [FLOOR_TOP, pad], [FACE.z0]),
-    box('headliner', [rear + 0.02, step - 0.02], [-w + 0.02, w - 0.02], [pad, pad + 0.02]),
-    box('anthracite', [step, face], [-w, w], [FLOOR_TOP, DASH_BOTTOM], [FACE.z0]),
-    box(
-      'chevronBlack',
-      [step + 0.08, step + 0.35],
-      [-w + 0.05, w - 0.05],
-      [DASH_BOTTOM, DASH_BOTTOM + 0.01],
-    ),
-  ];
 }
 
 export type InteriorShellParams = ReturnType<typeof interiorShellParams>;
