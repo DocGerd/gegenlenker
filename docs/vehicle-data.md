@@ -119,8 +119,8 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | MAN TGM 18.290 4x4 GKW | mudflap.gap | 100 mm | typical for the vehicle class, no source found |
 | MAN TGM 18.290 4x4 GKW | mudflap.clearance | 125 mm | typical for the vehicle class, no source found |
 | MAN TGM 18.290 4x4 GKW | mudflap.height | 825 mm | typical for the vehicle class, no source found |
-| MAN TGM 18.290 4x4 GKW | rearOverhang | 1900 mm | frame end 2325 mm behind the rear axle on the 4500 mm wheelbase of the sibling TGM 18.320 4x4 BB drawing (SOURCES.TGM_4X4_BB), shortened for the 4200 mm chassis and the box taken flush with it, which also keeps the slalom start outside its target with the longest trailer (content.test.ts); no GKW body length published |
-| MAN TGM 18.290 4x4 GKW | couplingOffset | 2000 mm | frame end plus coupling crossmember, no source found |
+| MAN TGM 18.290 4x4 GKW | rearOverhang | 1900 mm | frame end 2325 mm behind the rear axle on the 4500 mm wheelbase of the sibling TGM 18.320 4x4 BB drawing (SOURCES.TGM_4X4_BB), not a GKW figure: fitted so the slalom start stays outside its target with the longest trailer (content.test.ts), the box taken flush with the frame end; no GKW body length published |
+| MAN TGM 18.290 4x4 GKW | couplingOffset | 2000 mm | frame end plus coupling crossmember, kept under about 2080 mm, above which the slalom start would lie inside its target with the longest trailer (content.test.ts); no source found |
 | MAN TGM 18.290 4x4 GKW | width | 2500 mm | 4x4 BB bodies at the 2.5 m limit, e.g. https://www.idf.nrw.de/aktuelles/dokumente/2018/steckbrief_lf_kats_nrw.pdf; not published for the THW truck |
 | MAN TGM 18.290 4x4 GKW | bodyTop | 3000 mm | box roof of the body shell (render model, 1.7 m above the floor); no GKW body height published |
 | MAN TGM 18.290 4x4 GKW | eye.height | 2350 mm | cab floor 1.1 m above ground (render model), seated eye 1.25 m above it: seat height plus sitting eye height; no source found |

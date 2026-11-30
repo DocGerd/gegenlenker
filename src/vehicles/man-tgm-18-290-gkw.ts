@@ -25,9 +25,12 @@ export const manTgm18290Gkw: TruckSpec = {
   ...tgm4x4Chassis,
   rearOverhang: estimate(
     1900,
-    'frame end 2325 mm behind the rear axle on the 4500 mm wheelbase of the sibling TGM 18.320 4x4 BB drawing (SOURCES.TGM_4X4_BB), shortened for the 4200 mm chassis and the box taken flush with it, which also keeps the slalom start outside its target with the longest trailer (content.test.ts); no GKW body length published',
+    'frame end 2325 mm behind the rear axle on the 4500 mm wheelbase of the sibling TGM 18.320 4x4 BB drawing (SOURCES.TGM_4X4_BB), not a GKW figure: fitted so the slalom start stays outside its target with the longest trailer (content.test.ts), the box taken flush with the frame end; no GKW body length published',
   ),
-  couplingOffset: estimate(2000, 'frame end plus coupling crossmember, no source found'),
+  couplingOffset: estimate(
+    2000,
+    'frame end plus coupling crossmember, kept under about 2080 mm, above which the slalom start would lie inside its target with the longest trailer (content.test.ts); no source found',
+  ),
   width: estimate(
     2500,
     '4x4 BB bodies at the 2.5 m limit, e.g. https://www.idf.nrw.de/aktuelles/dokumente/2018/steckbrief_lf_kats_nrw.pdf; not published for the THW truck',
