@@ -1,6 +1,6 @@
+import type { RealismHueKey } from '../realism-hues';
 import type { InteriorStyle } from './interior-style';
 import { type Anchors, box, FACE, FLOOR_TOP, hexahedron, type Solid, type Vec3 } from './kernel';
-import type { RealismHueKey } from '../realism-hues';
 
 /**
  * The seats: the cushion top sits `cushionBelowEye` under the eye and the hip `hip` behind it; the

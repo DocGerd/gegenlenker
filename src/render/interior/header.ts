@@ -1,4 +1,3 @@
-import { CAB_HEIGHT } from '../cab-dims';
 import type { InteriorStyle } from './interior-style';
 import {
   type Anchors,
@@ -8,7 +7,6 @@ import {
   FACE,
   heightAt,
   PITCH,
-  ROOF_LINING,
   ROOF_TOP,
   SKIN_GAP,
   type Solid,
@@ -30,7 +28,7 @@ export const VISOR = {
 /** The shade band over the windscreen, the roof lining behind it and the stowed visor over the driver. */
 export function header(a: Anchors, style: InteriorStyle): Solid[] {
   const [ex, ey] = a.eye;
-  const ceiling = CAB_HEIGHT - ROOF_LINING;
+  const ceiling = CEILING;
   const ahead = a.front - ex;
   const edgeZ = a.eye[2] + ahead * Math.tan(Math.atan(HEADER.bottomNdc * TAN_V) - PITCH);
   const bottom = Math.min(edgeZ, a.glassTop);

@@ -1,25 +1,27 @@
-import { CAB_HEIGHT, FRAME_TOP } from '../cab-dims';
+import { FRAME_TOP } from '../cab-dims';
 import type { InteriorStyle } from './interior-style';
 import {
   type Anchors,
   B_PILLAR,
   box,
+  CEILING,
   EYE_PLANE_LAP,
   FACE,
   hexahedron,
   lane,
-  PILLAR_DEPTH,
-  ROOF_LINING,
   ROOF_TOP,
   SKIN_GAP,
   type Solid,
   type Vec3,
 } from './kernel';
 
+/** Metres the A-pillars reach back from the glass. */
+export const PILLAR_DEPTH = 0.09;
+
 /** Both A-pillars: from the windscreen's edge to the front edge of the side glass, floor to roof lining. */
 export function pillars(a: Anchors, style: InteriorStyle): Solid[] {
   const bottom = a.sill - 0.1;
-  const top = CAB_HEIGHT - ROOF_LINING;
+  const top = CEILING;
   return ([-1, 1] as const).map((side) => {
     const ring = (z: number): Vec3[] => [
       [a.glass, side * a.screen, z],

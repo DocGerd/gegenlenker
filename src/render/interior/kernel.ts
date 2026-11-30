@@ -36,12 +36,9 @@ export const DOOR_THICKNESS = 0.12;
 export const GLASS_SETBACK = 0.06;
 export const DASH_BOTTOM = 1.6;
 
-/** Metres the A-pillars reach back from the glass, and the highest the roof lining sits under the cab roof. */
-export const PILLAR_DEPTH = 0.09;
+/** Metres the highest the roof lining sits under the cab roof. */
 export const ROOF_LINING = 0.1;
 
-/** Metres the forward door's rear end is behind the eye; it stops at the B-pillar if that is nearer. */
-export const DOOR_BACK = 0.2;
 /**
  * The cab behind the forward view, for looking around (#258): the B-pillar stands at the rear edge of
  * the shell's side glass, so the side window reaches back to it from the A-pillar. The parts added lie

@@ -24,7 +24,6 @@ export {
   DOOR_THICKNESS,
   GLASS_SETBACK,
   type InteriorMeshName,
-  PILLAR_DEPTH,
   type Solid,
   type Vec3,
   VIEW_FOV_DEG,
@@ -32,6 +31,7 @@ export {
   viewCoords,
   viewPoint,
 } from './interior/kernel';
+export { PILLAR_DEPTH } from './interior/pillars';
 export { WHEEL } from './interior/wheel';
 
 /**

@@ -2,26 +2,27 @@ import { FRAME_TOP } from '../cab-dims';
 import type { InteriorStyle } from './interior-style';
 import {
   type Anchors,
-  box,
   B_PILLAR,
-  DOOR_BACK,
+  box,
+  FACE,
   hexahedron,
   lane,
   REAR_WALL,
   ROOF_TOP,
   SKIN_GAP,
-  FACE,
   type Solid,
   type Vec3,
 } from './kernel';
 
+/** Metres the forward door's rear end is behind the eye; it stops at the B-pillar if that is nearer. */
+const DOOR_BACK = 0.2;
 const DOOR_BOTTOM = 1.55;
 /** The door tops rise from the sill at the windscreen to this much above it at the driver's end. */
 export const DOOR_RISE = 0.4;
 const DOOR_TOP_OVER_SILL = 0.07;
 
 /** Height of the door tops: the sill, raised towards the driver but never above the eye. */
-export const doorTop = (a: Anchors, x: number): number =>
+const doorTop = (a: Anchors, x: number): number =>
   Math.min(
     a.sill +
       DOOR_TOP_OVER_SILL +
