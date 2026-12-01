@@ -265,6 +265,7 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | AVS DW 50 DE 15 Lichtmast | deckHeight | 900 mm | housing floor over the chassis frame; no source found |
 | AVS DW 50 DE 15 Lichtmast | housingWidth | 1800 mm | the overall width less a wheel and mudguard each side, which stand outboard of the housing in the photos at https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/; the rear lamps at its corners keep UN R48 6.5.4's 400 mm from the overall width; no source found |
 | AVS DW 50 DE 15 Lichtmast | mudguardLength | 700 mm | the mudguard over each wheel, out to the overall width (photos at https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/): a tyre of about 630 mm plus its clearance; no source found |
+| AVS DW 50 DE 15 Lichtmast | mudguardHeight | 670 mm | crown of the render model's mudguard (trailer_shell.py): over a tyre of about 630 mm with a 30 mm gap and a 10 mm shell; no source found |
 | AVS DW 50 DE 15 Lichtmast | couplingLimit | 80 ° | mechanical stop near 90°: A-frame meets the truck frame end |
 | AVS DW 50 DE 15 Lichtmast | underrunGuard.depth | 50 mm | typical for the vehicle class, no source found |
 | AVS DW 50 DE 15 Lichtmast | underrunGuard.inset | 100 mm | typical for the vehicle class, no source found |

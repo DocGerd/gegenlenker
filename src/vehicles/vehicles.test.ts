@@ -182,6 +182,12 @@ describe('validation', () => {
     expect(validateTrailer(unguarded)).toEqual([
       'avs-dw-50-de-15: mudguard length must be set exactly with a housing width',
     ]);
+    // without it the sight check would take the mudguards for housing-high
+    const { mudguardHeight, ...topless } = trailerById('avs-dw-50-de-15');
+    if (mudguardHeight === undefined) throw new Error('the AVS has mudguards');
+    expect(validateTrailer(topless)).toEqual([
+      'avs-dw-50-de-15: mudguard height must be set exactly with a housing width',
+    ]);
     expect(validateTrailer({ ...krone, mudguardLength })).toEqual([
       'krone-azw-18: mudguard length must be set exactly with a housing width',
     ]);

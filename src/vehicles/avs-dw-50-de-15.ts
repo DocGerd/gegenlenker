@@ -57,6 +57,10 @@ export const avsDw50De15: RigidTrailerSpec = {
     700,
     `the mudguard over each wheel, out to the overall width (photos at ${SOURCES.THW_SE}): a tyre of about 630 mm plus its clearance; no source found`,
   ),
+  mudguardHeight: estimate(
+    670,
+    "crown of the render model's mudguard (trailer_shell.py): over a tyre of about 630 mm with a 30 mm gap and a 10 mm shell; no source found",
+  ),
   couplingLimit: estimate(80, 'mechanical stop near 90°: A-frame meets the truck frame end'),
   underrunGuard: {
     depth: estimate(50, typical),
