@@ -5,11 +5,31 @@ import type { RealismHueKey } from '../realism-hues';
 
 /** The hue of each interior part, per truck: perspective-only render estimates, like `livery.ts`. */
 export type InteriorStyle = {
-  readonly dash: { readonly top: RealismHueKey; readonly face: RealismHueKey };
-  readonly instruments: {
+  readonly dash: {
+    readonly top: RealismHueKey;
+    readonly face: RealismHueKey;
+    /** The defroster slots along the windscreen. */
+    readonly defroster: RealismHueKey;
+  };
+  /** The dial, display and lamp hues package G keys the night glow on: the lamp and dial hues are used by no other part but the console (radio display, hazard switch). */
+  readonly cluster: {
     readonly dialRim: RealismHueKey;
     readonly dialFace: RealismHueKey;
+    readonly mark: RealismHueKey;
+    readonly redline: RealismHueKey;
     readonly needle: RealismHueKey;
+    readonly display: RealismHueKey;
+    readonly displayInk: RealismHueKey;
+    readonly lamps: readonly [RealismHueKey, RealismHueKey, RealismHueKey, RealismHueKey];
+  };
+  readonly console: {
+    readonly body: RealismHueKey;
+    readonly panel: RealismHueKey;
+    readonly knob: RealismHueKey;
+    readonly rocker: RealismHueKey;
+    readonly hazard: RealismHueKey;
+  };
+  readonly instruments: {
     readonly ventFrame: RealismHueKey;
     readonly ventSlat: RealismHueKey;
     readonly gloveLid: RealismHueKey;
@@ -49,11 +69,25 @@ export type InteriorStyle = {
 
 /** Both trucks share one look today. */
 const SHARED: InteriorStyle = {
-  dash: { top: 'anthracite', face: 'chevronBlack' },
-  instruments: {
+  dash: { top: 'anthracite', face: 'chevronBlack', defroster: 'chevronBlack' },
+  cluster: {
     dialRim: 'whiteAluminium',
-    dialFace: 'headliner',
-    needle: 'chevronBlack',
+    dialFace: 'dialBlack',
+    mark: 'dialMark',
+    redline: 'warnRed',
+    needle: 'needleOrange',
+    display: 'displayGlow',
+    displayInk: 'dialBlack',
+    lamps: ['warnRed', 'warnAmber', 'warnGreen', 'warnBlue'],
+  },
+  console: {
+    body: 'anthracite',
+    panel: 'chevronBlack',
+    knob: 'whiteAluminium',
+    rocker: 'anthracite',
+    hazard: 'warnRed',
+  },
+  instruments: {
     ventFrame: 'whiteAluminium',
     ventSlat: 'chevronBlack',
     gloveLid: 'anthracite',

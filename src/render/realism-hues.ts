@@ -30,6 +30,14 @@ export const REALISM_HUES = {
   beaconBlue: 0x1f6fe5, // roof light bar lens
   headliner: 0x6f716a, // cab roof header lining
   deckWood: 0x4b3c30, // low-loader plank deck, dark weathered hardwood
+  dialBlack: 0x15181a, // cab instrument dial face
+  dialMark: 0xe6e3d8, // dial graduations; backlit white at night
+  needleOrange: 0xe8590c, // dial needles
+  displayGlow: 0x7ab8c6, // cluster display, a pale backlit LCD
+  warnRed: 0xd9261c, // cluster warning lamps and the hazard switch
+  warnAmber: 0xf2a100, // cluster warning lamps
+  warnGreen: 0x2fb260, // cluster indicator lamps
+  warnBlue: 0x2f73e0, // cluster main-beam lamp
 } as const;
 
 export type RealismHueKey = keyof typeof REALISM_HUES;
