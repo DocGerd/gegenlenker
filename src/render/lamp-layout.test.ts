@@ -291,7 +291,8 @@ describe.each(vehicles)('R48 lamps of $name', (v) => {
 
   // 6.18.7 lets amber side markers flash with the same-side indicators. 6.5.3.1(c) needs it of an
   // O4's trailer, which has no category 5 lamps, and (b) of an N3 over 9 m; 6.18.9 wants them amber.
-  it('flash every amber side marker with the indicators, at least three per side (6.18.7, 6.5.3.1)', () => {
+  // A vehicle up to 6 m long needs no side markers at all (6.18.1), so a pair per side will do.
+  it('flash every amber side marker with the indicators, at least three per side over 6 m (6.18.7, 6.5.3.1)', () => {
     for (const l of withFn(v, 'side-marker')) {
       expect(l.fns, l.id).toContain('side-indicator');
       expect(l.hue, l.id).toBe(HUE.sideMarker);
@@ -300,7 +301,7 @@ describe.each(vehicles)('R48 lamps of $name', (v) => {
       const flashing = v.lamps.filter(
         (l) => l.side === side && l.fns.includes('side-marker') && l.fns.includes('side-indicator'),
       );
-      expect(flashing.length).toBeGreaterThanOrEqual(3);
+      expect(flashing.length).toBeGreaterThanOrEqual(v.front - v.rear > 6 ? 3 : 2);
     }
   });
 

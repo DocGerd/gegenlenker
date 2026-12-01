@@ -14,6 +14,7 @@ import type { TrailerId, TruckId } from '../contracts/vehicle';
 import hueffermannUrl from './assets/hueffermann-hpa-24-81-l-trailer.glb?url';
 import kroneUrl from './assets/krone-azw-18-trailer.glb?url';
 import avsUrl from './assets/avs-dw-50-de-15-trailer.glb?url';
+import kaeserUrl from './assets/kaeser-m42-thw-trailer.glb?url';
 import couplingUrl from './assets/coupling.glb?url';
 import arocsBodyUrl from './assets/arocs-1835-ak-body.glb?url';
 import arocsCabUrl from './assets/arocs-1835-ak-cab.glb?url';
@@ -54,6 +55,7 @@ export const TRAILER_SHELL_URLS = {
   'hueffermann-hpa-24-81-l-trailer': hueffermannUrl,
   'krone-azw-18-trailer': kroneUrl,
   'avs-dw-50-de-15-trailer': avsUrl,
+  'kaeser-m42-thw-trailer': kaeserUrl,
 } as const satisfies Record<`${TrailerId}-trailer`, string>;
 
 /** The bolt coupling every truck shares (`coupling-dims.ts`). */

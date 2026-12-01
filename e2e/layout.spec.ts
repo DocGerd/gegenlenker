@@ -1593,25 +1593,33 @@ for (const { locale, messages } of locales) {
   }
 }
 
-// A rigid trailer has the coupling gauge alone (`data-single`): the short, the widest and the portrait panel rows.
+// A rigid trailer has the coupling gauge alone (`data-single`): the short, the widest and the portrait
+// panel rows; the short one also loads the Kaeser's shell in the app.
 const rigidSizes: readonly Size[] = [
   { width: 800, height: 585 },
   { width: 1366, height: 768 },
   { width: 620, height: 774 },
 ];
+const rigidCases = [
+  ...rigidSizes.map((size) => ({ trailerId: 'avs-dw-50-de-15', size })),
+  { trailerId: 'kaeser-m42-thw', size: { width: 800, height: 585 } },
+] as const;
 
 for (const { locale, messages } of locales) {
-  for (const size of rigidSizes) {
-    test(`the layout holds with a rigid trailer at ${locale} ${size.width}x${size.height}`, async ({
+  for (const { trailerId, size } of rigidCases) {
+    test(`the layout holds with the ${trailerId} at ${locale} ${size.width}x${size.height}`, async ({
       browser,
     }) => {
       test.slow();
       const context = await browser.newContext({ locale, viewport: size });
       try {
         const page = await context.newPage();
-        await page.addInitScript((key) => {
-          localStorage.setItem(key, JSON.stringify({ version: 1, trailerId: 'avs-dw-50-de-15' }));
-        }, SETTINGS_KEY);
+        await page.addInitScript(
+          ({ key, trailerId }) => {
+            localStorage.setItem(key, JSON.stringify({ version: 1, trailerId }));
+          },
+          { key: SETTINGS_KEY, trailerId },
+        );
         await startFrozenReverse(page, messages, 'straight-reverse', 1);
         await expect(page.locator('.hud-gauges')).toHaveAttribute('data-single', '');
         await expectMirrorsClearControls(page, size);

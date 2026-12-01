@@ -257,10 +257,11 @@ function workPair(
   housing: Range,
   z: Range,
   extra: (side: number) => Bracket[],
+  centre: number = WORK_LAMP.lateral,
 ): void {
   const w = WORK_LAMP.width;
   for (const side of SIDES) {
-    const y = lateral(side, WORK_LAMP.lateral - w / 2, WORK_LAMP.lateral + w / 2);
+    const y = lateral(side, centre - w / 2, centre + w / 2);
     sink.brackets.push(...extra(side), { part, box: boxOf(housing, y, z), shell: false });
     sink.lamps.push({
       id: `work-${sideName(side)}`,
@@ -786,9 +787,18 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
     });
   }
   rearViewLamps(sink, 'trailer', a.rearX, hw, outline.edge, outline.z);
-  const flush = (x: number, top: number): void => {
-    const z0 = top - WORK_LAMP.belowTop;
-    workPair(sink, 'trailer', [x - WORK_LAMP.housing, x], [z0, z0 + WORK_LAMP.height], () => []);
+  // a low, narrow body (a compressor canopy) takes them nearer its top and inside its width
+  const flush = (x: number, top: number, below: number = WORK_LAMP.belowTop): void => {
+    const z0 = top - below;
+    const centre = Math.min(WORK_LAMP.lateral, hw - WORK_LAMP.width / 2 - 0.05);
+    workPair(
+      sink,
+      'trailer',
+      [x - WORK_LAMP.housing, x],
+      [z0, z0 + WORK_LAMP.height],
+      () => [],
+      centre,
+    );
   };
   if (lafette) {
     // posts on the lamp bar; the shell has no swap body to stand them on
@@ -813,7 +823,7 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
       ],
     );
   } else if (isBox) {
-    flush(a.rearX, deck + bodyHeight);
+    flush(a.rearX, deck + bodyHeight, Math.min(WORK_LAMP.belowTop, bodyHeight / 3));
   } else if (lowDeck !== null) {
     flush(lowDeck.carrierX, lowDeck.rampTop);
   } else {

@@ -183,13 +183,17 @@ const articulated = (sign: number): KinematicState => ({
 describe.each(TRUCK_IDS.flatMap((t) => TRAILER_IDS.map((r) => [t, r] as const)))(
   'mirror frustums on the trailer shell: %s with %s',
   (truck, trailer) => {
-    it('frame the trailer shell at the straight pose', async () => {
-      const { trailer: shell } = await readTrailer(trailer);
-      const at = poses(truck, trailer, { x: 0, y: 0, th0: 0, th1: 0, th2: 0 });
-      const seen = areaInMirrors(shell.mesh, truck, LANDSCAPE, at.trailer);
-      expect(seen.left).toBeGreaterThan(TRAILER_FLOOR);
-      expect(seen.right).toBeGreaterThan(TRAILER_FLOOR);
-    });
+    // a trailer narrower than the truck hides behind it when straight; articulated, it shows
+    it.skipIf(trailerById(trailer).width.value < truckById(truck).width.value)(
+      'frame the trailer shell at the straight pose',
+      async () => {
+        const { trailer: shell } = await readTrailer(trailer);
+        const at = poses(truck, trailer, { x: 0, y: 0, th0: 0, th1: 0, th2: 0 });
+        const seen = areaInMirrors(shell.mesh, truck, LANDSCAPE, at.trailer);
+        expect(seen.left).toBeGreaterThan(TRAILER_FLOOR);
+        expect(seen.right).toBeGreaterThan(TRAILER_FLOOR);
+      },
+    );
 
     it.each([-1, 1])('frame the trailer shell when articulated (%i)', async (sign) => {
       const { trailer: shell } = await readTrailer(trailer);

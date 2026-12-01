@@ -28,7 +28,10 @@ A rigid-drawbar trailer ("light-mast": a THW-blue generator housing on a central
 "trailer" (and its lenses) only, in the body frame: the housing with louvred doors between a frame of
 rails and posts, the retracted light mast and its floodlight head standing in a well at the housing
 front, the chassis rails, axles and mudguards, and the A-frame drawbar with its eye, overrun
-coupling and raised jockey wheel, at its level pose (the eye at `aFrame.eyeZ`).
+coupling and raised jockey wheel, at its level pose (the eye at `aFrame.eyeZ`). A "compressor" (a
+THW-blue canopy on a single axle) exports the same way: square end frames carrying the lamps, a hood
+with chamfered top edges and hinge lines over an anthracite tub, cooling louvres and a service door on
+each side, an instrument door and the two air outlets on the front, and the same chassis and A-frame.
 
 The shell stays inside the procedural trailer's footprint and clear of what the procedural detail
 owns: the lamps (`mounts`, which need a face of the shell: the ramps, a lamp carrier), the underrun guard,
@@ -108,6 +111,10 @@ MAST = (0.07, 0.09, 3)  # mast tube radius, collar radius, sections
 HEAD = (0.8, 0.05, 0.18, 0.16, 0.06)  # crossbar length and section, floodlight width, height and depth
 COUPLER = (0.45, 0.07, 0.06)  # overrun coupling body length behind the eye block, half width, half height
 JOCKEY = (0.9, 0.03, 0.1, 0.06, 0.2)  # behind the eye, tube radius, wheel radius and width, wheel centre height
+# compressor: render estimates (m)
+CANOPY = (0.06, 0.15, 0.02, 0.12)  # end frame thickness, tub height, hood inset, top chamfer
+VENT = (0.02, 0.035, 0.01)  # louvre slat height, pitch, depth off the hood
+OUTLET = (0.025, 0.08, (0.25, 0.4), 0.25)  # valve radius, reach ahead of the front, lateral centres, height above the deck
 # dolly
 SEGMENTS = 16
 TUBE_SEGMENTS = 8
@@ -798,6 +805,59 @@ def check_rigid(p, shape):
     LAMP["check_seated"](shape, p["mounts"] + p["lenses"])
 
 
+def canopy(p, shape, hues):
+    """The compressor canopy: square end frames, the tub, the chamfered hood with its hinge lines,
+    louvres behind the axle and a service door ahead of it on each side, and the front's instrument
+    door and air outlets."""
+    hw, rear, front, deck, top = p["width"] / 2, p["rearX"], p["frontX"], p["deck"], p["top"]
+    base, black, grey, silver = hues["base"], hues["black"], hues["grey"], hues["silver"]
+    end, tub, inset, chamfer = CANOPY
+    hood = tub + chamfer
+    if not deck + hood < top:
+        raise ValueError("the canopy is too low for its hood")
+    for x in ((rear, rear + end), (front - end, front)):
+        shape.box(x, (-hw, hw), (deck, top), base)
+    inner = (rear + end, front - end)
+    shape.box(inner, (-hw, hw), (deck, deck + tub), grey)
+    wall = hw - inset
+    z0 = deck + tub
+    hinge = top - chamfer
+    section = [(-wall, z0), (wall, z0), (wall, hinge), (wall - chamfer, top), (-wall + chamfer, top), (-wall, hinge)]
+    shape.prism(section, inner[0], inner[1], base, frame="yz")
+    slat_h, pitch, depth = VENT
+    length, height, reach = HANDLE
+    for side in (-1, 1):
+        shape.box(inner, mirror(side, wall, wall + 0.005), (hinge - 0.01, hinge), black)
+        z = z0 + 0.05
+        while z + slat_h < hinge - 0.04:
+            shape.box((rear + end + 0.15, -0.1), mirror(side, wall, wall + depth), (z, z + slat_h), grey)
+            z += pitch
+        door = (0.1, front - end - 0.1)
+        for x in door:
+            shape.box((x - 0.005, x + 0.005), mirror(side, wall, wall + 0.005), (z0 + 0.04, hinge - 0.04), black)
+        shape.box((door[1] - 0.05 - length, door[1] - 0.05), mirror(side, wall, wall + reach), (z0 + 0.12, z0 + 0.12 + height), black)
+    radius, ahead, ys, rise = OUTLET
+    shape.box((front, front + 0.005), (-0.45, 0.1), (deck + 0.1, top - 0.12), grey)
+    shape.box((front + 0.005, front + 0.005 + reach), (-0.4, -0.4 + length), (deck + 0.18, deck + 0.18 + height), black)
+    for y in ys:
+        zc = deck + rise
+        shape.tube((front, y, zc), (front + ahead, y, zc), radius, silver, TUBE_SEGMENTS)
+        shape.box((front + ahead - 0.04, front + ahead - 0.02), (y - 0.01, y + 0.01), (zc + radius, zc + radius + 0.08), black)
+
+
+def compressor(params, hues):
+    body = Shape()
+    print("trailer: canopy")
+    canopy(params, body, hues)
+    print("trailer: chassis")
+    chassis_rigid(params, body, hues)
+    print("trailer: A-frame")
+    a_frame(params, body, hues)
+    print("trailer: checks")
+    check_rigid(params, body)
+    return [("trailer", body)]
+
+
 def light_mast(params, hues):
     body = Shape()
     print("trailer: housing")
@@ -834,7 +894,7 @@ def turntable_shells(params, hues):
 
 def main():
     params = COMMON["load_params"](globals())
-    if params["kind"] not in ("low-loader", "lafette", "light-mast"):
+    if params["kind"] not in ("low-loader", "lafette", "light-mast", "compressor"):
         raise ValueError("unknown trailer kind " + repr(params["kind"]))
     hashes = COMMON["provenance"](
         __file__, {"commonSha256": COMMON_FILE, "lampCommonSha256": LAMP_FILE}, params
@@ -843,7 +903,8 @@ def main():
     hues = {key: srgb(value) for key, value in sorted(params["hues"].items())}
 
     print("trailer: " + params["id"])
-    objects = light_mast(params, hues) if params["kind"] == "light-mast" else turntable_shells(params, hues)
+    rigid = {"light-mast": light_mast, "compressor": compressor}
+    objects = rigid.get(params["kind"], turntable_shells)(params, hues)
     if params["lenses"]:
         objects.append(("trailer-lens", LAMP["lens_shape"](params["lenses"])))
     return COMMON["export"](OUT_PATH, "trailer-shell", hashes, objects)

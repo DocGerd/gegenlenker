@@ -59,8 +59,10 @@ export function validateTrailer(t: TrailerSpec): string[] {
   if ((t.swapBodyHeight !== undefined) !== (t.body === 'box')) {
     problems.push(`${t.id}: swap body height must be set exactly for box bodies`);
   }
-  if ((t.housingHeight !== undefined) !== (t.body === 'light-mast')) {
-    problems.push(`${t.id}: housing height must be set exactly for light-mast bodies`);
+  if ((t.housingHeight !== undefined) !== (t.body === 'light-mast' || t.body === 'compressor')) {
+    problems.push(
+      `${t.id}: housing height must be set exactly for light-mast and compressor bodies`,
+    );
   }
   if (t.joint === 'rigid') {
     if (

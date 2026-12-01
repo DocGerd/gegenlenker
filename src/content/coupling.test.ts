@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ControlVector, HitchTask, SimSnapshot, Vec2 } from '../contracts/sim';
 import type { Role } from '../contracts/exercise';
-import { TRAILER_IDS, TRUCK_IDS } from '../contracts/vehicle';
+import { hasTurntable, TRAILER_IDS, TRUCK_IDS } from '../contracts/vehicle';
 import { COUPLING_SPEED, createRunTracker, DRIVE_AWAY, runResult } from '../scoring/score';
 import { BRAKE_DECEL } from '../sim/constants';
 import { wrapAngle } from '../sim/angle';
@@ -38,10 +38,15 @@ function aim(s: SimSnapshot, eye: Vec2, heading: number, maxRoad: number): Contr
   return ctl({ gear: 'R', lever: 0.2, steer: clamp(road / maxRoad, 1) });
 }
 
-/** Towing forward, steers the truck onto the lane's centre line and its heading along it. */
-function follow(s: SimSnapshot, laneY: number, maxRoad: number): ControlVector {
+/**
+ * Towing forward, steers the truck onto the lane's centre line and its heading along it; a rigid
+ * trailer's heading too, which swings against the truck's turns.
+ */
+function follow(s: SimSnapshot, laneY: number, maxRoad: number, rigid: boolean): ControlVector {
   const want = clamp(-0.4 * (s.truck.y - laneY), 0.5);
-  const road = 2 * (want - wrapAngle(s.truck.heading));
+  const road =
+    2 * (want - wrapAngle(s.truck.heading)) +
+    (rigid ? 0.5 * (want - wrapAngle(s.trailer.heading)) : 0);
   return ctl({ lever: 0.5, steer: clamp(road / maxRoad, 1) });
 }
 
@@ -71,7 +76,7 @@ function drive(ids: (typeof runs)[number], dropAt: number, uncouple = true, role
     } else if (phase === 'tow') {
       control = stopsBy(s.trailerRear.x)
         ? ctl({ brake: true })
-        : follow(s, exercise.target.pose.y, maxRoad);
+        : follow(s, exercise.target.pose.y, maxRoad, !hasTurntable(run.params));
     } else if (phase === 'drop') {
       if (!uncouple) break;
       control = ctl({ brake: true, uncouple: true });
@@ -241,7 +246,7 @@ function walkRound(ids: (typeof procedures)[number], skip: readonly HitchTask[] 
     else if (phase === 'tow')
       control = stopsBy(s.trailerRear.x)
         ? ctl({ brake: true })
-        : follow(s, exercise.target.pose.y, maxRoad);
+        : follow(s, exercise.target.pose.y, maxRoad, !hasTurntable(run.params));
     else if (phase === 'drop') control = ctl({ brake: true, uncouple: true });
     else if (phase === 'leave') control = ctl({ lever: 0.4 });
     else control = ctl({ brake: true });
