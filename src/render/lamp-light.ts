@@ -15,7 +15,7 @@ import {
 } from 'three';
 import { MeshLambertNodeMaterial } from 'three/webgpu';
 import type { TrailerSpec, TruckSpec, Vec3 } from '../contracts/vehicle';
-import { trailerAnchors, truckAnchors } from '../vehicles/anchors';
+import { hingeX, trailerAnchors, truckAnchors } from '../vehicles/anchors';
 import { trailers } from '../vehicles/registry';
 import { gradeDisabled, setGraded, type GradeSample } from './grade';
 import { type Lamp, trailerLamps, truckLamps } from './lamp-layout';
@@ -184,7 +184,7 @@ const groundEnd = ({ position, distance }: Cone): number =>
 export function drawbarGap(truck: TruckSpec, trailer: TrailerSpec): number {
   const t = truckAnchors(truck);
   const r = trailerAnchors(trailer);
-  return t.rearX - (t.coupling.x - r.eye.x + r.frontX - r.turntable.x);
+  return t.rearX - (t.coupling.x - r.eye.x + r.frontX - hingeX(r));
 }
 
 /** The truck's lights: the dipped beam ahead, and the reversing and stop lamps over the drawbar gap behind. */
@@ -229,7 +229,8 @@ export function truckLampLights(spec: TruckSpec): readonly LampLightSpec[] {
 }
 
 export function trailerLampLight(spec: TrailerSpec): LampLightSpec {
-  const { lamps } = trailerLamps(spec, 'shell');
+  // a rigid trailer has no shell: its lamps are the procedural ones
+  const { lamps } = trailerLamps(spec, spec.joint === 'rigid' ? 'procedural' : 'shell');
   const light: LampLightSpec = {
     id: 'trailer-rear',
     position: placed(lamps.filter(has('reversing')), -1),

@@ -72,6 +72,7 @@ const BODY_FLOOR: Record<TruckId, number> = {
   'man-le-18-280': 0.12,
   'arocs-1835-ak': 0.045,
   'man-tgm-18-290-gkw': 0.1,
+  'man-tgm-18-290-mzgw': 0.1,
 };
 
 const STRAIGHT: Pose2 = { x: 0, y: 0, heading: 0 };

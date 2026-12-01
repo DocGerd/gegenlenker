@@ -29,6 +29,7 @@ import {
   RAMP_HEIGHT,
   RAMP_WIDTH,
   SWAP_BODY_HEIGHT,
+  bodyFrame,
   trailerFrame,
 } from './trailer-dims';
 
@@ -539,11 +540,15 @@ export function truckLamps(spec: TruckSpec, cabLength = CAB_LENGTH): LampLayout 
 
 export type LampVariant = 'procedural' | 'shell';
 
+const rigidShell = (spec: TrailerSpec): Error =>
+  new Error(`${spec.id}: a rigid trailer has no shell yet, so no shell lamps`);
+
 /** The trailer's side marking in `variant`: on the swap body, the deck slab or the lafette's side guard. */
 export function trailerSideRun(spec: TrailerSpec, variant: LampVariant): SideRun {
-  const f = trailerFrame(spec);
+  const f = bodyFrame(spec);
   const kind = TRAILER_LOOKS[spec.id].kind;
-  if (variant === 'shell' && kind === 'lafette') {
+  if (variant === 'shell' && spec.joint === 'rigid') throw rigidShell(spec);
+  if (variant === 'shell' && kind === 'lafette' && spec.joint === 'turntable') {
     const guard = lafetteGuard(spec);
     const [b0, b1] = LAFETTE.guardBars[1];
     return {
@@ -574,7 +579,8 @@ export function trailerSideRun(spec: TrailerSpec, variant: LampVariant): SideRun
  * O4's three category 5 lamps per side.
  */
 export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayout {
-  const f = trailerFrame(spec);
+  if (variant === 'shell' && spec.joint === 'rigid') throw rigidShell(spec);
+  const f = bodyFrame(spec);
   const { a, hw, deck, underside, isBox } = f;
   const kind = TRAILER_LOOKS[spec.id].kind;
   const lafette = variant === 'shell' && kind === 'lafette';
@@ -675,34 +681,38 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
   } else {
     sideMarkers(sink, 'side-marker', run, hw, FLASHING_MARKER, 'trailer', false);
   }
-  const xc = f.kink - DOLLY_MARKER.behindKink;
-  const armY = DRAWBAR_SPREAD * (1 - xc / a.eye.x) + ARM_WIDTH / 2;
-  for (const side of SIDES) {
-    const outer = armY + DOLLY_MARKER.bracket;
-    const halfBracket = MARKER_LENGTH / 2 + 0.02;
-    const halfZ = MARKER_HEIGHT / 2;
-    sink.brackets.push({
-      part: 'dolly',
-      box: boxOf([xc - halfBracket, xc + halfBracket], lateral(side, armY, outer), [
-        f.plateMid - halfZ - 0.01,
-        f.plateMid + halfZ + 0.01,
-      ]),
-      shell: false,
-    });
-    lamp({
-      id: `side-marker-dolly-${sideName(side)}`,
-      fns: FLASHING_MARKER,
-      side,
-      part: 'dolly',
-      facing: side > 0 ? 'left' : 'right',
-      box: boxOf(
-        [xc - MARKER_LENGTH / 2, xc + MARKER_LENGTH / 2],
-        lateral(side, outer, outer + DOLLY_MARKER.relief),
-        [f.plateMid - halfZ, f.plateMid + halfZ],
-      ),
-      hue: HUE.sideMarker,
-      seat: 'detail',
-    });
+  // a rigid drawbar belongs to the body, whose own side markers cover its length
+  if (spec.joint === 'turntable') {
+    const dollyFrame = trailerFrame(spec);
+    const xc = dollyFrame.kink - DOLLY_MARKER.behindKink;
+    const armY = DRAWBAR_SPREAD * (1 - xc / a.eye.x) + ARM_WIDTH / 2;
+    for (const side of SIDES) {
+      const outer = armY + DOLLY_MARKER.bracket;
+      const halfBracket = MARKER_LENGTH / 2 + 0.02;
+      const halfZ = MARKER_HEIGHT / 2;
+      sink.brackets.push({
+        part: 'dolly',
+        box: boxOf([xc - halfBracket, xc + halfBracket], lateral(side, armY, outer), [
+          dollyFrame.plateMid - halfZ - 0.01,
+          dollyFrame.plateMid + halfZ + 0.01,
+        ]),
+        shell: false,
+      });
+      lamp({
+        id: `side-marker-dolly-${sideName(side)}`,
+        fns: FLASHING_MARKER,
+        side,
+        part: 'dolly',
+        facing: side > 0 ? 'left' : 'right',
+        box: boxOf(
+          [xc - MARKER_LENGTH / 2, xc + MARKER_LENGTH / 2],
+          lateral(side, outer, outer + DOLLY_MARKER.relief),
+          [dollyFrame.plateMid - halfZ, dollyFrame.plateMid + halfZ],
+        ),
+        hue: HUE.sideMarker,
+        seat: 'detail',
+      });
+    }
   }
 
   // rear: the clusters, end-outline markers at the top and the plate lamp
