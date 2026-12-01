@@ -24,6 +24,7 @@ import { INTERIOR_BACKLIGHT, lookFor } from './look';
 import {
   createInteriorCheck,
   type InteriorCheck,
+  InteriorLambertMaterial,
   InteriorNodeMaterial,
   type InteriorVerdict,
 } from './interior-material';
@@ -77,14 +78,18 @@ describe.each(trucks)('interior of $id on the presets', (spec) => {
     expect(attached).toHaveBeenLastCalledWith(`${spec.id}-interior`, false);
   });
 
-  it('keeps the flat overlay on Balanced and draws nothing on Low, asset or not', async () => {
+  it('draws the asset on Balanced and High, and nothing on Low, asset or not', async () => {
     const interior = createGlbInterior(spec);
     interior.attach(await glb(spec.id));
-    interior.setLook(lookFor(QUALITY_FLAGS.balanced, 'day'));
-    expect(interior.drawn).toBe(false);
-    expect(interior.flat.object.visible).toBe(true);
+    for (const flags of [QUALITY_FLAGS.balanced, QUALITY_FLAGS.high]) {
+      interior.setLook(lookFor(flags, 'day'));
+      expect(interior.drawn).toBe(true);
+      expect(interior.looksAround).toBe(true);
+      expect(interior.flat.object.visible).toBe(false);
+    }
     interior.setLook(lookFor(QUALITY_FLAGS.low, 'day'));
     expect(interior.drawn).toBe(false);
+    expect(interior.looksAround).toBe(false);
     expect(interior.flat.object.visible).toBe(false);
   });
 
@@ -214,7 +219,7 @@ describe.each(trucks)('lit interior of $id', (spec) => {
     interior.attach(await glb(spec.id));
     const unlit = { ...QUALITY_FLAGS.high, perspectiveLighting: false, sunShadow: false };
     interior.setLook(day(unlit));
-    expect(interior.material).toBeInstanceOf(MeshBasicMaterial);
+    expect(interior.material).toBeInstanceOf(InteriorLambertMaterial);
     expect(interior.meshes.every((m) => !m.receiveShadow)).toBe(true);
     interior.setLook(day({ ...QUALITY_FLAGS.high, sunShadow: false }));
     expect(interior.material).toBeInstanceOf(InteriorNodeMaterial);
@@ -222,7 +227,8 @@ describe.each(trucks)('lit interior of $id', (spec) => {
     interior.setLook(day(QUALITY_FLAGS.high));
     expect(interior.meshes.every((m) => m.receiveShadow)).toBe(true);
     interior.setLook(day(QUALITY_FLAGS.balanced));
-    expect(interior.material).toBeInstanceOf(MeshBasicMaterial);
+    expect(interior.material).toBeInstanceOf(InteriorLambertMaterial);
+    expect(interior.meshes.every((m) => !m.receiveShadow)).toBe(true);
   });
 
   it('multiplies the unlit interior, glb and flat overlay, by the backlit night ambient and by 1 by day', async () => {
@@ -240,7 +246,11 @@ describe.each(trucks)('lit interior of $id', (spec) => {
       return [...colours][0]?.split(',').map(Number) ?? [];
     };
     const unlit = createGlbInterior(spec);
-    const plain = createGlbInterior(spec);
+    const failing = {
+      verdict: () => 'failed',
+      onChange: () => () => undefined,
+    } as unknown as InteriorCheck;
+    const plain = createGlbInterior(spec, { check: failing });
     plain.attach(await glb(spec.id));
     for (const [mode, want] of [
       ['night', dim],
@@ -275,7 +285,7 @@ describe.each(trucks)('lit interior of $id', (spec) => {
       const checkListeners = new Set<() => void>();
       const check: InteriorCheck = {
         attach: () => undefined,
-        verdict: (m) => perMap.get(m) ?? state,
+        verdict: (m) => (m === null ? undefined : perMap.get(m)) ?? state,
         onChange: (listener) => {
           checkListeners.add(listener);
           return () => checkListeners.delete(listener);
@@ -362,6 +372,55 @@ describe.each(trucks)('lit interior of $id', (spec) => {
   });
 });
 
+describe.each(trucks)('Balanced interior of $id', (spec) => {
+  const balanced = lookFor(QUALITY_FLAGS.balanced, 'day');
+  const checkOf = (state: () => InteriorVerdict) => {
+    const asked: (Texture | null)[] = [];
+    const listeners = new Set<() => void>();
+    const check = {
+      attach: () => undefined,
+      verdict: (m: Texture | null) => {
+        asked.push(m);
+        return state();
+      },
+      onChange: (listener: () => void) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      dispose: () => undefined,
+    } as InteriorCheck;
+    return { check, asked, settle: () => listeners.forEach((listener) => listener()) };
+  };
+
+  it('stays plain while the Lambert shader is checked and where it fails, and wears it once it builds', async () => {
+    let state: InteriorVerdict = 'pending';
+    const t = checkOf(() => state);
+    const interior = createGlbInterior(spec, { check: t.check });
+    interior.attach(await glb(spec.id));
+    interior.setLook(balanced);
+    expect(interior.material).toBeInstanceOf(MeshBasicMaterial);
+    expect(interior.drawn).toBe(true);
+    state = 'ok';
+    t.settle();
+    expect(interior.material).toBeInstanceOf(InteriorLambertMaterial);
+    expect(interior.meshes.every((m) => m.material === interior.material)).toBe(true);
+    state = 'failed';
+    t.settle();
+    expect(interior.material).toBeInstanceOf(MeshBasicMaterial);
+    expect(interior.drawn).toBe(true);
+    // the Balanced program has no sky map
+    expect(new Set(t.asked)).toEqual(new Set([null]));
+  });
+
+  it('asks for no program on Low', async () => {
+    const t = checkOf(() => 'ok');
+    const interior = createGlbInterior(spec, { check: t.check });
+    interior.attach(await glb(spec.id));
+    interior.setLook(lookFor(QUALITY_FLAGS.low, 'day'));
+    expect(t.asked).toEqual([]);
+  });
+});
+
 describe('the interior check', () => {
   const gpu = (): WebGPURenderer => ({ getContext: () => null }) as unknown as WebGPURenderer;
   const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -395,7 +454,7 @@ describe('the interior check', () => {
   it('fails a map whose shader did not build or threw, and drops every verdict with a new renderer', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const compiles = vi
-      .fn<(g: WebGPURenderer, m: Texture) => Promise<boolean>>()
+      .fn<(g: WebGPURenderer, m: Texture | null) => Promise<boolean>>()
       .mockResolvedValueOnce(false)
       .mockRejectedValueOnce(new Error('node graph'))
       .mockResolvedValue(true);

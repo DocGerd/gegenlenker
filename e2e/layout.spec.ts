@@ -2195,10 +2195,30 @@ const laptops: { size: Size; locale: string; messages: typeof en | typeof de }[]
     { width: 1512, height: 788 },
     { width: 1280, height: 585 },
     { width: 1280, height: 739 },
-    { width: 1280, height: 740 },
   ].flatMap((size) => locales.map((l) => ({ size, ...l }))),
   { size: { width: 1440, height: 739 }, locale: 'de-DE', messages: de },
 ];
+
+// From 740 px the legend opens to the full list, whose look-around row leaves class IV no room at 1280 wide.
+for (const { locale, messages } of locales) {
+  test(`class IV gives way to the full key legend with its look-around row at ${locale} 1280x740`, async ({
+    browser,
+  }) => {
+    test.slow();
+    const size = { width: 1280, height: 740 };
+    const context = await browser.newContext({ locale, viewport: size });
+    try {
+      const page = await context.newPage();
+      await startFrozenReverse(page, messages);
+      await expect(page.locator('.hud-legend')).toContainText(messages.lookAround);
+      await expect(page.locator('[data-hud^="wide"]:not([hidden])')).toHaveCount(0);
+      await expectMirrorsClearControls(page, size);
+      await expectMessagesClear(page, messages.blockedTurntable, messages.goalInside);
+    } finally {
+      await context.close();
+    }
+  });
+}
 
 for (const { size, locale, messages } of laptops) {
   test(`the class IV mirrors show beside the key legend at ${locale} ${size.width}x${size.height}`, async ({
@@ -2222,7 +2242,7 @@ for (const { size, locale, messages } of laptops) {
   });
 }
 
-// Look-around is offered on High only, so its legend row is one line taller there than at the default preset.
+// The same legend on High, which also offers look-around.
 for (const { size, locale, messages } of [
   { size: { width: 1440, height: 739 }, locale: 'de-DE', messages: de },
   { size: { width: 1536, height: 729 }, locale: 'en-US', messages: en },
