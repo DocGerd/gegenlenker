@@ -33,7 +33,7 @@ import {
 import { collectThreeProblems } from '../e2e/three-problems.ts';
 import { WEBGPU_LAUNCH } from '../e2e/webgpu-launch.ts';
 import { TRAILER_IDS, TRUCK_IDS } from '../src/contracts/vehicle.ts';
-import { QUALITY_FLAGS } from '../src/render/quality.ts';
+import { lookAroundAvailable, QUALITY_FLAGS } from '../src/render/quality.ts';
 
 const PRESETS = ['low', 'balanced', 'high'];
 const SHOTS = [
@@ -194,6 +194,10 @@ try {
         }
         if (shot.startsWith('wide') && !QUALITY_FLAGS[preset].wideMirrors) {
           console.log(`skip   ${name}: no class IV mirrors at this preset`);
+          continue;
+        }
+        if (glance !== undefined && !lookAroundAvailable(preset)) {
+          console.log(`skip   ${name}: no look-around at this preset`);
           continue;
         }
         if (glance !== undefined) {
