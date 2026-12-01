@@ -791,10 +791,10 @@ describe.each(trucks)('interior surfaces of $id', (spec) => {
       }
     }
     expect(misses.slice(0, 5), `${String(misses.length)} misplaced`).toEqual([]);
-    // the glb's positions are quantised, which moves the small surfaces' areas most
+    // the glb's positions are quantised: a share of each surface's area, and a floor for the small ones
     SURFACES.forEach((name, i) => {
       const area = want[i] ?? 0;
-      expect(Math.abs((got[i] ?? 0) - area), name).toBeLessThan(area * 0.02);
+      expect(Math.abs((got[i] ?? 0) - area), name).toBeLessThan(area * 2e-3 + 1e-4);
     });
     // every surface the params know is in the glb, so none collapses into another
     expect(want.filter((n) => n > 0)).toHaveLength(SURFACES.length);
