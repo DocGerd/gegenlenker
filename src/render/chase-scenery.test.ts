@@ -24,7 +24,7 @@ import { sceneryBuildings } from './skyline-layout';
 /*
  * Issue #526: the chase view at its farthest, every yaw and pitch it allows, from every exercise's
  * start and from anywhere on the driveable ground. Rays through the frame (the vehicle masked out) are cast at boxes standing for what a preset
- * draws around the yard, and at the ground plane. Low draws neither the skyline nor the kit stand-ins, so it is not checked.
+ * draws around the yard, and at the ground plane. Low has no chase view.
  */
 
 type Box = { readonly obb: Obb; readonly height: number; readonly aabb: Box3 };
