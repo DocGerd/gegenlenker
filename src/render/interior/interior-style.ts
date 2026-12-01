@@ -11,7 +11,7 @@ export type InteriorStyle = {
     /** The defroster slots along the windscreen. */
     readonly defroster: RealismHueKey;
   };
-  /** The dial, display and lamp hues package G keys the night glow on: the lamp and dial hues are used by no other part but the console (radio display, hazard switch). */
+  /** The dial, display and lamp hues package G keys the night glow on: no other part draws the display or lamp hues (the dial and redline ones are shared within the cluster). */
   readonly cluster: {
     readonly dialRim: RealismHueKey;
     readonly dialFace: RealismHueKey;
@@ -28,6 +28,8 @@ export type InteriorStyle = {
     readonly knob: RealismHueKey;
     readonly rocker: RealismHueKey;
     readonly hazard: RealismHueKey;
+    /** The radio's display: its own hue, so the cluster's glow keys stay the cluster's. */
+    readonly radioDisplay: RealismHueKey;
   };
   readonly instruments: {
     readonly ventFrame: RealismHueKey;
@@ -85,7 +87,8 @@ const SHARED: InteriorStyle = {
     panel: 'chevronBlack',
     knob: 'whiteAluminium',
     rocker: 'anthracite',
-    hazard: 'warnRed',
+    hazard: 'hazardRed',
+    radioDisplay: 'radioGlow',
   },
   instruments: {
     ventFrame: 'whiteAluminium',

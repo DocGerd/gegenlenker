@@ -26,7 +26,7 @@ import {
 export const DASH = { depth: 0.8, edge: -0.52, flank: 0.06, flankScale: 0.9 } as const;
 /** The instrument binnacle straight ahead of the driver, in metres across the view at `DASH.depth`. */
 export const HUMP = { halfWidth: 0.3, top: -0.475, drop: 0.12 } as const;
-/** The dash and hump stay this far (degrees) under the sight cone's lower edge. */
+/** The dash's rear edge, hump and top at the glass stay this far (degrees) under the sight cone's lower edge; the crown (`CROWN`) rises into the margin but stays under the cone. */
 export const CONE_MARGIN_DEG = 1.5;
 
 /** NDC y of the dash's rear edge at `across` metres to the right of the eye, binnacle included. */
@@ -92,7 +92,7 @@ function snapped(made: Solid): Solid {
 
 /**
  * A smooth surface over a grid of points, `rows[i][j]`, open or `closed` round the rows: one normal per
- * vertex from the grid's neighbours, on the side that faces `eye`.
+ * vertex from the grid's neighbours, all on the side that mostly faces `eye`.
  */
 function surface(
   hue: RealismHueKey,
@@ -107,17 +107,21 @@ function surface(
       Math.min(n - 1, Math.max(0, j))
     ] as Vec3;
   const verts: Vec3[] = [];
-  const normals: Vec3[] = [];
+  const raw: Vec3[] = [];
+  let towardsEye = 0;
   for (let i = 0; i < m; i++) {
     for (let j = 0; j < n; j++) {
       const p = point(i, j);
       const normal = unit(
         cross(sub(point(i + 1, j), point(i - 1, j)), sub(point(i, j + 1), point(i, j - 1))),
       );
-      normals.push(fixed(dot(normal, sub(eye, p)) < 0 ? mul(normal, -1) : normal));
+      towardsEye += dot(normal, sub(eye, p));
+      raw.push(normal);
       verts.push(p);
     }
   }
+  // One side for the whole surface: a per-vertex flip would split a face's normals where it grazes the eye.
+  const normals = raw.map((normal) => fixed(towardsEye < 0 ? mul(normal, -1) : normal));
   const faces: number[][] = [];
   const triangle = (a: number, b: number, c: number): void => {
     const geometric = cross(
@@ -374,7 +378,6 @@ const CLUSTER = {
   dials: [-0.135, 0.135],
   radius: 0.047,
   displayHalf: 0.06,
-  displayHeight: 0.04,
   lamps: 7,
   lampPitch: 0.016,
 } as const;
@@ -569,7 +572,7 @@ function centreConsole(a: Anchors, style: InteriorStyle): Solid[] {
     ...vent(right, [0.02, rightWidth - 0.02], 0.014, style),
     // radio slot with its display, two knobs
     onFrame(k.panel, left, [0.02, leftWidth - 0.02], [0.09, 0.14], 0.005),
-    onFrame(style.cluster.display, left, [0.04, leftWidth - 0.06], [0.1, 0.112], 0.007),
+    onFrame(k.radioDisplay, left, [0.04, leftWidth - 0.06], [0.1, 0.112], 0.007),
     onFrame(k.knob, left, [0.026, 0.044], [0.15, 0.168], 0.012),
     onFrame(k.knob, left, [leftWidth - 0.044, leftWidth - 0.026], [0.15, 0.168], 0.012),
   );

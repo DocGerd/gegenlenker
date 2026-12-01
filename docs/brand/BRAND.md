@@ -139,7 +139,9 @@ Vehicle detail, yard props (fence grid, hall cladding and roofs, containers, mas
 | `dialMark`        | `#e6e3d8` | dial graduations, backlit white at night                                     |
 | `needleOrange`    | `#e8590c` | dial needles                                                                 |
 | `displayGlow`     | `#7ab8c6` | cluster display, a pale backlit LCD                                          |
-| `warnRed`         | `#d9261c` | cluster warning lamps and the hazard switch                                  |
+| `warnRed`         | `#d9261c` | cluster warning lamps and the rev counter's redline                          |
 | `warnAmber`       | `#f2a100` | cluster warning lamps                                                        |
 | `warnGreen`       | `#2fb260` | cluster indicator lamps                                                      |
 | `warnBlue`        | `#2f73e0` | cluster main-beam lamp                                                       |
+| `hazardRed`       | `#c23a2b` | hazard switch                                                                |
+| `radioGlow`       | `#b8d9a8` | radio display, a pale green backlit LCD                                      |

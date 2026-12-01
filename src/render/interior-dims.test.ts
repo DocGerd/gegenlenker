@@ -88,7 +88,7 @@ describe.each(trucks)('interior of $id', (spec) => {
     }
   });
 
-  it('shades the dash top, its binnacle and the dial bezels smooth, with normals that agree with every face', () => {
+  it('shades the dash top, its binnacle and the dial bezels smooth, with every vertex normal on the same side as its faces', () => {
     const smooth = params.meshes.interior.filter((part) => part.normals !== undefined);
     expect(smooth.length).toBeGreaterThan(8);
     for (const { normals = [], verts, faces, hue } of smooth) {
@@ -97,8 +97,7 @@ describe.each(trucks)('interior of $id', (spec) => {
       for (const face of faces) {
         const [p, q, r] = face.map((v) => verts[v] as Vec3);
         const geometric = cross(sub(q as Vec3, p as Vec3), sub(r as Vec3, p as Vec3));
-        const average = face.reduce<Vec3>((sum, v) => add(sum, normals[v] as Vec3), [0, 0, 0]);
-        expect(dot(geometric, average), hue).toBeGreaterThan(0);
+        for (const v of face) expect(dot(geometric, normals[v] as Vec3), hue).toBeGreaterThan(0);
       }
     }
   });

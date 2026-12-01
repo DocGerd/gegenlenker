@@ -34,10 +34,12 @@ export const REALISM_HUES = {
   dialMark: 0xe6e3d8, // dial graduations; backlit white at night
   needleOrange: 0xe8590c, // dial needles
   displayGlow: 0x7ab8c6, // cluster display, a pale backlit LCD
-  warnRed: 0xd9261c, // cluster warning lamps and the hazard switch
+  warnRed: 0xd9261c, // cluster warning lamps and the rev counter's redline
   warnAmber: 0xf2a100, // cluster warning lamps
   warnGreen: 0x2fb260, // cluster indicator lamps
   warnBlue: 0x2f73e0, // cluster main-beam lamp
+  hazardRed: 0xc23a2b, // hazard switch
+  radioGlow: 0xb8d9a8, // radio display, a pale green backlit LCD
 } as const;
 
 export type RealismHueKey = keyof typeof REALISM_HUES;
