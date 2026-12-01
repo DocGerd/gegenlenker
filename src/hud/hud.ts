@@ -8,7 +8,7 @@ import type {
 } from '../contracts/render';
 import type { SignallingMode, Sight, SignId } from '../contracts/einweiser';
 import type { Role } from '../contracts/exercise';
-import type { BlockReason, BodyId, Gear, SimSnapshot, Strike } from '../contracts/sim';
+import type { Gear, SimSnapshot } from '../contracts/sim';
 import { isDrivingInput, type GoalCue } from '../scoring/score';
 import { applyMessages, formatNumber, t } from '../i18n/i18n';
 import type { MessageKey } from '../i18n/en';
@@ -32,6 +32,7 @@ import { place, query, setHidden } from './dom';
 import { createEinweiserReadout } from './einweiser-readout';
 import { createGauge, type Gauge } from './gauges';
 import { createHitchButton, HITCH_ICON, type HitchAction } from './hitch-button';
+import { createToast, toastFor } from './toast';
 import { signPictogram } from './sign-pictogram';
 import { createSplitDivider, type SplitAction } from './split-divider';
 import './hud.css';
@@ -144,70 +145,6 @@ export type HudOffers = {
   readonly interior: boolean;
   readonly look: boolean;
 };
-
-const CONTACT_KEY: Record<BodyId, MessageKey> = {
-  truck: 'blockedContactTruck',
-  drawbar: 'blockedContactDrawbar',
-  trailer: 'blockedContactTrailer',
-};
-
-function contactKey(contact: SimSnapshot['contact']): MessageKey {
-  if (contact === null) return 'blockedContactTruck';
-  return contact.self ? 'blockedContactSelf' : CONTACT_KEY[contact.body];
-}
-
-const BLOCKED_KEY: Record<Exclude<BlockReason, 'contact'>, MessageKey> = {
-  coupling: 'blockedCoupling',
-  turntable: 'blockedTurntable',
-};
-
-const STRIKE_KEY: Record<Strike, MessageKey> = {
-  eyeHigh: 'blockedEyeHigh',
-  eyeLow: 'blockedEyeLow',
-  jawClosed: 'blockedJawClosed',
-};
-
-/** The Einweiser cannot drive: a blocked vehicle's advice to him is to signal the other direction. */
-const GUIDE_KEY: Partial<Record<MessageKey, MessageKey>> = {
-  blockedContactTruck: 'blockedContactTruckGuide',
-  blockedContactDrawbar: 'blockedContactDrawbarGuide',
-  blockedContactTrailer: 'blockedContactTrailerGuide',
-  blockedContactSelf: 'blockedContactSelfGuide',
-  blockedCoupling: 'blockedCouplingGuide',
-  blockedTurntable: 'blockedTurntableGuide',
-  blockedEyeHigh: 'blockedEyeHighGuide',
-  blockedEyeLow: 'blockedEyeLowGuide',
-  blockedJawClosed: 'blockedJawClosedGuide',
-};
-
-const blockedKey = (key: MessageKey, driver: boolean): MessageKey =>
-  driver ? key : (GUIDE_KEY[key] ?? key);
-
-type ToastLevel = 'warn' | 'danger';
-
-/** Two stages: a predicted contact or limit stop warns, a blocked vehicle states what stopped it. */
-export function toastFor(
-  s: SimSnapshot,
-  ahead: Ahead,
-  started: boolean,
-  driver: boolean,
-): { key: MessageKey; level: ToastLevel } | null {
-  if (s.blocked === 'contact') {
-    const strike = s.hitch?.strike ?? null;
-    return {
-      key: blockedKey(strike === null ? contactKey(s.contact) : STRIKE_KEY[strike], driver),
-      level: 'danger',
-    };
-  }
-  if (s.blocked !== null)
-    return { key: blockedKey(BLOCKED_KEY[s.blocked], driver), level: 'danger' };
-  if (ahead === 'contact') return { key: 'contactAhead', level: 'warn' };
-  if (ahead === 'limit') return { key: 'limitAhead', level: 'warn' };
-  // From the start until the first gear; later, a raised lever in P would move the truck off on shifting.
-  return driver && s.control.gear === 'P' && (!started || s.control.lever > 0)
-    ? { key: 'selectGear', level: 'warn' }
-    : null;
-}
 
 const VIEWS: readonly [TopDownMode, MessageKey][] = [
   ['follow', 'viewFollow'],
@@ -441,7 +378,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   const keysList = query(hud, 'keys', HTMLElement);
   const mirrors = MIRROR_KEYS.map((key) => query(hud, key, HTMLElement));
   const toastWrap = query(hud, 'toastWrap', HTMLElement);
-  const toast = query(hud, 'toast', HTMLElement);
+  const toast = createToast(query(hud, 'toast', HTMLElement));
   const topDown = query(hud, 'topDown', HTMLElement);
   const infoRow = query(hud, 'info', HTMLElement);
   const toolbar = query(hud, 'toolbar', HTMLElement);
@@ -886,7 +823,6 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
     gearEl.textContent = 'P';
     gearEl.dataset['gear'] = 'P';
   }
-  let shownToast: MessageKey | null = null;
   /** A gear other than P has been selected: the start hint is done. */
   let started = false;
 
@@ -961,15 +897,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
       hitch.update(s);
 
       const warning = toastFor(s, ahead, started, driver);
-      const key = warning?.key ?? null;
-      if (key !== shownToast) {
-        shownToast = key;
-        if (warning) {
-          toast.textContent = t(warning.key);
-          toast.dataset['level'] = warning.level;
-        }
-        setHidden(toast, warning === null);
-      }
+      toast.show(warning);
 
       counters.update(s);
     },
