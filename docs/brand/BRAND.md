@@ -102,7 +102,7 @@ The night tokens are the day hues, each no lighter than its day token per channe
 
 ## Perspective-only realism hues
 
-Vehicle detail, yard props (fence grid, hall cladding and roofs, containers, masts, gatehouse, kerbs, concrete walls, loading ramps, cones in traffic red with white bands), the skyline buildings (textured facades, `skyline-atlas.ts`), the cockpit interior (`cockpit-interior.ts`: dashboard, pillars, header and visor) and the sky dome (haze, sun halo, the night dome) may use these hues in the perspective views only, the interior in the cockpit view alone (`INTERIOR_LAYER`). They are not scene tokens: yard props draw their detail on `PERSPECTIVE_LAYER` while the top-down view draws a plain token copy of the same footprint, so it keeps strict tokens. None of them may be a `--color-*` or `--scene-*` value, a `ScenePalette` key or a top-down top face. T1-T4 are unchanged. `src/render/realism-hues.ts` holds them as sRGB; `tokens.test.ts` checks that the table and the module agree. RAL values are sRGB approximations. The THW truck shells (`tools/blender`, `thwBlue`, `liveryWhite`, `beaconBlue`) are livery by colour only: no lettering, emblem or maker logo. `thwBlue` is a lighter published RAL 5002 value than the darkest one, so Lambert shading under fog still reads blue; the owner may tune it.
+Vehicle detail, yard props (fence grid, hall cladding and roofs, containers, masts, gatehouse, kerbs, concrete walls, loading ramps, cones in traffic red with white bands), the skyline buildings (textured facades, `skyline-atlas.ts`), the cockpit interior (`cockpit-interior.ts`: dashboard with its instrument cluster, pillars, header and visor) and the sky dome (haze, sun halo, the night dome) may use these hues in the perspective views only, the interior in the cockpit view alone (`INTERIOR_LAYER`). They are not scene tokens: yard props draw their detail on `PERSPECTIVE_LAYER` while the top-down view draws a plain token copy of the same footprint, so it keeps strict tokens. None of them may be a `--color-*` or `--scene-*` value, a `ScenePalette` key or a top-down top face. T1-T4 are unchanged. `src/render/realism-hues.ts` holds them as sRGB; `tokens.test.ts` checks that the table and the module agree. RAL values are sRGB approximations. The THW truck shells (`tools/blender`, `thwBlue`, `liveryWhite`, `beaconBlue`) are livery by colour only: no lettering, emblem or maker logo. `thwBlue` is a lighter published RAL 5002 value than the darkest one, so Lambert shading under fog still reads blue; the owner may tune it.
 
 | Key               | Value     | Use                                                                          |
 | ----------------- | --------- | ---------------------------------------------------------------------------- |
@@ -135,3 +135,13 @@ Vehicle detail, yard props (fence grid, hall cladding and roofs, containers, mas
 | `beaconBlue`      | `#1f6fe5` | roof light bar lens                                                          |
 | `headliner`       | `#6f716a` | cockpit roof header lining                                                   |
 | `deckWood`        | `#4b3c30` | low-loader plank deck, dark weathered hardwood                               |
+| `dialBlack`       | `#15181a` | cab instrument dial face                                                     |
+| `dialMark`        | `#e6e3d8` | dial graduations, backlit white at night                                     |
+| `needleOrange`    | `#e8590c` | dial needles                                                                 |
+| `displayGlow`     | `#7ab8c6` | cluster display, a pale backlit LCD                                          |
+| `warnRed`         | `#d9261c` | cluster warning lamps and the rev counter's redline                          |
+| `warnAmber`       | `#f2a100` | cluster warning lamps                                                        |
+| `warnGreen`       | `#2fb260` | cluster indicator lamps                                                      |
+| `warnBlue`        | `#2f73e0` | cluster main-beam lamp                                                       |
+| `hazardRed`       | `#c23a2b` | hazard switch                                                                |
+| `radioGlow`       | `#b8d9a8` | radio display, a pale green backlit LCD                                      |

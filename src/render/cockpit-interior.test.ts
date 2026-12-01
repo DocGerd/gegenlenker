@@ -609,9 +609,9 @@ describe.each(CASES)(
         const y = bandTopNdc() + 0.02;
         for (const [w, h] of windows) {
           const { camera, interior } = shootRoute(w, h);
-          const parts = drawn(interior);
+          const at = crossingAt(camera, drawn(interior));
           for (let x = -1; x <= 1; x += 0.125) {
-            const names = hits(camera, parts, x, y);
+            const names = at(x, y);
             expect(
               names.some((name) => dash.includes(name)),
               `${w}x${h} x=${x}: ${names.join(', ') || 'no hit'}`,

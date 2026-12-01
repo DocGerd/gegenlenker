@@ -17,6 +17,7 @@ import {
   WHEEL,
   wheelPivot,
 } from './interior-dims';
+import { interiorStyle } from './interior/interior-style';
 import { add, anchorsOf, cross, dot, mul, sub } from './interior/kernel';
 
 describe('the camera and cone copies', () => {
@@ -88,6 +89,37 @@ describe.each(trucks)('interior of $id', (spec) => {
         expect(dot(geometric, average)).toBeGreaterThan(0);
       }
     }
+  });
+
+  it('shades the dash top, its binnacle and the dial bezels smooth, with every vertex normal on the same side as its faces', () => {
+    const smooth = params.meshes.interior.filter((part) => part.normals !== undefined);
+    expect(smooth.length).toBeGreaterThan(8);
+    for (const { normals = [], verts, faces, hue } of smooth) {
+      expect(normals, hue).toHaveLength(verts.length);
+      for (const n of normals) expect(Math.hypot(...n)).toBeCloseTo(1, 3);
+      for (const face of faces) {
+        const [p, q, r] = face.map((v) => verts[v] as Vec3);
+        const geometric = cross(sub(q as Vec3, p as Vec3), sub(r as Vec3, p as Vec3));
+        for (const v of face) expect(dot(geometric, normals[v] as Vec3), hue).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('draws the dials, display and warning lamps in the hues the night glow keys on', () => {
+    const { cluster } = interiorStyle(spec);
+    const used = new Set(params.meshes.interior.map((part) => part.hue));
+    for (const key of [
+      cluster.dialFace,
+      cluster.mark,
+      cluster.redline,
+      cluster.needle,
+      cluster.display,
+      ...cluster.lamps,
+    ]) {
+      expect(used.has(key), key).toBe(true);
+      expect(params.hues).toHaveProperty(key);
+    }
+    expect(new Set(cluster.lamps).size).toBe(cluster.lamps.length);
   });
 
   it('turns the wheel about its centre, on an axis normal to the rim that points at the driver', () => {
