@@ -29,7 +29,7 @@ import {
   truckLamps,
   truckSideRun,
 } from './lamp-layout';
-import type { LowLoaderDeck } from './trailer-dims';
+import { lafetteRearContour, type LowLoaderDeck } from './trailer-dims';
 import { PLATE_TEXT, REALISM_HUES as HUE } from './realism-hues';
 import { box, merge, wheelGeometry } from './vehicle-geometry';
 import { detailedWheel, drumReach } from './wheel-detail';
@@ -460,7 +460,7 @@ export type TrailerDetailParams = {
   readonly axleTop: number;
   /** The `wheelDetail` wheels, and spring hangers on the axle beams, in place of the discs. */
   readonly wheelDetail: boolean;
-  /** The low-loader shell's deck, which the marking, rear contour and tail lamps follow with the shell on. */
+  /** The low-loader's deck: the shell's marking follows its sloped rear; both variants' rear contour sits on its lamp carrier. */
   readonly shellDeck: LowLoaderDeck | null;
 };
 
@@ -516,11 +516,15 @@ export function trailerDetail(p: TrailerDetailParams): {
   const rearContour = (sink: Sink, z: number): void => {
     sink.box(rear, [-(hw - STRIP), hw - STRIP], [z - STRIP / 2, z + STRIP / 2], HUE.contourRear);
   };
-  // the lower rear contour stays with a bare chassis: it sits on the lamp carrier
-  rearContour(flat, run.zc);
+  // the lower rear contour stays with a bare chassis on its lamp carrier; a lafette's drops to its
+  // lamp bar, and a low-loader's sits on its carrier, which the procedural trailer copies
+  const barContour = lafetteRearContour(p.spec);
   if (deck !== null) {
     sideMarking(shellOnly, trailerSideRun(p.spec, 'shell'), hw);
-    rearContour(shellOnly, deck.contourZ);
+    rearContour(c, deck.contourZ);
+  } else {
+    rearContour(barContour === null ? c : replaced, run.zc);
+    if (barContour !== null) rearContour(shellOnly, barContour);
   }
   if (p.isBox) {
     const top = p.bodyTop - STRIP;
