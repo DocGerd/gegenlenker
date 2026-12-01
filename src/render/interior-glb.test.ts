@@ -40,7 +40,10 @@ import {
   InteriorLambertMaterial,
   InteriorNodeMaterial,
   type InteriorVerdict,
+  NIGHT_GLOW,
+  SURFACE_ATTRIBUTE,
 } from './interior-material';
+import { SURFACES } from './interior/interior-style';
 import { QUALITY_FLAGS } from './quality';
 import { INTERIOR_LAYER } from './seams';
 import { computeViewports } from './viewports';
@@ -424,8 +427,7 @@ describe.each(trucks)('lit interior of $id', (spec) => {
       const colours = new Set<string>();
       i.flat.object.traverse((o) => {
         const m = (o as { material?: unknown }).material;
-        // the lip glows in its own colours, whatever the interior's multiplier
-        if (m instanceof MeshBasicMaterial && o.name !== 'binnacle-lip') {
+        if (m instanceof MeshBasicMaterial) {
           colours.add(m.color.toArray().join());
         }
       });
@@ -670,5 +672,56 @@ describe('the interior check', () => {
     finish(false);
     await settled();
     expect(check.verdict(a)).toBe('pending');
+  });
+});
+
+describe.each(trucks)('interior surfaces of $id', (spec) => {
+  it('carries each source solid’s surface into the drawn meshes, triangle for triangle', async () => {
+    const interior = createGlbInterior(spec);
+    interior.attach(await glb(spec.id));
+    const triangles = (counts: number[], surface: number, n: number): void => {
+      counts[surface] = (counts[surface] ?? 0) + n;
+    };
+    const want: number[] = [];
+    for (const solids of Object.values(interiorShellParams(spec).meshes)) {
+      for (const { faces, surface } of solids) {
+        const n = faces.reduce((sum, face) => sum + face.length - 2, 0);
+        triangles(want, SURFACES.indexOf(surface ?? 'plastic'), n);
+      }
+    }
+    const got: number[] = [];
+    for (const mesh of interior.meshes) {
+      const index = mesh.geometry.getIndex();
+      const surfaces = mesh.geometry.getAttribute(SURFACE_ATTRIBUTE);
+      if (index === null) throw new Error('no index');
+      for (let i = 0; i < index.count; i += 3) {
+        const corners = [0, 1, 2].map((k) => surfaces.getX(index.getX(i + k)));
+        expect(new Set(corners).size).toBe(1);
+        triangles(got, corners[0] as number, 1);
+      }
+    }
+    expect(got).toEqual(want);
+    // every surface the params know is in the glb, so none collapses into another
+    expect(want.filter((n) => n > 0)).toHaveLength(SURFACES.length);
+  });
+
+  it('glows at night only, on the lit and the Lambert material alike', async () => {
+    const interior = createGlbInterior(spec);
+    interior.attach(await glb(spec.id));
+    for (const flags of [QUALITY_FLAGS.high, QUALITY_FLAGS.balanced]) {
+      for (const mode of ['day', 'night'] as const) {
+        interior.setLook(lookFor(flags, mode));
+        const { material } = interior;
+        if (!(
+          material instanceof InteriorNodeMaterial || material instanceof InteriorLambertMaterial
+        )) {
+          throw new Error('not a lit interior material');
+        }
+        expect(material.glow.value, `${mode} ${material.type}`).toBe(
+          mode === 'night' ? NIGHT_GLOW : 0,
+        );
+      }
+    }
+    expect(NIGHT_GLOW).toBeGreaterThan(0);
   });
 });

@@ -5,6 +5,7 @@ import {
   BODY_AXES,
   box,
   FACE,
+  finish,
   FLOOR_TOP,
   hexahedron,
   type Solid,
@@ -115,14 +116,17 @@ function belt(p: Place, outer: 1 | -1, style: InteriorStyle): Solid[] {
     // the shoulder guide the webbing leaves the seat through
     leaning(s.post, sashY, 0.04, at(guide[0]) + 0.026, 0.026, guide, SEAT_LEAN),
     // the sash hangs down the backrest's front, the tongue at its end
-    leaning(
-      s.webbing,
-      sashY,
-      0.024,
-      at(tongue) + 0.03,
-      0.008,
-      [tongue, guide[0] + 0.01],
-      SEAT_LEAN,
+    finish(
+      'fabric',
+      leaning(
+        s.webbing,
+        sashY,
+        0.024,
+        at(tongue) + 0.03,
+        0.008,
+        [tongue, guide[0] + 0.01],
+        SEAT_LEAN,
+      ),
     ),
     leaning(
       s.tongue,
@@ -134,11 +138,14 @@ function belt(p: Place, outer: 1 | -1, style: InteriorStyle): Solid[] {
       SEAT_LEAN,
     ),
     // the buckle stalk on the inner bolster: strap, housing and release button
-    box(
-      s.webbing,
-      [p.front + 0.06, p.front + 0.1],
-      [buckleY - 0.012, buckleY + 0.012],
-      [p.cushion + 0.02, p.cushion + 0.13],
+    finish(
+      'fabric',
+      box(
+        s.webbing,
+        [p.front + 0.06, p.front + 0.1],
+        [buckleY - 0.012, buckleY + 0.012],
+        [p.cushion + 0.02, p.cushion + 0.13],
+      ),
     ),
     box(
       s.post,
@@ -166,6 +173,7 @@ function place(p: Place, style: InteriorStyle): Solid[] {
   const cushionInsert: [number, number] = [x0 + 0.1 + 0.02, x1 - 0.05];
   const bolster = 0.04;
   const wall: readonly Face[] = p.outer === 0 ? [] : [p.outer > 0 ? 'y+' : 'y-'];
+  const fabric = (part: Solid): Solid => finish('fabric', part);
   const parts: Solid[] = [
     pillow(
       s.cushion,
@@ -180,30 +188,32 @@ function place(p: Place, style: InteriorStyle): Solid[] {
     leaning(s.insert, y, w - 0.1, at(insertZ[0]) + 0.012, 0.012, insertZ, SEAT_LEAN),
     // the headrest, on two posts
     backPad(s.headrest, p, y, 0.135, [backTop + 0.045, backTop + 0.245], -0.01, 0.09, 0.04, wall),
-  ];
+  ].map(fabric);
   for (const side of [-1, 1]) {
     const edge = y + side * (w - bolster);
     const hidden = side === p.outer ? wall : [];
     parts.push(
-      pillow(
-        s.bolster,
-        [(x0 + 0.05 + x1 - 0.02) / 2, edge, cushion + 0.005],
-        BODY_AXES,
-        [(x1 - x0 - 0.07) / 2, bolster, 0.025],
-        0.025,
-        ['z-', ...hidden],
-      ),
-      backPad(
-        s.bolster,
-        p,
-        edge,
-        bolster,
-        [cushion + 0.06, backTop - 0.1],
-        0.03,
-        SEAT.backDepth - 0.03,
-        0.03,
-        hidden,
-      ),
+      ...[
+        pillow(
+          s.bolster,
+          [(x0 + 0.05 + x1 - 0.02) / 2, edge, cushion + 0.005],
+          BODY_AXES,
+          [(x1 - x0 - 0.07) / 2, bolster, 0.025],
+          0.025,
+          ['z-', ...hidden],
+        ),
+        backPad(
+          s.bolster,
+          p,
+          edge,
+          bolster,
+          [cushion + 0.06, backTop - 0.1],
+          0.03,
+          SEAT.backDepth - 0.03,
+          0.03,
+          hidden,
+        ),
+      ].map(fabric),
       box(
         s.post,
         [at(backTop) - 0.06, at(backTop) - 0.04],

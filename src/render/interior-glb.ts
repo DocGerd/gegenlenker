@@ -1,6 +1,5 @@
 import {
   BufferGeometry,
-  Euler,
   Float32BufferAttribute,
   Group,
   type Material,
@@ -13,25 +12,22 @@ import {
 import type { ScenePalette } from '../contracts/render';
 import type { TruckId, TruckSpec } from '../contracts/vehicle';
 import { truckAnchors } from '../vehicles/anchors';
-import {
-  createBinnacleLip,
-  createCockpitInterior,
-  type FlatInterior,
-  placeInEye,
-} from './cockpit-interior';
+import { createCockpitInterior, type FlatInterior } from './cockpit-interior';
 import arocsUrl from './assets/arocs-1835-ak-interior.glb?url';
 import manUrl from './assets/man-le-18-280-interior.glb?url';
 import gkwUrl from './assets/man-tgm-18-290-gkw-interior.glb?url';
 import mzgwUrl from './assets/man-tgm-18-290-mzgw-interior.glb?url';
-import { COCKPIT_PITCH } from './cockpit-camera';
 import { SLOT_ATTRIBUTE } from './lamp-lens';
+import { surfaceIndex } from './interior/interior-style';
 import { anchorsOf } from './interior/kernel';
 import { type InteriorMeshName, wheelPivot } from './interior-dims';
 import {
+  glowFor,
   type InteriorCheck,
   InteriorLambertMaterial,
   InteriorNodeMaterial,
   type InteriorVerdict,
+  SURFACE_ATTRIBUTE,
 } from './interior-material';
 import type { Look } from './look';
 import { INTERIOR_LAYER, type CockpitInterior } from './seams';
@@ -122,7 +118,7 @@ const rangesOf = new WeakMap<BufferGeometry, readonly InteriorPartRange[]>();
 function subset(baked: BufferGeometry, keep: (centroid: Vector3) => boolean): BufferGeometry {
   const index = baked.getIndex();
   if (index === null) throw new Error('a baked interior part has an index');
-  const names = ['position', 'normal', 'color', SLOT_ATTRIBUTE].filter((n) =>
+  const names = ['position', 'normal', 'color', SLOT_ATTRIBUTE, SURFACE_ATTRIBUTE].filter((n) =>
     baked.hasAttribute(n),
   );
   const sizes = names.map((n) => baked.getAttribute(n).itemSize);
@@ -154,6 +150,30 @@ function subset(baked: BufferGeometry, keep: (centroid: Vector3) => boolean): Bu
   return out;
 }
 
+/** Each vertex's index into `SURFACES`: its own attribute, else decoded from its colour's alpha (plastic without one). */
+function surfacesOf(geometry: BufferGeometry): Float32Array {
+  if (geometry.hasAttribute(SURFACE_ATTRIBUTE)) {
+    return Float32Array.from(geometry.getAttribute(SURFACE_ATTRIBUTE).array);
+  }
+  const colour = geometry.getAttribute('color');
+  return Float32Array.from({ length: colour.count }, (_, i) =>
+    colour.itemSize === 4 ? surfaceIndex(colour.getW(i)) : 0,
+  );
+}
+
+/** `bakeGeometry` with the parts' surfaces, which it does not carry, in its vertex order. */
+function bakeWithSurfaces(parts: readonly BakePart[]): BufferGeometry {
+  const baked = bakeGeometry(parts);
+  const surfaces = new Float32Array(baked.getAttribute('position').count);
+  let at = 0;
+  for (const { geometry } of parts) {
+    const own = surfacesOf(geometry);
+    surfaces.set(own, at);
+    at += own.length;
+  }
+  return baked.setAttribute(SURFACE_ATTRIBUTE, new Float32BufferAttribute(surfaces, 1));
+}
+
 /**
  * The meshes as one geometry in the frame of the shell's node matrices; they share a material and never
  * move apart. The wheel's turning part is its own geometry, the rest of its mesh (column, stalks) joins them.
@@ -166,7 +186,7 @@ function mergedGeometry(shell: InteriorShell, pivot: WheelAxis): Merged {
     mesh.updateWorldMatrix(true, false);
     return { geometry: mesh.geometry, matrix: mesh.matrixWorld };
   };
-  const whole = bakeGeometry([placed('wheel')]);
+  const whole = bakeWithSurfaces([placed('wheel')]);
   const behind = (c: Vector3): number => -c.clone().sub(pivot.centre).dot(pivot.axis);
   const wheel = subset(whole, (c) => behind(c) <= STILL_BEHIND);
   const still = subset(whole, (c) => behind(c) > STILL_BEHIND);
@@ -174,7 +194,7 @@ function mergedGeometry(shell: InteriorShell, pivot: WheelAxis): Merged {
     name,
     ...(name === 'wheel' ? { name: 'wheel-column' as const, geometry: still } : placed(name)),
   }));
-  const geometry = bakeGeometry(parts);
+  const geometry = bakeWithSurfaces(parts);
   const ranges: InteriorPartRange[] = [];
   let vertexStart = 0;
   let indexStart = 0;
@@ -220,6 +240,7 @@ export function interiorParts(mesh: Mesh): Mesh[] {
         .setAttribute('position', slice('position', 3))
         .setAttribute('normal', slice('normal', 3))
         .setAttribute('color', slice('color', 3))
+        .setAttribute(SURFACE_ATTRIBUTE, slice(SURFACE_ATTRIBUTE, 1))
         .setIndex(new Uint32BufferAttribute(own, 1));
     });
     views.set(geometry, geometries);
@@ -279,14 +300,7 @@ export function createGlbInterior(
   const frame = new Group();
   frame.position.set(-eye.x, -eye.z, eye.y);
   standing.add(frame);
-  // the lit lip is authored in the camera's NDC like the flat overlay, so it has its own frame, facing
-  // where the head looks forward
-  const lip = createBinnacleLip();
-  const lipFrame = new Group();
-  lipFrame.name = 'binnacle-lip-frame';
-  lipFrame.add(lip.mesh);
-  lipFrame.visible = false;
-  object.add(flat.object, standing, lipFrame);
+  object.add(flat.object, standing);
   standing.visible = false;
 
   const plain = new MeshBasicMaterial({ vertexColors: true, fog: false });
@@ -302,8 +316,6 @@ export function createGlbInterior(
   let attached = false;
   let wanted = false;
   let drawn = false;
-  const forward = new Quaternion();
-  const forwardEuler = new Euler(0, 0, 0, 'YXZ');
 
   let useLit = false;
   let useLambert = false;
@@ -339,6 +351,9 @@ export function createGlbInterior(
       mesh.material = current();
       mesh.receiveShadow = useLit && look.flags.sunShadow;
     }
+    for (const material of [lit, lambert]) {
+      if (material !== null) material.glow.value = glowFor(look.mode);
+    }
   };
 
   const place = (shell: InteriorShell): Mesh[] => {
@@ -362,7 +377,6 @@ export function createGlbInterior(
     const next = wanted && attached;
     flat.object.visible = flat.object.visible && !next;
     standing.visible = next;
-    lipFrame.visible = next;
     if (next !== drawn) {
       drawn = next;
       shells?.attached(key, next);
@@ -372,7 +386,6 @@ export function createGlbInterior(
   const apply = (): void => {
     if (look === null) return;
     flat.setLook(look);
-    lip.setLook(look);
     wanted = look.flags.cockpitInterior && look.flags.interiorGlb;
     dress();
     sync();
@@ -428,9 +441,6 @@ export function createGlbInterior(
       standing.position.copy(camera.position);
       standing.rotation.set(0, heading, 0);
       standing.updateMatrixWorld(true);
-      forward.setFromEuler(forwardEuler.set(COCKPIT_PITCH, heading - Math.PI / 2, 0));
-      placeInEye(lipFrame, camera, forward);
-      lipFrame.updateMatrixWorld(true);
     },
     setLook(next) {
       look = next;
@@ -443,7 +453,6 @@ export function createGlbInterior(
       if (drawn) shells?.attached(key, false);
       drawn = false;
       flat.dispose();
-      lip.dispose();
       plain.dispose();
       lit?.dispose();
       lambert?.dispose();

@@ -50,12 +50,9 @@ import {
   headerEdge,
   type FlatInterior,
   interiorLayout,
-  LIP,
-  lipTop,
   MIN_PILLAR_WIDTH,
   MIRROR_GAP,
   pillarSpans,
-  placeInEye,
   VISOR,
   visorLeft,
 } from './cockpit-interior';
@@ -528,34 +525,6 @@ describe.each(CASES)(
       }
     });
 
-    it('draws the binnacle lip at night only, and nothing at all on Low', () => {
-      for (const preset of presets) {
-        const names = (mode: LightingMode): string[] => {
-          const interior = make(spec, palette);
-          interior.setLook(lookFor(QUALITY_FLAGS[preset], mode));
-          return drawn(interior).map((o) => o.name);
-        };
-        expect(names('day'), preset).not.toContain('binnacle-lip');
-        expect(names('night'), preset).toContain('binnacle-lip');
-      }
-      const low = make(spec, palette);
-      low.setLook(lookFor(QUALITY_FLAGS.low, 'night'));
-      expect(shown(low)).toEqual([]);
-    });
-
-    it('puts the lip on the hump straight ahead, below the sight cone', () => {
-      const { camera, interior } = shootRoute(1280, 720, 0.7, 'night');
-      const parts = drawn(interior);
-      for (const x of [-LIP.halfWidth, -0.05, 0, 0.05, LIP.halfWidth]) {
-        expect(hits(camera, parts, x, lipTop(x) - LIP.thickness / 2), `x=${x}`).toContain(
-          'binnacle-lip',
-        );
-        expect(hits(camera, parts, x, lipTop(x) + 0.01), `x=${x} above`).not.toContain(
-          'binnacle-lip',
-        );
-      }
-    });
-
     describe('keeps the training view clear', () => {
       // Landscape and portrait windows from phone to desktop, the layouts of `computeViewports`.
       const windows: (readonly [number, number])[] = [];
@@ -905,23 +874,6 @@ describe.each(trucks)('cockpit interior from the left seat of $id', (spec) => {
   });
 });
 
-describe('the flat overlay binnacle lip', () => {
-  const windows = [...REQUIRED, [360, 844], [1920, 360], [390, 844], [844, 390]] as const;
-
-  it.each(trucks)('stays on the hump, whatever the dash shift of the window: $id', (spec) => {
-    for (const [w, h] of windows) {
-      const { camera, interior } = shoot(w, h, 0.7, null, spec);
-      for (const x of [-LIP.halfWidth, 0, LIP.halfWidth]) {
-        const edge = lipTop(x) + LIP.gap;
-        expect(hits(camera, interior.meshes, x, edge - 0.002), `${w}x${h} x=${x}`).toContain(
-          'frame',
-        );
-        expect(hits(camera, interior.meshes, x, edge + 0.002), `${w}x${h} x=${x}`).toEqual([]);
-      }
-    }
-  });
-});
-
 describe('edgeShift', () => {
   const fov = COCKPIT_FOV;
 
@@ -1127,26 +1079,11 @@ describe.each(trucks)('glb interior of $id with the head turned', (spec) => {
     expect(interior.looksAround).toBe(true);
   });
 
-  it('puts the lip where the eye-locked overlay does with the head forward', () => {
-    for (const [w, h] of REQUIRED) {
-      const { camera, interior } = shootGlb(w, h, HEAD_REST);
-      const lip = drawn(interior).find((m) => m.name === 'binnacle-lip');
-      if (lip === undefined) throw new Error('no lip');
-      const locked = new Group();
-      placeInEye(locked, camera);
-      locked.updateMatrixWorld();
-      lip.matrixWorld.toArray().forEach((v, i) => {
-        expect(v, `${w}x${h} [${i}]`).toBeCloseTo(locked.matrixWorld.toArray()[i] as number, 9);
-      });
-    }
-  });
-
-  it.each(LOOKS)('stays put in the cab, lip included, while the head turns %o', (head) => {
+  it.each(LOOKS)('stays put in the cab while the head turns %o', (head) => {
     const forward = shootGlb(1280, 720, HEAD_REST);
     const turned = shootGlb(1280, 720, head);
     expect(turned.camera.matrixWorld.toArray()).not.toEqual(forward.camera.matrixWorld.toArray());
     const rest = matrices(forward.interior);
-    expect(rest.has('binnacle-lip')).toBe(true);
     const now = matrices(turned.interior);
     expect([...now.keys()]).toEqual([...rest.keys()]);
     for (const [name, matrix] of rest) expect(now.get(name), name).toEqual(matrix);
