@@ -30,7 +30,7 @@ export type QualityFlags = {
   readonly closeMirror: boolean;
   /** Dashboard, pillars, header and visor around the cockpit view, and the mirror housings. */
   readonly cockpitInterior: boolean;
-  /** The Blender cab interior in the cockpit view in place of the flat overlay; a download, and needs `cockpitInterior`. */
+  /** The Blender cab interior in the cockpit view in place of the flat overlay, and the look-around it allows; a download, precached once the default preset draws it, and needs `cockpitInterior`. */
   readonly interiorGlb: boolean;
   /** The authored ground detail map (slab joints, mottling) in the perspective views; a download, precached once the default preset draws it. */
   readonly groundTexture: boolean;
@@ -76,7 +76,7 @@ const BALANCED: QualityFlags = {
   wideMirrors: true,
   closeMirror: true,
   cockpitInterior: true,
-  interiorGlb: false,
+  interiorGlb: true,
   litMarkings: true,
   groundTexture: true,
   groundPbr: false,
@@ -132,7 +132,6 @@ export const QUALITY_FLAGS: Readonly<Record<GraphicsPreset, QualityFlags>> = {
   high: {
     ...BALANCED,
     yardKit: true,
-    interiorGlb: true,
     groundPbr: true,
     pbr: true,
     vehicleWeathering: true,

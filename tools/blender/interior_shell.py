@@ -7,8 +7,9 @@ Run inside Blender with runpy.run_path(<this file>, init_globals={...}):
   EXPECTED_SHA256  optional {"scriptSha256": ..., "commonSha256": ..., "paramsSha256": ...}; the run aborts on a mismatch
 
 The geometry is derived in src/render/interior-dims.ts and only exported here: every mesh in the
-params is a list of solids (vertices, faces, hue key) whose faces wind counter-clockwise seen from
-the front. Four vertex-coloured meshes in the sim body frame (blender_common.py):
+params is a list of solids (vertices, faces, hue key, optional per-vertex normals) whose faces wind
+counter-clockwise seen from the front. A solid with normals (the wheel) shades smooth; one without
+shades flat. Four vertex-coloured meshes in the sim body frame (blender_common.py):
 "interior" (dashboard with binnacle, door tops), "wheel", "header" (shade band, roof lining, visor)
 and "pillars" (both A-pillars).
 
@@ -30,7 +31,9 @@ MESHES = ("interior", "wheel", "header", "pillars")
 def build(solids, hues):
     shape = Shape()
     for solid in solids:
-        shape.add(solid["verts"], solid["faces"], hues[solid["hue"]])
+        normals = solid.get("normals")
+        corners = None if normals is None else [[normals[i] for i in face] for face in solid["faces"]]
+        shape.add(solid["verts"], solid["faces"], hues[solid["hue"]], corners)
     return shape
 
 
@@ -47,6 +50,7 @@ def main():
         if not solids:
             raise ValueError("mesh " + name + " has no solids")
         objects.append((name, build(solids, hues)))
+        print("interior_shell: built mesh %s (%d solids)" % (name, len(solids)))
     return COMMON["export"](OUT_PATH, "cockpit-interior", hashes, objects)
 
 

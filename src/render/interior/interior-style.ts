@@ -29,6 +29,8 @@ export type InteriorStyle = {
     readonly rim: RealismHueKey;
     readonly spoke: RealismHueKey;
     readonly hub: RealismHueKey;
+    readonly column: RealismHueKey;
+    readonly stalk: RealismHueKey;
   };
   readonly pillars: { readonly trim: RealismHueKey };
   readonly cabin: {
@@ -66,7 +68,13 @@ const SHARED: InteriorStyle = {
     lining: 'anthracite',
   },
   header: { lining: 'headliner', visor: 'anthracite' },
-  wheel: { rim: 'anthracite', spoke: 'anthracite', hub: 'chevronBlack' },
+  wheel: {
+    rim: 'anthracite',
+    spoke: 'anthracite',
+    hub: 'chevronBlack',
+    column: 'anthracite',
+    stalk: 'chevronBlack',
+  },
   pillars: { trim: 'anthracite' },
   cabin: { rearWall: 'headliner', floor: 'anthracite', bulkhead: 'anthracite' },
   seats: {

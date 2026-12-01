@@ -22,6 +22,8 @@ export type Solid = {
   readonly hue: RealismHueKey;
   readonly verts: readonly Vec3[];
   readonly faces: readonly (readonly number[])[];
+  /** One unit normal per vertex for a round surface; flat shading where absent. */
+  readonly normals?: readonly Vec3[];
 };
 /** `header` holds the shade band, headliner and visor, and `pillars` both A-pillars. */
 export type InteriorMeshName = 'interior' | 'wheel' | 'header' | 'pillars';
