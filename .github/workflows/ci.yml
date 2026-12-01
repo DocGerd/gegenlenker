@@ -17,6 +17,31 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Scopes the heavy jobs on a PR into a branch other than `main`, from the paths its merge commit
+  # changes (`tools/ci-changes.ts`); every other run, and any doubt, runs them all. Like the rest
+  # of this file, a PR can edit it.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      e2e: ${{ steps.scope.outputs.e2e }}
+      gate: ${{ steps.scope.outputs.gate }}
+    steps:
+      # Depth 2 holds both parents of the PR's merge commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - id: scope
+        run: node tools/ci-changes.ts
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -113,9 +138,12 @@ jobs:
   # Skipped on push to `main`: its strict ruleset (no bypass) makes the merged tree the tree its PR
   # ran e2e on. The `develop` ruleset is not strict, so a PR's e2e may have run on a base that has
   # since moved: pushes to `develop` run it (a superseded waiting run is dropped for the newer one),
-  # and `check` requires it there.
+  # and `check` requires it there. A PR that changes docs-like paths only skips it (`changes`).
   e2e:
-    if: github.event_name != 'push' || github.ref == 'refs/heads/develop'
+    needs: changes
+    if: >-
+      needs.changes.outputs.e2e == 'true' &&
+      (github.event_name != 'push' || github.ref == 'refs/heads/develop')
     name: e2e ${{ matrix.id }} (${{ matrix.runs }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -217,10 +245,10 @@ jobs:
           path: test-results/
 
   # Advisory: not in `check.needs`. Software WebGPU (SwiftShader, Chromium's new headless mode)
-  # builds every pipeline of each preset, so a WGSL error fails here. Skipped on push.
+  # builds every pipeline of each preset, so a WGSL error fails here. Skipped on push, and with e2e.
   webgpu:
-    if: github.event_name != 'push'
-    needs: [lint, unit]
+    if: github.event_name != 'push' && needs.changes.outputs.e2e == 'true'
+    needs: [changes, lint, unit]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -272,10 +300,10 @@ jobs:
 
   # Advisory: not in `check.needs`. The Einweiser gate (`docs/einweiser-spike.md` §9) drives every
   # exercise x vehicle pair with a scripted Einweiser; it reports, but does not hold a merge.
-  # Skipped on push.
+  # Skipped on push, and on a PR that leaves its import closure alone (`tools/ci-changes.ts`).
   einweiser-gate:
-    if: github.event_name != 'push'
-    needs: [lint, unit]
+    if: github.event_name != 'push' && needs.changes.outputs.gate == 'true'
+    needs: [changes, lint, unit]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -292,9 +320,10 @@ jobs:
 
   # The UAT build shares the production origin and scope prefix: the production dist with a UAT build
   # inside `uat/` proves each channel leaves the other's pages, keys and caches alone. Unlike e2e it
-  # also runs on every push, because `check` tolerates a skipped e2e only on `main`.
+  # also runs on every push; only a PR that changes docs-like paths only skips it (`changes`).
   channels:
-    needs: [lint, unit]
+    if: needs.changes.outputs.e2e == 'true'
+    needs: [changes, lint, unit]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -340,9 +369,11 @@ jobs:
 
   # The required status check. `always()` keeps it running when a dependency
   # fails, so it fails instead of being skipped (a skipped check can pass).
-  # Required: every need succeeds; only on a push to `main` may e2e be skipped.
+  # Required: every need succeeds, except that e2e may be skipped on a push to `main`, and e2e and
+  # channels on a PR that `changes` scoped out. A skip is tolerated only for those reasons: a
+  # failed, cancelled or otherwise skipped need fails the check.
   check:
-    needs: [lint, unit, e2e, channels]
+    needs: [changes, lint, unit, e2e, channels]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -354,9 +385,11 @@ jobs:
         run: |
           printf '%s' "$NEEDS" | jq -c 'map_values(.result)'
           printf '%s' "$NEEDS" | jq -e --arg event "$EVENT" --arg ref "$REF" '
-            length > 0 and all(to_entries[];
+            . as $needs | length > 0 and all(to_entries[];
               .value.result == "success"
-              or (.key == "e2e" and $event == "push" and $ref == "refs/heads/main" and .value.result == "skipped"))'
+              or (.key == "e2e" and $event == "push" and $ref == "refs/heads/main" and .value.result == "skipped")
+              or ((.key | IN("e2e", "channels")) and $event == "pull_request"
+                and $needs.changes.outputs.e2e == "false" and .value.result == "skipped"))'
 
   build-pages:
     needs: check

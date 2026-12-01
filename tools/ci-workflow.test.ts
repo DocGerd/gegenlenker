@@ -83,13 +83,91 @@ it('the release job fetches every tag, since its tag checks read the local clone
   expect(checkout?.with?.['fetch-depth']).toBe(0);
 });
 
-// `check` accepts only a skipped e2e, and only on a push to `main`: any other gated job that skips fails it.
-it('every gated job but e2e runs on push', () => {
+// `check` accepts a skipped job only where `changes` or the push rules allow it: any other gated job
+// that skips fails it, so only `e2e` and `channels` carry a condition, and it names `changes`.
+it('every gated job but e2e and channels runs unconditionally', () => {
   const jobs = workflow().jobs;
   for (const [name, job] of Object.entries(jobs)) {
-    if (NOT_GATED.has(name) || name === 'e2e') continue;
+    if (NOT_GATED.has(name) || name === 'e2e' || name === 'channels') continue;
     expect(job.if, name).toBeUndefined();
   }
+  expect(jobs['channels']?.if).toBe("needs.changes.outputs.e2e == 'true'");
+  expect(jobs['e2e']?.if).toContain("needs.changes.outputs.e2e == 'true'");
+});
+
+it('the scoped jobs wait for changes, which feeds them and the check', () => {
+  const { jobs } = workflow();
+  const needs = (name: string): string[] => {
+    const value = jobs[name]?.needs;
+    return Array.isArray(value) ? value : value === undefined ? [] : [value];
+  };
+  for (const name of ['e2e', 'channels', 'webgpu', 'einweiser-gate', 'check'])
+    expect(needs(name), name).toContain('changes');
+  expect(jobs['webgpu']?.if).toContain("needs.changes.outputs.e2e == 'true'");
+  expect(jobs['einweiser-gate']?.if).toContain("needs.changes.outputs.gate == 'true'");
+  expect(Object.keys(jobs['changes']?.outputs ?? {}).sort()).toEqual(['e2e', 'gate']);
+  // Without the PR head, `tools/ci-changes.ts` cannot tell GitHub's merge from a head that merged its base.
+  const scope = jobs['changes']?.steps?.find((step) => step.id === 'scope');
+  expect(scope?.env?.['HEAD_SHA']).toBe('${{ github.event.pull_request.head.sha }}');
+});
+
+describe('the check script', () => {
+  const script = (): string => {
+    const step = workflow().jobs['check']?.steps?.find((each) => each.run !== undefined);
+    return step?.run ?? '';
+  };
+  const ok = { result: 'success' };
+  const needs = (
+    changes: 'true' | 'false',
+    results: { e2e?: string; channels?: string; lint?: string; changes?: string },
+  ): string =>
+    JSON.stringify({
+      changes: {
+        result: results.changes ?? 'success',
+        outputs: { e2e: changes, gate: changes },
+      },
+      lint: { result: results.lint ?? 'success' },
+      unit: ok,
+      e2e: { result: results.e2e ?? 'success' },
+      channels: { result: results.channels ?? 'success' },
+    });
+  const passes = (event: string, ref: string, json: string): boolean =>
+    spawnSync('bash', ['-e', '-c', script()], {
+      env: { ...process.env, NEEDS: json, EVENT: event, REF: ref },
+      stdio: 'pipe',
+    }).status === 0;
+  const PR = ['pull_request', 'refs/pull/1/merge'] as const;
+
+  it('passes a scoped-out PR whose e2e and channels were skipped', () => {
+    expect(passes(...PR, needs('false', { e2e: 'skipped', channels: 'skipped' }))).toBe(true);
+  });
+
+  it('fails a skip that changes did not scope out, or that is not e2e or channels', () => {
+    expect(passes(...PR, needs('true', { e2e: 'skipped' }))).toBe(false);
+    expect(passes(...PR, needs('true', { channels: 'skipped' }))).toBe(false);
+    expect(passes(...PR, needs('false', { lint: 'skipped', e2e: 'skipped' }))).toBe(false);
+    expect(passes('push', 'refs/heads/develop', needs('false', { e2e: 'skipped' }))).toBe(false);
+    expect(
+      passes('workflow_dispatch', 'refs/heads/develop', needs('false', { e2e: 'skipped' })),
+    ).toBe(false);
+  });
+
+  it('fails a failed, cancelled or missing need whatever changes says', () => {
+    for (const result of ['failure', 'cancelled']) {
+      expect(passes(...PR, needs('false', { e2e: result, channels: 'skipped' })), result).toBe(
+        false,
+      );
+      expect(passes(...PR, needs('true', { lint: result })), result).toBe(false);
+    }
+    expect(passes(...PR, needs('false', { changes: 'failure', e2e: 'skipped' }))).toBe(false);
+    expect(passes(...PR, needs('false', { changes: 'skipped', e2e: 'skipped' }))).toBe(false);
+  });
+
+  it('keeps the push rules: only main may skip e2e', () => {
+    expect(passes('push', 'refs/heads/main', needs('true', { e2e: 'skipped' }))).toBe(true);
+    expect(passes('push', 'refs/heads/main', needs('true', { channels: 'skipped' }))).toBe(false);
+    expect(passes('push', 'refs/heads/develop', needs('true', {}))).toBe(true);
+  });
 });
 
 const REPO = 'DocGerd/gegenlenker';
