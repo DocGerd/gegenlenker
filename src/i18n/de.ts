@@ -69,6 +69,7 @@ export const de: Record<MessageKey, string> = {
   uncouple: 'Abkuppeln',
   stepOpen: 'Kupplung öffnen',
   stepHeight: 'Zugöse auf Kupplungshöhe einstellen',
+  stepHeightRigid: 'Stützrad auf Kupplungshöhe kurbeln',
   stepCheck: 'Kontrollstift prüfen',
   stepConnect: 'Leitungen anschließen, Feststellbremse lösen',
   couplingKey: 'Kupplung',

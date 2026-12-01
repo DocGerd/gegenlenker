@@ -144,23 +144,29 @@ for (const id of ['coupling-offcentre', 'coupling-angled'] as const) {
   });
 }
 
-test('coupling-procedure starts with the coupling closed: the button opens it and sets the eye height', async ({
-  page,
-}) => {
-  await seedStorage(page, { settings: { graphics: 'low' } });
-  await page.goto('./');
-  const entry = exerciseEntry('coupling-procedure');
-  await openSetup(page, en, entry);
-  await expect(page.locator('[data-screen="setup"] [data-menu="role"]')).toHaveCount(0);
-  await startControl(page, en, entry).click();
-  const button = page.locator('[data-hud="uncouple"]');
-  await expect(page.locator('[data-hud="hitch"]')).toHaveText(en.notCoupled);
-  await expect(button).toHaveAccessibleName(en.stepOpen);
-  await expect(button).toBeEnabled();
-  await button.click();
-  await expect(button).toHaveAccessibleName(en.stepHeight);
-  await page.keyboard.press('u');
-  // ready to back on: no step until the jaw closes
-  await expect(button).toHaveAccessibleName(en.uncouple);
-  await expect(button).toBeDisabled();
-});
+// a rigid drawbar's eye is set by cranking its jockey wheel
+for (const [trailerId, heightStep] of [
+  ['krone-azw-18', en.stepHeight],
+  ['kaeser-m42-thw', en.stepHeightRigid],
+] as const) {
+  test(`coupling-procedure starts with the coupling closed: the button opens it and sets the eye height (${trailerId})`, async ({
+    page,
+  }) => {
+    await seedStorage(page, { settings: { graphics: 'low', trailerId } });
+    await page.goto('./');
+    const entry = exerciseEntry('coupling-procedure');
+    await openSetup(page, en, entry);
+    await expect(page.locator('[data-screen="setup"] [data-menu="role"]')).toHaveCount(0);
+    await startControl(page, en, entry).click();
+    const button = page.locator('[data-hud="uncouple"]');
+    await expect(page.locator('[data-hud="hitch"]')).toHaveText(en.notCoupled);
+    await expect(button).toHaveAccessibleName(en.stepOpen);
+    await expect(button).toBeEnabled();
+    await button.click();
+    await expect(button).toHaveAccessibleName(heightStep);
+    await page.keyboard.press('u');
+    // ready to back on: no step until the jaw closes
+    await expect(button).toHaveAccessibleName(en.uncouple);
+    await expect(button).toBeDisabled();
+  });
+}

@@ -471,6 +471,11 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   const role = opts.role ?? 'driver';
   const driver = role === 'driver';
   const solo = 'solo' in opts;
+  // a rigid drawbar's eye rides on the jockey wheel's crank
+  const stepLabel: Readonly<Record<HitchStep, MessageKey>> =
+    !solo && !('turntableLimit' in opts)
+      ? { ...STEP_LABEL, height: 'stepHeightRigid' }
+      : STEP_LABEL;
   root.insertAdjacentHTML(
     'beforeend',
     MARKUP(
@@ -1073,7 +1078,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
         const step = s.hitch?.next ?? null;
         if (step !== shownStep) {
           shownStep = step;
-          const label = t(STEP_LABEL[step ?? 'uncouple']);
+          const label = t(stepLabel[step ?? 'uncouple']);
           uncouple.title = `${label} (U)`;
           uncouple.setAttribute('aria-label', label);
           uncouple.innerHTML = step === null || step === 'uncouple' ? HITCH_ICON : STEP_ICON[step];
