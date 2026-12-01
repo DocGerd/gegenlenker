@@ -3,6 +3,47 @@ import type { RealismHueKey } from '../realism-hues';
 
 // No `three` import: scripts/glb-params.mjs loads this module under plain Node.
 
+/**
+ * How a part's surface shades in `interior-material.ts`: its grain, sheen and night glow. `glow` is
+ * backlit (marks, needles, displays, switch symbols), `telltale` a dimmer lamp or button.
+ */
+export const SURFACES = [
+  'plastic',
+  'fabric',
+  'grip',
+  'rubber',
+  'metal',
+  'glow',
+  'telltale',
+] as const;
+export type InteriorSurface = (typeof SURFACES)[number];
+
+/** The surface of a part that names none: by its hue. */
+const HUE_SURFACE: Readonly<Partial<Record<RealismHueKey, InteriorSurface>>> = {
+  headliner: 'fabric',
+  whiteAluminium: 'metal',
+  dialMark: 'glow',
+  needleOrange: 'glow',
+  displayGlow: 'glow',
+  warnRed: 'glow',
+  radioGlow: 'glow',
+  hazardRed: 'telltale',
+};
+
+export const surfaceOfHue = (hue: RealismHueKey): InteriorSurface => HUE_SURFACE[hue] ?? 'plastic';
+
+/**
+ * The glb carries each surface as its vertex colour's alpha byte: plastic opaque, the others in steps
+ * an 8-bit quantisation keeps apart.
+ */
+export const ALPHA_STEP = 16;
+export const surfaceAlpha = (surface: InteriorSurface): number =>
+  255 - ALPHA_STEP * SURFACES.indexOf(surface);
+
+/** The index into `SURFACES` of a decoded vertex alpha (0 to 1). */
+export const surfaceIndex = (alpha: number): number =>
+  Math.min(SURFACES.length - 1, Math.max(0, Math.round((255 - alpha * 255) / ALPHA_STEP)));
+
 /** The hue of each interior part, per truck: perspective-only render estimates, like `livery.ts`. */
 export type InteriorStyle = {
   readonly dash: {
@@ -11,7 +52,7 @@ export type InteriorStyle = {
     /** The defroster slots along the windscreen. */
     readonly defroster: RealismHueKey;
   };
-  /** The dial, display and lamp hues package G keys the night glow on: no other part draws the display or lamp hues (the dial and redline ones are shared within the cluster). */
+  /** The cluster's hues, which the night glow keys on (`HUE_SURFACE`): no other part draws the display or lamp hues; the mark hue also lights the rocker symbols. */
   readonly cluster: {
     readonly dialRim: RealismHueKey;
     readonly dialFace: RealismHueKey;
@@ -28,6 +69,8 @@ export type InteriorStyle = {
     readonly knob: RealismHueKey;
     readonly rocker: RealismHueKey;
     readonly hazard: RealismHueKey;
+    /** The backlit symbol on each rocker. */
+    readonly glyph: RealismHueKey;
     /** The radio's display: its own hue, so the cluster's glow keys stay the cluster's. */
     readonly radioDisplay: RealismHueKey;
   };
@@ -114,6 +157,7 @@ const SHARED: InteriorStyle = {
     knob: 'whiteAluminium',
     rocker: 'anthracite',
     hazard: 'hazardRed',
+    glyph: 'dialMark',
     radioDisplay: 'radioGlow',
   },
   instruments: {

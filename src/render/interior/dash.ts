@@ -8,6 +8,7 @@ import {
   cross,
   DASH_BOTTOM,
   dot,
+  finish,
   heightAt,
   mean,
   mul,
@@ -501,12 +502,15 @@ export function instruments(a: Anchors, style: InteriorStyle): Solid[] {
   for (let k = 0; k < CLUSTER.lamps; k++) {
     const mid = (k - (CLUSTER.lamps - 1) / 2) * CLUSTER.lampPitch;
     parts.push(
-      onFrame(
-        c.lamps[k % c.lamps.length] as RealismHueKey,
-        display,
-        [mid - 0.0035, mid + 0.0035],
-        [0.0085, 0.0155],
-        0.006,
+      finish(
+        'telltale',
+        onFrame(
+          c.lamps[k % c.lamps.length] as RealismHueKey,
+          display,
+          [mid - 0.0035, mid + 0.0035],
+          [0.0085, 0.0155],
+          0.006,
+        ),
       ),
     );
   }
@@ -594,6 +598,11 @@ function centreConsole(a: Anchors, style: InteriorStyle): Solid[] {
           0.009,
         ),
       );
+      if (!hazard) {
+        parts.push(
+          onFrame(k.glyph, right, [from + 0.013, from + 0.017], [top + 0.008, top + 0.016], 0.0095),
+        );
+      }
     }
   }
   return parts;

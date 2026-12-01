@@ -5,6 +5,7 @@ import {
   box,
   DASH_BOTTOM,
   FACE,
+  finish,
   FLOOR,
   REAR_WALL,
   ROOF_TOP,
@@ -29,12 +30,15 @@ export function cabin(a: Anchors, style: InteriorStyle): Solid[] {
       [FRAME_TOP, ROOF_TOP],
       [FACE.x0, FACE.y0, FACE.y1],
     ),
-    box(
-      style.cabin.floor,
-      [rear, front],
-      [-a.inner, a.inner],
-      [FRAME_TOP, FRAME_TOP + FLOOR],
-      [FACE.x0, FACE.x1, FACE.z0],
+    finish(
+      'rubber',
+      box(
+        style.cabin.floor,
+        [rear, front],
+        [-a.inner, a.inner],
+        [FRAME_TOP, FRAME_TOP + FLOOR],
+        [FACE.x0, FACE.x1, FACE.z0],
+      ),
     ),
     // the bulkhead under the dash, which the dash face leaves open below its bottom edge
     box(

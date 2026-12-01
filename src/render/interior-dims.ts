@@ -4,7 +4,13 @@ import { cabin, rearWallFace } from './interior/cabin';
 import { dash, instruments } from './interior/dash';
 import { doorCards, doorLinings, doors } from './interior/doors';
 import { header, headerAround } from './interior/header';
-import { interiorStyle, type InteriorStyle } from './interior/interior-style';
+import {
+  interiorStyle,
+  type InteriorStyle,
+  SURFACES,
+  surfaceAlpha,
+  surfaceOfHue,
+} from './interior/interior-style';
 import { type Anchors, anchorsOf, type InteriorMeshName, type Solid } from './interior/kernel';
 import { pillars, pillarsAround } from './interior/pillars';
 import { seats } from './interior/seats';
@@ -17,7 +23,7 @@ import { REALISM_HUES } from './realism-hues';
 export { CONE_MARGIN_DEG, DASH, dashEdgeNdc, HUMP } from './interior/dash';
 export { DOOR_RISE } from './interior/doors';
 export { HEADER, VISOR } from './interior/header';
-export type { InteriorStyle } from './interior/interior-style';
+export type { InteriorStyle, InteriorSurface } from './interior/interior-style';
 export {
   B_PILLAR,
   CLEAR_CONE_HALF_DEG,
@@ -56,27 +62,34 @@ export function lookAroundSolids(spec: TruckSpec): Record<InteriorMeshName, read
   return lookAround(anchorsOf(spec), interiorStyle(spec));
 }
 
-/** Inputs of `tools/blender/interior_shell.py`; see `InteriorMeshName` for the meshes it exports. */
+const finished = (solids: readonly Solid[]): Solid[] =>
+  solids.map((s) => ({ ...s, surface: s.surface ?? surfaceOfHue(s.hue) }));
+
+/**
+ * Inputs of `tools/blender/interior_shell.py`; see `InteriorMeshName` for the meshes it exports. Every
+ * solid names its surface, which the glb carries as the alpha byte `surfaces` gives it.
+ */
 export function interiorShellParams(spec: TruckSpec) {
   const a = anchorsOf(spec);
   const style = interiorStyle(spec);
   const around = lookAround(a, style);
   const meshes: Record<InteriorMeshName, Solid[]> = {
-    interior: [
+    interior: finished([
       ...dash(a, style),
       ...instruments(a, style),
       ...doors(a, style),
       ...doorCards(a, style),
       ...around.interior,
-    ],
-    wheel: [...wheel(a, style), ...around.wheel],
-    header: [...header(a, style), ...around.header],
-    pillars: [...pillars(a, style), ...around.pillars],
+    ]),
+    wheel: finished([...wheel(a, style), ...around.wheel]),
+    header: finished([...header(a, style), ...around.header]),
+    pillars: finished([...pillars(a, style), ...around.pillars]),
   };
+  const surfaces = Object.fromEntries(SURFACES.map((s) => [s, surfaceAlpha(s)]));
   const hues = Object.fromEntries(
     [...new Set(Object.values(meshes).flatMap((m) => m.map((s) => s.hue)))]
       .sort()
       .map((key) => [key, hex(REALISM_HUES[key])]),
   );
-  return { id: spec.id, schema: 1, hues, meshes };
+  return { id: spec.id, schema: 2, hues, surfaces, meshes };
 }

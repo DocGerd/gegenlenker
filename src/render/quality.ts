@@ -32,6 +32,8 @@ export type QualityFlags = {
   readonly cockpitInterior: boolean;
   /** The Blender cab interior in the cockpit view in place of the flat overlay, and the look-around it allows; a download, precached once the default preset draws it, and needs `cockpitInterior`. */
   readonly interiorGlb: boolean;
+  /** Procedural grain and mottle on the Blender cab interior's surfaces; Balanced stays off until the tablet check has measured it. */
+  readonly interiorGrain: boolean;
   /** The authored ground detail map (slab joints, mottling) in the perspective views; a download, precached once the default preset draws it. */
   readonly groundTexture: boolean;
   /** Photoscanned PBR yard, street and pavement ground with slab joints; a download, and needs `groundTexture`. */
@@ -77,6 +79,7 @@ const BALANCED: QualityFlags = {
   closeMirror: true,
   cockpitInterior: true,
   interiorGlb: true,
+  interiorGrain: false,
   litMarkings: true,
   groundTexture: true,
   groundPbr: false,
@@ -114,6 +117,7 @@ export const QUALITY_FLAGS: Readonly<Record<GraphicsPreset, QualityFlags>> = {
     closeMirror: false,
     cockpitInterior: false,
     interiorGlb: false,
+    interiorGrain: false,
     litMarkings: false,
     groundTexture: false,
     groundPbr: false,
@@ -132,6 +136,7 @@ export const QUALITY_FLAGS: Readonly<Record<GraphicsPreset, QualityFlags>> = {
   high: {
     ...BALANCED,
     yardKit: true,
+    interiorGrain: true,
     groundPbr: true,
     pbr: true,
     vehicleWeathering: true,
