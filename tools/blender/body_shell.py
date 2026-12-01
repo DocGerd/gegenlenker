@@ -8,8 +8,8 @@ Run inside Blender with runpy.run_path(<this file>, init_globals={...}):
 
 One vertex-coloured mesh, "body", in the sim body frame (blender_common.py). Livery is colours only: no
 lettering, emblems or maker logos. Kinds: "tipper" (three-way tipper body: low drop sides with
-horizontal profiles, a taller headboard, a tailgate hung from a top hinge bar with a red contour, on a black subframe over black mudguards; an aluminium box and a tank on the
-chassis), "box" (a closed full-width box body with corner posts, a white side stripe level with the
+horizontal profiles, a taller headboard, a tailgate hung from a top hinge bar with a red contour, on a
+black subframe over black mudguards; an aluminium box and a tank on the chassis), "box" (a closed full-width box body with corner posts, a white side stripe level with the
 cab's, side door seams and recessed rear doors with a red contour, over white half wings; a tank,
 battery box and spare wheel on the chassis) and "tarp" (flatbed with drop sides under a boxy tarpaulin that sags between its bows, a strap
 and buckle at each hem hook, a laced and strapped rear flap over a tailgate on hinges with latches,
