@@ -29,7 +29,7 @@ import {
   truckLamps,
   truckSideRun,
 } from './lamp-layout';
-import type { LowLoaderDeck } from './trailer-dims';
+import { lafetteRearContour, type LowLoaderDeck } from './trailer-dims';
 import { PLATE_TEXT, REALISM_HUES as HUE } from './realism-hues';
 import { box, merge, wheelGeometry } from './vehicle-geometry';
 import { detailedWheel, drumReach } from './wheel-detail';
@@ -186,6 +186,28 @@ export function frontWheelDetail(
   return c.build();
 }
 
+/** The detailed wheels of one axle about its hub: the mesh stands at body (x, z) and rolls about body y. */
+export type AxleWheels = {
+  readonly x: number;
+  readonly z: number;
+  readonly geometry: BufferGeometry;
+};
+
+type AxleSpot = Pick<WheelSpot, 'outward' | 'rimFace' | 'drum'> & { readonly y: number };
+
+function axleWheels(
+  [x, z]: readonly [number, number],
+  radius: number,
+  width: number,
+  spots: readonly AxleSpot[],
+  truck: boolean,
+): AxleWheels {
+  const c = collector();
+  for (const { y, ...spot } of spots)
+    wheel(c, radius, width, { ...spot, at: [0, y, 0] }, truck, true);
+  return { x, z, geometry: c.build() };
+}
+
 /** A body-frame cylinder along body x or y, centred at (x, y, z). */
 function bar(
   axis: 'x' | 'y',
@@ -332,6 +354,8 @@ export function truckDetail(p: TruckDetailParams): {
     );
     const inner = Math.min(...offsets.map((o) => o * side));
     const outer = Math.max(...offsets.map((o) => o * side));
+    // the detailed wheels roll, so they are meshes of their own (`detailedTruckWheels`)
+    if (p.wheelDetail) continue;
     for (const offset of offsets) {
       wheel(
         c,
@@ -344,7 +368,7 @@ export function truckDetail(p: TruckDetailParams): {
           drum: offset * side === inner,
         },
         true,
-        p.wheelDetail,
+        false,
       );
     }
   }
@@ -355,6 +379,22 @@ export function truckDetail(p: TruckDetailParams): {
     cabFront: cabFront.build(),
     plate: { x: p.frontX + PLATE_RELIEF, y: 0, z: (bumper[0] + bumper[1]) / 2, facing: 1 },
   };
+}
+
+/** The detailed rear wheels of a truck, twins included. */
+export function detailedTruckWheels(p: TruckDetailParams): AxleWheels[] {
+  const { offsets, width } = p.rearTyres;
+  const spots = [-1, 1].flatMap((side) => {
+    const inner = Math.min(...offsets.map((o) => o * side));
+    const outer = Math.max(...offsets.map((o) => o * side));
+    return offsets.map((offset) => ({
+      y: (side * p.rearTrack) / 2 + offset,
+      outward: side > 0 ? (1 as const) : (-1 as const),
+      rimFace: offset * side === outer,
+      drum: offset * side === inner,
+    }));
+  });
+  return [axleWheels([p.rearAxleX, p.wheelRadius], p.wheelRadius, width, spots, true)];
 }
 
 /** Rear axle tube with its differential, and the front axle beam between the kingpins. */
@@ -420,7 +460,7 @@ export type TrailerDetailParams = {
   readonly axleTop: number;
   /** The `wheelDetail` wheels, and spring hangers on the axle beams, in place of the discs. */
   readonly wheelDetail: boolean;
-  /** The low-loader shell's deck, which the marking, rear contour and tail lamps follow with the shell on. */
+  /** The low-loader's deck: the shell's marking follows its sloped rear; both variants' rear contour sits on its lamp carrier. */
   readonly shellDeck: LowLoaderDeck | null;
 };
 
@@ -476,11 +516,15 @@ export function trailerDetail(p: TrailerDetailParams): {
   const rearContour = (sink: Sink, z: number): void => {
     sink.box(rear, [-(hw - STRIP), hw - STRIP], [z - STRIP / 2, z + STRIP / 2], HUE.contourRear);
   };
-  // the lower rear contour stays with a bare chassis: it sits on the lamp carrier
-  rearContour(flat, run.zc);
+  // the lower rear contour stays with a bare chassis on its lamp carrier; a lafette's drops to its
+  // lamp bar, and a low-loader's sits on its carrier, which the procedural trailer copies
+  const barContour = lafetteRearContour(p.spec);
   if (deck !== null) {
     sideMarking(shellOnly, trailerSideRun(p.spec, 'shell'), hw);
-    rearContour(shellOnly, deck.contourZ);
+    rearContour(c, deck.contourZ);
+  } else {
+    rearContour(barContour === null ? c : replaced, run.zc);
+    if (barContour !== null) rearContour(shellOnly, barContour);
   }
   if (p.isBox) {
     const top = p.bodyTop - STRIP;
@@ -509,7 +553,9 @@ export function trailerDetail(p: TrailerDetailParams): {
   const withShell = p.isBox || deck !== null;
   if (withShell) {
     lamps(replaced, trailerLamps(p.spec, 'procedural'), ['trailer'], false);
-    lamps(shellOnly, trailerLamps(p.spec, 'shell'), ['trailer'], true);
+    // a rigid trailer has no shell to carry its own lamps
+    if (p.spec.joint === 'turntable')
+      lamps(shellOnly, trailerLamps(p.spec, 'shell'), ['trailer'], true);
   } else {
     lamps(c, trailerLamps(p.spec, 'procedural'), ['trailer'], false);
   }
@@ -527,14 +573,16 @@ export function trailerDetail(p: TrailerDetailParams): {
         p.rearX + RELIEF,
         p.underside,
       );
-      wheel(
-        c,
-        p.radius,
-        p.wheelWidth,
-        { at: [axleX, y, p.radius], outward: side > 0 ? 1 : -1 },
-        false,
-        p.wheelDetail,
-      );
+      if (!p.wheelDetail) {
+        wheel(
+          c,
+          p.radius,
+          p.wheelWidth,
+          { at: [axleX, y, p.radius], outward: side > 0 ? 1 : -1 },
+          false,
+          false,
+        );
+      }
     }
   }
   if (p.wheelDetail) springHangers(c, p);
@@ -549,6 +597,25 @@ export function trailerDetail(p: TrailerDetailParams): {
       facing: -1,
     },
   };
+}
+
+/** The detailed wheels of a trailer, one axle per entry. */
+export function detailedTrailerWheels(p: TrailerDetailParams): AxleWheels[] {
+  return p.rearAxleXs.map((x) => wheelsAcross([x, p.radius], p.radius, p.wheelWidth, p.track));
+}
+
+/** One wheel each side of an axle, `track` apart. */
+function wheelsAcross(
+  hub: readonly [number, number],
+  radius: number,
+  width: number,
+  track: number,
+): AxleWheels {
+  const spots = [-1, 1].map((side) => ({
+    y: (side * track) / 2,
+    outward: side > 0 ? (1 as const) : (-1 as const),
+  }));
+  return axleWheels(hub, radius, width, spots, false);
 }
 
 /** A leaf spring on each axle beam under the rails, where every trailer shell has its main beams, hung from the underside at both ends. */
@@ -576,7 +643,7 @@ function springHangers(c: Sink, p: TrailerDetailParams): void {
   }
 }
 
-/** The dolly's rims, and its lamps of `layout`. */
+/** The dolly's rims (the discs without `wheelDetail`), and its lamps of `layout`. */
 export function dollyDetail(
   radius: number,
   width: number,
@@ -586,17 +653,29 @@ export function dollyDetail(
   wheelDetail = false,
 ): BufferGeometry {
   const c = collector();
-  for (const side of [-1, 1])
-    wheel(
-      c,
-      radius,
-      width,
-      { at: [frontAxleX, (side * track) / 2, radius], outward: side > 0 ? 1 : -1 },
-      false,
-      wheelDetail,
-    );
+  if (!wheelDetail) {
+    for (const side of [-1, 1])
+      wheel(
+        c,
+        radius,
+        width,
+        { at: [frontAxleX, (side * track) / 2, radius], outward: side > 0 ? 1 : -1 },
+        false,
+        false,
+      );
+  }
   if (layout !== undefined) lamps(c, layout, ['dolly'], false);
   return c.build();
+}
+
+/** The dolly's detailed wheels, which `dollyDetail` leaves out when `wheelDetail` is on. */
+export function detailedDollyWheels(
+  radius: number,
+  width: number,
+  frontAxleX: number,
+  track: number,
+): AxleWheels {
+  return wheelsAcross([frontAxleX, radius], radius, width, track);
 }
 
 export function plateGeometry({ x, y, z, facing }: PlateSpot): BufferGeometry {

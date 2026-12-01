@@ -10,8 +10,8 @@ import { wrapAngle } from '../sim/angle';
 import { bodyFootprints } from '../sim/geometry';
 import { createSimulation } from '../sim/simulation';
 import { targetError, WAYPOINT_RADIUS } from '../scoring/score';
-import { hasTrailer, type RigParams } from '../contracts/vehicle';
-import { resolveCombination, resolveRig } from '../vehicles/resolve';
+import { hasTrailer, hasTurntable, type RigParams } from '../contracts/vehicle';
+import { resolveCombination, resolveCoupling, resolveRig } from '../vehicles/resolve';
 import { trailers, trucks } from '../vehicles/registry';
 import { BARRIER_X, LANE } from './exercises/slalom';
 import { exercises, layouts } from './registry';
@@ -58,7 +58,7 @@ const via: Partial<Record<ExerciseId, Vec2[]>> = {
   ],
   'reverse-corner': [
     { x: 16.5, y: 21 },
-    { x: 28, y: 18.5 },
+    { x: 28, y: 19.5 },
   ],
   slalom: Array.from({ length: 24 }, (_, i) => {
     const x = 20 + 3 * i;
@@ -109,6 +109,47 @@ describe.each(cases)('$name', ({ resolved, start, ids, exercise, pairs }) => {
       }
     },
   );
+
+  // The funnel swings a parked rigid trailer's whole body about its axle onto the jaw (`guided`):
+  // its eye moves at most the mouth's half width, which `hitch.test.ts` bounds as below.
+  if (exercise?.parkedTrailer !== undefined) {
+    it.each(pairs.filter(([, , , trailer]) => trailer?.joint === 'rigid'))(
+      '%s + %s parks clear across the swing the funnel gives its body',
+      (truckId, trailerId, truck, trailer) => {
+        if (trailer === null) throw new Error('a coupling exercise has a trailer');
+        const params = resolveCombination(truck, trailer);
+        const jaw = resolveCoupling(truck, trailer);
+        const query = createContactQuery(resolved.obstacles);
+        const begin = resolveRun({ ...ids, truckId, trailerId, role: 'driver' }).start;
+        const parked = begin.parked;
+        if (parked === undefined) throw new Error('a coupling exercise parks its trailer');
+        const { eye, heading } = parked.trailer;
+        const axle = {
+          x: eye.x - params.drawbar * Math.cos(heading),
+          y: eye.y - params.drawbar * Math.sin(heading),
+        };
+        const swing = (1.01 * jaw.width) / (params.drawbar * Math.cos(jaw.angle));
+        for (let i = -10; i <= 10; i++) {
+          const h = heading + (swing * i) / 10;
+          const trailerPose = {
+            ...parked.trailer,
+            heading: h,
+            eye: {
+              x: axle.x + params.drawbar * Math.cos(h),
+              y: axle.y + params.drawbar * Math.sin(h),
+            },
+          };
+          const s = createSimulation(
+            params,
+            { ...begin, parked: { ...parked, trailer: trailerPose } },
+            query,
+          ).snapshot();
+          const bodies = bodyFootprints(params, s).filter((b) => b.body !== 'truck');
+          expect(query(bodies), `${h}`).toBeNull();
+        }
+      },
+    );
+  }
 
   if (exercise) {
     const { target } = exercise;
@@ -169,7 +210,7 @@ describe.each(cases)('$name', ({ resolved, start, ids, exercise, pairs }) => {
           const h = target.pose.heading;
           const reach = hasTrailer(params)
             ? params.trailerRearOverhang +
-              params.trailerWheelbase +
+              (hasTurntable(params) ? params.trailerWheelbase : 0) +
               params.drawbar +
               params.couplingOffset
             : params.truckRear;
@@ -356,9 +397,8 @@ describe.each(Object.values(layouts))('$id props', (layout) => {
 const FILL = 0.1;
 /** Step (m) of the decor probe. */
 const STEP = 0.25;
-/** Half the narrowest vehicle: the clearance a vehicle's centre keeps from an obstacle. */
-const HALF_WIDTH =
-  Math.min(...trucks.map((t) => t.width.value), ...trailers.map((t) => t.width.value)) / 2000;
+/** Half the narrowest rig, which every run has a truck in: the clearance a vehicle's centre keeps from an obstacle. */
+const HALF_WIDTH = Math.min(...trucks.map((t) => t.width.value)) / 2000;
 
 type Reach = { readonly reached: (x: number, y: number) => boolean; readonly count: number };
 
@@ -559,7 +599,10 @@ it('reversing into a real wall raises one contact and recovers forward', () => {
   if (!truck || !trailer) throw new Error('no vehicles');
   const params = resolveCombination(truck, trailer);
   const reach =
-    params.couplingOffset + params.drawbar + params.trailerWheelbase + params.trailerRearOverhang;
+    params.couplingOffset +
+    params.drawbar +
+    (hasTurntable(params) ? params.trailerWheelbase : 0) +
+    params.trailerRearOverhang;
   const wall: Obstacle = {
     id: 'test-wall',
     kind: 'wall',

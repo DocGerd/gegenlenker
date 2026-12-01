@@ -9,7 +9,14 @@ import { TRAILER_IDS, TRUCK_IDS, type TrailerId, type TruckId } from '../contrac
 import { createSimulation } from '../sim/simulation';
 import { trailerById, truckById } from '../vehicles/registry';
 import { resolveCombination } from '../vehicles/resolve';
-import { parseShell, parseTrailerShell, type Shell, type Shells } from './glb-shells';
+import {
+  isTurntableShell,
+  parseAnyTrailerShell,
+  parseShell,
+  parseTrailerShell,
+  type Shell,
+  type Shells,
+} from './glb-shells';
 import {
   bodyLampParams,
   cabLampParams,
@@ -87,10 +94,18 @@ describe('lamp lenses', () => {
     ...TRAILER_IDS.flatMap((id): [string, () => Promise<Shell>, Lamp[]][] => [
       [
         `${id}-trailer`,
-        async () => (await parseTrailerShell(glb(`${id}-trailer`))).trailer,
+        async () => (await parseAnyTrailerShell(glb(`${id}-trailer`))).trailer,
         lafetteLenses(id),
       ],
-      [`${id}-dolly`, async () => (await parseTrailerShell(glb(`${id}-trailer`))).dolly, []],
+      ...(trailerById(id).joint === 'turntable'
+        ? [
+            [
+              `${id}-dolly`,
+              async () => (await parseTrailerShell(glb(`${id}-trailer`))).dolly,
+              [],
+            ] as [string, () => Promise<Shell>, Lamp[]],
+          ]
+        : []),
     ]),
   ];
 
@@ -421,14 +436,15 @@ describe.each(TRAILER_IDS)('lamp slots of the %s trailer', (id) => {
   });
 
   it('carry the layout with the shell, dark on the shell and dolly themselves', async () => {
-    const shell = await parseTrailerShell(glb(`${id}-trailer`));
+    const shell = await parseAnyTrailerShell(glb(`${id}-trailer`));
     const loaded = source(shell);
     const visual = proceduralTrailer(spec, palette, loaded.shells, env);
     loaded.deliver();
+    const parts = isTurntableShell(shell) ? [shell.trailer, shell.dolly] : [shell.trailer];
     for (const preset of ['balanced', 'high'] as const) {
       visual.setLook(lookFor(QUALITY_FLAGS[preset], 'day'));
-      const dark = shellMeshes(visual.object, [shell.trailer, shell.dolly]);
-      expect(dark).toHaveLength(2);
+      const dark = shellMeshes(visual.object, parts);
+      expect(dark).toHaveLength(parts.length);
       expectSlots(visual.object, trailerLamps(spec, 'shell').lamps, dark, preset === 'high');
     }
     visual.dispose();
@@ -512,7 +528,7 @@ describe('lamp seats in the shipped shells', () => {
       const { lenses, mounts } = trailerLampParams(trailerById(id));
       return [
         `${id}-trailer`,
-        async () => (await parseTrailerShell(glb(`${id}-trailer`))).trailer,
+        async () => (await parseAnyTrailerShell(glb(`${id}-trailer`))).trailer,
         [...lenses, ...mounts],
       ];
     }),

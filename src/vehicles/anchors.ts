@@ -1,6 +1,10 @@
 import type {
+  RigidTrailerAnchors,
+  RigidTrailerSpec,
   TrailerAnchors,
   TrailerSpec,
+  TurntableTrailerAnchors,
+  TurntableTrailerSpec,
   TruckAnchors,
   TruckSpec,
   Vec3,
@@ -42,27 +46,46 @@ export function truckAnchors(spec: TruckSpec): TruckAnchors {
   };
 }
 
-/** `eyeHeight`: the drawbar eye above the road, as the hitch holds it. */
-export function trailerAnchors(spec: TrailerSpec, eyeHeight = sharedJawHeight()): TrailerAnchors {
-  const wheelbase = m(spec.wheelbase.value);
-  let rearAxles: Vec3[];
-  if (spec.rearAxleCount.value === 1) {
-    rearAxles = [{ x: 0, y: 0, z: 0 }];
-  } else if (spec.rearAxleCount.value === 2 && spec.rearAxleSpacing !== undefined) {
+/** Where the drawbar frame's origin stands in the body frame: the turntable, or for a rigid trailer the axle. */
+export const hingeX = (a: TrailerAnchors): number => (a.joint === 'turntable' ? a.turntable.x : 0);
+
+function rearAxlesOf(spec: TrailerSpec): Vec3[] {
+  if (spec.rearAxleCount.value === 1) return [{ x: 0, y: 0, z: 0 }];
+  if (spec.rearAxleCount.value === 2 && spec.rearAxleSpacing !== undefined) {
     const half = m(spec.rearAxleSpacing.value) / 2;
-    rearAxles = [
+    return [
       { x: half, y: 0, z: 0 },
       { x: -half, y: 0, z: 0 },
     ];
-  } else {
-    throw new Error(`Unsupported rear axle configuration for trailer ${spec.id}`);
   }
+  throw new Error(`Unsupported rear axle configuration for trailer ${spec.id}`);
+}
+
+/**
+ * `eyeHeight`: the drawbar eye above the road, as the hitch holds it. Rigid, it is the eye's height
+ * with the trailer level, in the body frame (the drawbar is part of the body).
+ */
+export function trailerAnchors(
+  spec: TurntableTrailerSpec,
+  eyeHeight?: number,
+): TurntableTrailerAnchors;
+export function trailerAnchors(spec: RigidTrailerSpec, eyeHeight?: number): RigidTrailerAnchors;
+export function trailerAnchors(spec: TrailerSpec, eyeHeight?: number): TrailerAnchors;
+export function trailerAnchors(spec: TrailerSpec, eyeHeight = sharedJawHeight()): TrailerAnchors {
+  const rearAxles = rearAxlesOf(spec);
+  const eye = { x: m(spec.drawbar.value), y: 0, z: eyeHeight };
+  const rearX = -m(spec.rearOverhang.value);
+  if (spec.joint === 'rigid') {
+    return { joint: 'rigid', eye, rearAxles, frontX: m(spec.frontOverhang.value), rearX };
+  }
+  const wheelbase = m(spec.wheelbase.value);
   return {
-    eye: { x: m(spec.drawbar.value), y: 0, z: eyeHeight },
+    joint: 'turntable',
+    eye,
     frontAxle: { x: 0, y: 0, z: 0 },
     turntable: { x: wheelbase, y: 0, z: 0 },
     rearAxles,
     frontX: wheelbase + m(spec.frontOverhang.value),
-    rearX: -m(spec.rearOverhang.value),
+    rearX,
   };
 }

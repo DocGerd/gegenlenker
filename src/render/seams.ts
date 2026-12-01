@@ -96,6 +96,8 @@ export interface InteriorView {
   readonly camera: PerspectiveCamera;
   /** The truck's heading. */
   readonly heading: number;
+  /** The snapshot's rate-limited steer, -1 (full right) to 1 (full left): the wheel in the cab turns with it. */
+  readonly steer: number;
   readonly cockpit: Rect;
   readonly mirrorLeft: Rect | null;
   readonly mirrorRight: Rect | null;

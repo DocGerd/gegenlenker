@@ -10,7 +10,7 @@ import { createSceneRenderer } from '../src/render';
 import { NO_PREDICTION } from '../src/sim/predict';
 import { mountPerfOverlay } from '../src/render/perf-overlay';
 import { computeViewports } from '../src/render/viewports';
-import { trailerAnchors, truckAnchors } from '../src/vehicles/anchors';
+import { hingeX, trailerAnchors, truckAnchors } from '../src/vehicles/anchors';
 import { trailerById, truckById } from '../src/vehicles/registry';
 
 const AID_KEYS = ['pivots', 'path', 'tracks', 'ghost'] as const;
@@ -85,7 +85,7 @@ function snapshotAt(seconds: number): SimSnapshot {
   };
   const trailerHeading = dollyHeading - turntableAngle;
   const trailerPose: Pose2 = {
-    ...advance(dolly, trailerHeading, -trailerAnchor.turntable.x),
+    ...advance(dolly, trailerHeading, -hingeX(trailerAnchor)),
     heading: trailerHeading,
   };
   const control = { steer: 0, lever: 0, brake: false, gear: 'D' } as const;

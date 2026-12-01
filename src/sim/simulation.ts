@@ -10,7 +10,7 @@ import type {
   StartState,
   Vec2,
 } from '../contracts/sim';
-import { hasTrailer, type RigParams } from '../contracts/vehicle';
+import { hasTrailer, hasTurntable, type RigParams, type VehicleParams } from '../contracts/vehicle';
 import { wrapAngle } from './angle';
 import { ACCEL, BRAKE_DECEL, DECEL, DT, EVENT_CLEAR_DISTANCE, V_MAX } from './constants';
 import { adjustedEye, freshChecklist, nextStep, towOff } from './checklist';
@@ -82,12 +82,18 @@ export function createSimulation(
   // solo: no trailer to bend, and its headings stay the truck's
   const solo = !hasTrailer(params);
   const th1 = solo ? th0 : wrapAngle(th0 - (start.couplingAngle ?? 0));
+  // rigid: the body is in line with the drawbar, so there is no turntable to start bent
+  const rigid = hasTrailer(params) && !hasTurntable(params);
+  if (rigid && (start.turntableAngle ?? 0) !== 0)
+    throw new Error('a rigid trailer has no turntable angle');
+  if (rigid && (start.parked?.trailer.turntable ?? 0) !== 0)
+    throw new Error('a rigid trailer is parked in line with its drawbar');
   let q: KinematicState = {
     x: start.truck.x,
     y: start.truck.y,
     th0,
     th1,
-    th2: solo ? th0 : wrapAngle(th1 - (start.turntableAngle ?? 0)),
+    th2: solo ? th0 : rigid ? th1 : wrapAngle(th1 - (start.turntableAngle ?? 0)),
   };
   const hitch =
     hasTrailer(params) && start.parked !== undefined
@@ -116,7 +122,11 @@ export function createSimulation(
   };
   if (hitch !== null) {
     const { heading, turntable } = hitch.trailer;
-    q = { ...q, th1: wrapAngle(heading), th2: wrapAngle(heading - turntable) };
+    q = {
+      ...q,
+      th1: wrapAngle(heading),
+      th2: rigid ? wrapAngle(heading) : wrapAngle(heading - turntable),
+    };
     parked = parkedAt(q, parkedDolly(hitch.params, hitch.trailer));
   }
   /** The parked trailer's contacts with its drawbar at `state.th1`, as the funnel guides it. */
@@ -153,6 +163,14 @@ export function createSimulation(
   const incident = new Set<string>();
   let travelledSinceRejection = 0;
 
+  /** The parked trailer's drawbar from its eye, and its body, at `state`. */
+  const standingBodies = (p: VehicleParams, state: KinematicState): BodyFootprint[] => {
+    const j = jointsOf(state);
+    return bodyFootprints(p, { ...j, coupling: eyeOf(p, j.dolly) }).filter(
+      (b) => b.body !== 'truck',
+    );
+  };
+
   /** Coupled, the whole combination; uncoupled, the truck alone against the obstacles and the parked trailer. */
   const rejection = (
     next: KinematicState,
@@ -169,7 +187,10 @@ export function createSimulation(
     } else {
       const bodies = bodyFootprints(hitch.truck, jointsOf(next));
       const from = bodyFootprints(hitch.truck, jointsOf(q));
-      hit = contacts(bodies) ?? parkedFor(next).contacts(from)(bodies);
+      // the funnel swings a rigid body about its axle, which the yard has not checked it at
+      const swung =
+        rigid && next.th1 !== q.th1 ? contacts(standingBodies(hitch.params, next)) : null;
+      hit = contacts(bodies) ?? swung ?? parkedFor(next).contacts(from)(bodies);
     }
     return hit === null
       ? null
@@ -178,8 +199,9 @@ export function createSimulation(
 
   /**
    * Coupled as `next` brings the pin onto the eye where the jaw takes it: the drawbar swings about the
-   * turntable onto the jaw, the truck and the trailer's heading stay, and the turntable moves at most one
-   * step's travel along the drawbar. Null where it does not catch, or the coupled rig would be rejected.
+   * turntable onto the jaw, the truck and the trailer's heading stay (rigid: the axle, and the body
+   * turns with the drawbar), and the turntable moves at most one step's travel along the drawbar. Null
+   * where it does not catch, or the coupled rig would be rejected.
    */
   const caught = (next: KinematicState): KinematicState | null => {
     if (hitch === null || parked === null) return null;
@@ -189,7 +211,8 @@ export function createSimulation(
     const at = funnelOffset(j.coupling, next.th0, eye);
     if (at.depth > 0 || at.depth < -V_MAX * DT) return null;
     if (!takes(hitch.jaw, { eyeHeight, jawOpen }, at, next.th0, next.th1)) return null;
-    const joined = { ...next, th1: Math.atan2(j.coupling.y - dolly.y, j.coupling.x - dolly.x) };
+    const th1 = Math.atan2(j.coupling.y - dolly.y, j.coupling.x - dolly.x);
+    const joined = rigid ? { ...next, th1, th2: th1 } : { ...next, th1 };
     return rejection(joined, true) === null ? joined : null;
   };
 
@@ -199,7 +222,8 @@ export function createSimulation(
     const pin = { ...jointsOf(next).coupling, heading: next.th0 };
     const th1 = guided(hitch.params, hitch.jaw, pin, parked.dolly, next.th1);
     if (th1 === null) return null;
-    return th1 === next.th1 ? next : { ...next, th1 };
+    if (th1 === next.th1) return next;
+    return rigid ? { ...next, th1, th2: th1 } : { ...next, th1 };
   };
 
   /** `moved` as the funnel leaves it, and what rejects it: a jam in the funnel, or `rejection`. */

@@ -21,6 +21,29 @@ export const LEVER_PIVOT = { x: 0.065, y: -0.07, z: 0.09 } as const;
 /** The lever's swing toward the mouth while the jaw is open (the drawing's ca. 60°). */
 export const LEVER_SWING = Math.PI / 3;
 
+/**
+ * How far the coupling head swivels about its pin either side of the truck's axis. A render estimate:
+ * the sim's `couplingLimit` estimate for every trailer (80°), where it blocks, so the head follows
+ * the drawbar over the whole reachable range; no source gives the Ringfeder 4040's swivel range.
+ */
+export const COUPLING_SWIVEL_LIMIT = (80 * Math.PI) / 180;
+
+/** The head's yaw against the truck: with the drawbar while coupled, within the swivel range, else centred. */
+export function couplingHeadYaw(coupled: boolean, couplingAngle: number): number {
+  if (!coupled) return 0;
+  return Math.max(-COUPLING_SWIVEL_LIMIT, Math.min(COUPLING_SWIVEL_LIMIT, -couplingAngle));
+}
+
+/** The head's fastest swivel (rad/s): quicker than any drawbar swing, so it only softens the jump where the jaw closes or opens. */
+export const COUPLING_HEAD_SLEW = 8;
+
+/** `yaw` moved toward `target` by at most the slew over `dt` s; no time passed or a negative `dt` (a replay seeking back) lands on it. */
+export function slewHeadYaw(yaw: number, target: number, dt: number): number {
+  if (dt <= 0) return target;
+  const step = COUPLING_HEAD_SLEW * dt;
+  return yaw + Math.max(-step, Math.min(step, target - yaw));
+}
+
 const SLOT_CLEARANCE = 0.005;
 
 /** One value shared by every truck, else the single asset cannot fit them all. */

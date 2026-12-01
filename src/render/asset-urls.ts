@@ -10,9 +10,17 @@ import couplingUrl from './assets/coupling.glb?url';
 import groundUrl from './assets/ground.ktx2?url';
 import hueffermannUrl from './assets/hueffermann-hpa-24-81-l-trailer.glb?url';
 import kroneUrl from './assets/krone-azw-18-trailer.glb?url';
+import avsUrl from './assets/avs-dw-50-de-15-trailer.glb?url';
+import kaeserUrl from './assets/kaeser-m42-thw-trailer.glb?url';
 import manBodyUrl from './assets/man-le-18-280-body.glb?url';
 import manCabUrl from './assets/man-le-18-280-cab.glb?url';
 import manInteriorUrl from './assets/man-le-18-280-interior.glb?url';
+import gkwBodyUrl from './assets/man-tgm-18-290-gkw-body.glb?url';
+import gkwCabUrl from './assets/man-tgm-18-290-gkw-cab.glb?url';
+import gkwInteriorUrl from './assets/man-tgm-18-290-gkw-interior.glb?url';
+import mzgwBodyUrl from './assets/man-tgm-18-290-mzgw-body.glb?url';
+import mzgwCabUrl from './assets/man-tgm-18-290-mzgw-cab.glb?url';
+import mzgwInteriorUrl from './assets/man-tgm-18-290-mzgw-interior.glb?url';
 import paversAlbedoUrl from './assets/pavers-albedo.ktx2?url';
 import paversPackedUrl from './assets/pavers-packed.ktx2?url';
 import skyUrl from './assets/sky.ktx2?url';
@@ -32,13 +40,21 @@ import { QUALITY_FLAGS } from './quality';
 export const ASSET_URLS: Readonly<Record<string, string>> = {
   'arocs-1835-ak-cab': arocsCabUrl,
   'man-le-18-280-cab': manCabUrl,
+  'man-tgm-18-290-gkw-cab': gkwCabUrl,
+  'man-tgm-18-290-mzgw-cab': mzgwCabUrl,
   'arocs-1835-ak-body': arocsBodyUrl,
   'man-le-18-280-body': manBodyUrl,
+  'man-tgm-18-290-gkw-body': gkwBodyUrl,
+  'man-tgm-18-290-mzgw-body': mzgwBodyUrl,
   'hueffermann-hpa-24-81-l-trailer': hueffermannUrl,
   'krone-azw-18-trailer': kroneUrl,
+  'avs-dw-50-de-15-trailer': avsUrl,
+  'kaeser-m42-thw-trailer': kaeserUrl,
   coupling: couplingUrl,
   'arocs-1835-ak-interior': arocsInteriorUrl,
   'man-le-18-280-interior': manInteriorUrl,
+  'man-tgm-18-290-gkw-interior': gkwInteriorUrl,
+  'man-tgm-18-290-mzgw-interior': mzgwInteriorUrl,
   'yard-kit': kitUrl,
   'yard-kit-atlas-a': atlasAUrl,
   'yard-kit-atlas-b': atlasBUrl,

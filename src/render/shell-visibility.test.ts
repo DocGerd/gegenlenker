@@ -28,7 +28,7 @@ import {
   vehicleCentre,
 } from './chase-camera';
 import { placePose } from './coords';
-import { parseShell, parseTrailerShell, type ShellKind } from './glb-shells';
+import { isTurntableShell, parseAnyTrailerShell, parseShell, type ShellKind } from './glb-shells';
 import {
   CLASS_II_LEFT,
   CLASS_II_RIGHT,
@@ -58,7 +58,7 @@ const read = async (id: TruckId, kind: ShellKind): Promise<Mesh> =>
 
 const readTrailer = async (id: TrailerId) => {
   const bytes = readFileSync(join(import.meta.dirname, `assets/${id}-trailer.glb`));
-  return parseTrailerShell(
+  return parseAnyTrailerShell(
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
   );
 };
@@ -71,6 +71,8 @@ const readTrailer = async (id: TrailerId) => {
 const BODY_FLOOR: Record<TruckId, number> = {
   'man-le-18-280': 0.12,
   'arocs-1835-ak': 0.045,
+  'man-tgm-18-290-gkw': 0.1,
+  'man-tgm-18-290-mzgw': 0.1,
 };
 
 const STRAIGHT: Pose2 = { x: 0, y: 0, heading: 0 };
@@ -157,8 +159,17 @@ describe.each(TRUCK_IDS)('mirror frustums on the straight pose: %s', (id) => {
   });
 });
 
-/** Share of the trailer shell's surface each mirror frames at the straight pose, set well below the measured share of every pairing. */
-const TRAILER_FLOOR = 0.1;
+/**
+ * Share of the trailer shell's surface each mirror frames at the straight pose, per trailer, set well
+ * below the measured share of every pairing. The narrow Kaeser sits mostly between the two mirrors'
+ * fields, as a real one does; a shell 0.5 m off centre still falls below its floor.
+ */
+const TRAILER_FLOOR: Record<TrailerId, number> = {
+  'krone-azw-18': 0.1,
+  'hueffermann-hpa-24-81-l': 0.1,
+  'avs-dw-50-de-15': 0.1,
+  'kaeser-m42-thw': 0.03,
+};
 /** Share of the trailer shell's surface the two mirrors frame together while it is articulated. */
 const ARTICULATED_FLOOR = 0.4;
 /** The dolly sits low and far back; its floor is for the mirror on the side the drawbar swings to. */
@@ -185,8 +196,8 @@ describe.each(TRUCK_IDS.flatMap((t) => TRAILER_IDS.map((r) => [t, r] as const)))
       const { trailer: shell } = await readTrailer(trailer);
       const at = poses(truck, trailer, { x: 0, y: 0, th0: 0, th1: 0, th2: 0 });
       const seen = areaInMirrors(shell.mesh, truck, LANDSCAPE, at.trailer);
-      expect(seen.left).toBeGreaterThan(TRAILER_FLOOR);
-      expect(seen.right).toBeGreaterThan(TRAILER_FLOOR);
+      expect(seen.left).toBeGreaterThan(TRAILER_FLOOR[trailer]);
+      expect(seen.right).toBeGreaterThan(TRAILER_FLOOR[trailer]);
     });
 
     it.each([-1, 1])('frame the trailer shell when articulated (%i)', async (sign) => {
@@ -196,12 +207,18 @@ describe.each(TRUCK_IDS.flatMap((t) => TRAILER_IDS.map((r) => [t, r] as const)))
       expect(seen.left + seen.right).toBeGreaterThan(ARTICULATED_FLOOR);
     });
 
-    it.each([-1, 1])('frame the dolly at a coupling angle of 25° (%i)', async (sign) => {
-      const { dolly } = await readTrailer(trailer);
-      const at = poses(truck, trailer, articulated(sign));
-      const seen = areaInMirrors(dolly.mesh, truck, LANDSCAPE, at.dolly);
-      expect(sign < 0 ? seen.right : seen.left).toBeGreaterThan(DOLLY_FLOOR);
-    });
+    // a rigid trailer's drawbar is part of its body shell
+    it.skipIf(trailerById(trailer).joint === 'rigid').each([-1, 1])(
+      'frame the dolly at a coupling angle of 25° (%i)',
+      async (sign) => {
+        const shell = await readTrailer(trailer);
+        if (!isTurntableShell(shell)) throw new Error('a turntable shell expected');
+        const { dolly } = shell;
+        const at = poses(truck, trailer, articulated(sign));
+        const seen = areaInMirrors(dolly.mesh, truck, LANDSCAPE, at.dolly);
+        expect(sign < 0 ? seen.right : seen.left).toBeGreaterThan(DOLLY_FLOOR);
+      },
+    );
   },
 );
 

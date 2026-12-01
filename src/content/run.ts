@@ -1,6 +1,6 @@
-import type { ExerciseDefinition } from '../contracts/exercise';
+import type { ExerciseDefinition, StartArticulation } from '../contracts/exercise';
 import type { ResolvedLayout } from '../contracts/layout';
-import type { ContactQuery, StartState } from '../contracts/sim';
+import type { ContactQuery, ParkedTrailer, StartState } from '../contracts/sim';
 import {
   hasTrailer,
   type RigParams,
@@ -31,6 +31,20 @@ export type ResolvedRun = {
   readonly fingerprint: string;
 };
 
+/**
+ * A rigid trailer has no turntable: its body stands in line with the drawbar, so an exercise's turntable
+ * bend starts at the coupling, and its parked body is not swung off the drawbar. Turntable trailers
+ * start as the exercise has it.
+ */
+export function startBend(trailer: TrailerSpec, bend: StartArticulation): StartArticulation {
+  return trailer.joint === 'rigid'
+    ? { coupling: bend.coupling + bend.turntable, turntable: 0 }
+    : bend;
+}
+
+export const parkedAs = (trailer: TrailerSpec, parked: ParkedTrailer): ParkedTrailer =>
+  trailer.joint === 'rigid' ? { ...parked, turntable: 0 } : parked;
+
 /** The single place that turns a run's ids into what drive, replay and storage simulate and hash. */
 export function resolveRun(ids: RunIds): ResolvedRun {
   const truck = truckById(ids.truckId);
@@ -39,7 +53,9 @@ export function resolveRun(ids: RunIds): ResolvedRun {
   const exercise = ids.exerciseId === null ? null : exerciseById(ids.exerciseId);
   const layout = resolveLayout(layouts[ids.layoutId], exercise);
   const pose = exercise?.start ?? layouts[ids.layoutId].start;
-  const bend = trailer === null ? undefined : exercise?.startArticulation;
+  const articulation = trailer === null ? undefined : exercise?.startArticulation;
+  const bend =
+    trailer === null || articulation === undefined ? undefined : startBend(trailer, articulation);
   const parked = exercise?.parkedTrailer;
   if (parked !== undefined && trailer === null) throw new Error('a coupling run has a trailer');
   const jaw =
@@ -49,14 +65,14 @@ export function resolveRun(ids: RunIds): ResolvedRun {
       ? { truck: pose }
       : { truck: pose, couplingAngle: bend.coupling, turntableAngle: bend.turntable };
   const procedure = exercise?.procedure;
-  if (parked !== undefined && jaw !== undefined) {
+  if (parked !== undefined && trailer !== null && jaw !== undefined) {
     start = {
       ...start,
       parked:
         procedure === undefined
-          ? { trailer: parked, jaw }
+          ? { trailer: parkedAs(trailer, parked), jaw }
           : {
-              trailer: { ...parked, eyeHeight: jaw.height - procedure.eyeLow },
+              trailer: { ...parkedAs(trailer, parked), eyeHeight: jaw.height - procedure.eyeLow },
               jaw,
               jawOpen: false,
             },

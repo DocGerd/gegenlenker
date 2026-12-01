@@ -1,5 +1,5 @@
 import type { BodyFootprint, BodyId, Obb, SimSnapshot, Vec2 } from '../contracts/sim';
-import { hasTrailer, type RigParams } from '../contracts/vehicle';
+import { hasTrailer, hasTurntable, type RigParams } from '../contracts/vehicle';
 import { DRAWBAR_WIDTH } from './constants';
 
 /** Box from `front` to `rear` along `heading`. */
@@ -18,7 +18,7 @@ const along = (from: Vec2, length: number, heading: number): Vec2 => ({
   y: from.y + length * Math.sin(heading),
 });
 
-/** Solo: the truck's footprint only. */
+/** Solo: the truck's footprint only. A housing between its wheels adds a second trailer box across its mudguards. */
 export function bodyFootprints(
   params: RigParams,
   s: Pick<SimSnapshot, 'truck' | 'coupling' | 'dolly' | 'trailer'>,
@@ -35,17 +35,37 @@ export function bodyFootprints(
     ),
   );
   if (!hasTrailer(params)) return [truckBox];
+  const bodyFront = along(dolly, params.trailerFrontOverhang, trailer.heading);
+  const housing = params.trailerHousing;
   return [
     truckBox,
-    footprint('drawbar', span(coupling, dolly, dolly.heading, DRAWBAR_WIDTH)),
+    // rigid: the A-frame ends at the body front, not at the axle under the body
+    footprint(
+      'drawbar',
+      span(coupling, hasTurntable(params) ? dolly : bodyFront, dolly.heading, DRAWBAR_WIDTH),
+    ),
     footprint(
       'trailer',
       span(
-        along(dolly, params.trailerFrontOverhang, trailer.heading),
+        bodyFront,
         along(trailer, -params.trailerRearOverhang, trailer.heading),
         trailer.heading,
-        params.trailerWidth,
+        housing?.width ?? params.trailerWidth,
       ),
     ),
+    // after the body, which stays the first trailer box: the mudguards across the effective axle
+    ...(housing === undefined
+      ? []
+      : [
+          footprint(
+            'trailer',
+            span(
+              along(trailer, housing.guardLength / 2, trailer.heading),
+              along(trailer, -housing.guardLength / 2, trailer.heading),
+              trailer.heading,
+              params.trailerWidth,
+            ),
+          ),
+        ]),
   ];
 }

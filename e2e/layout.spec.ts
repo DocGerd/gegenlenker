@@ -207,7 +207,8 @@ async function hudReady(
     insets = NO_INSETS,
     exact = true,
     mirrorsOnly = false,
-  }: { insets?: Insets; exact?: boolean; mirrorsOnly?: boolean } = {},
+    gaugeCount = 2,
+  }: { insets?: Insets; exact?: boolean; mirrorsOnly?: boolean; gaugeCount?: 1 | 2 } = {},
 ): Promise<void> {
   const shown = () => page.locator('.hud-mirror:not([hidden])').count();
   const mode = mirrorsOnly ? 'mirrors' : 'drive';
@@ -217,7 +218,7 @@ async function hudReady(
       .toBe(0);
   else await expect.poll(shown).toBeGreaterThanOrEqual(2);
   const gauges = page.locator('.hud-gauge');
-  await expect(gauges).toHaveCount(2);
+  await expect(gauges).toHaveCount(gaugeCount);
   // The gauges belong to the top-down pane, which a mirror-only drive does not have.
   for (const gauge of [gauges.first(), gauges.last()]) {
     if (mirrorsOnly) await expect(gauge).toBeHidden();
@@ -921,11 +922,12 @@ async function startFrozenReverse(
   page: Page,
   messages: Messages,
   id: ExerciseId = 'straight-reverse',
+  gaugeCount: 1 | 2 = 2,
 ): Promise<void> {
   await freezeClock(page);
   await page.goto('./');
   await startExercise(page, messages, id);
-  await hudReady(page);
+  await hudReady(page, { gaugeCount });
   await stepFrozen(page);
 }
 
@@ -1591,6 +1593,49 @@ for (const { locale, messages } of locales) {
   }
 }
 
+// A rigid trailer has the coupling gauge alone (`data-single`): the short, the widest and the portrait
+// panel rows; the short one also loads the Kaeser's shell in the app.
+const rigidSizes: readonly Size[] = [
+  { width: 800, height: 585 },
+  { width: 1366, height: 768 },
+  { width: 620, height: 774 },
+];
+const rigidCases = [
+  ...rigidSizes.map((size) => ({ trailerId: 'avs-dw-50-de-15', size })),
+  { trailerId: 'kaeser-m42-thw', size: { width: 800, height: 585 } },
+] as const;
+
+for (const { locale, messages } of locales) {
+  for (const { trailerId, size } of rigidCases) {
+    test(`the layout holds with the ${trailerId} at ${locale} ${size.width}x${size.height}`, async ({
+      browser,
+    }) => {
+      test.slow();
+      const context = await browser.newContext({ locale, viewport: size });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript(
+          ({ key, trailerId }) => {
+            localStorage.setItem(key, JSON.stringify({ version: 1, trailerId }));
+          },
+          { key: SETTINGS_KEY, trailerId },
+        );
+        await startFrozenReverse(page, messages, 'straight-reverse', 1);
+        await expect(page.locator('.hud-gauges')).toHaveAttribute('data-single', '');
+        await expectMirrorsClearControls(page, size);
+        await expectToolbarClear(page);
+        await expectMessagesClear(page, messages.blockedTurntable, messages.goalInside);
+        // the outside view, which the counters check reads
+        await expectPaneToolClear(page);
+        await expectCountersInPane(page);
+        await expectDividerClears(page, size);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}
+
 // The brief's fold changes the panels' height, so the divider shows or hides and the free camera button follows.
 for (const id of ['straight-reverse', 'coupling'] as const) {
   test(`folding and unfolding the brief keeps the free camera button clear of the divider with the ${id} card`, async ({
@@ -2195,10 +2240,30 @@ const laptops: { size: Size; locale: string; messages: typeof en | typeof de }[]
     { width: 1512, height: 788 },
     { width: 1280, height: 585 },
     { width: 1280, height: 739 },
-    { width: 1280, height: 740 },
   ].flatMap((size) => locales.map((l) => ({ size, ...l }))),
   { size: { width: 1440, height: 739 }, locale: 'de-DE', messages: de },
 ];
+
+// From 740 px the legend opens to the full list, whose look-around row leaves class IV no room at 1280 wide.
+for (const { locale, messages } of locales) {
+  test(`class IV gives way to the full key legend with its look-around row at ${locale} 1280x740`, async ({
+    browser,
+  }) => {
+    test.slow();
+    const size = { width: 1280, height: 740 };
+    const context = await browser.newContext({ locale, viewport: size });
+    try {
+      const page = await context.newPage();
+      await startFrozenReverse(page, messages);
+      await expect(page.locator('.hud-legend')).toContainText(messages.lookAround);
+      await expect(page.locator('[data-hud^="wide"]:not([hidden])')).toHaveCount(0);
+      await expectMirrorsClearControls(page, size);
+      await expectMessagesClear(page, messages.blockedTurntable, messages.goalInside);
+    } finally {
+      await context.close();
+    }
+  });
+}
 
 for (const { size, locale, messages } of laptops) {
   test(`the class IV mirrors show beside the key legend at ${locale} ${size.width}x${size.height}`, async ({
@@ -2222,7 +2287,7 @@ for (const { size, locale, messages } of laptops) {
   });
 }
 
-// Look-around is offered on High only, so its legend row is one line taller there than at the default preset.
+// The same legend on High, which also offers look-around.
 for (const { size, locale, messages } of [
   { size: { width: 1440, height: 739 }, locale: 'de-DE', messages: de },
   { size: { width: 1536, height: 729 }, locale: 'en-US', messages: en },

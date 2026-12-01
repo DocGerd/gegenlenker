@@ -8,7 +8,7 @@ import { interiorShellParams } from '../../src/render/interior-dims';
 import { bodyLampParams, cabLampParams, trailerLampParams } from '../../src/render/lamp-layout';
 import { TRUCK_LOOKS } from '../../src/render/livery';
 import { cabMirrorParams } from '../../src/render/mirror-fields';
-import { trailerShellParams } from '../../src/render/trailer-dims';
+import { rigidShellParams, trailerShellParams } from '../../src/render/trailer-dims';
 import { trailerById, truckById } from '../../src/vehicles/registry';
 import { yardKitParams } from './kit-params';
 import { canonicalJson, fileSha256, type Json, ROOT, sha256 } from '../assets/provenance';
@@ -94,10 +94,13 @@ export const ASSETS: readonly Asset[] = [
     asset(id, 'interior', () => interiorShellParams(truckById(id))),
   ]),
   ...TRAILER_IDS.map((id) =>
-    asset(id, 'trailer', () => ({
-      ...trailerShellParams(trailerById(id)),
-      ...trailerLampParams(trailerById(id)),
-    })),
+    asset(id, 'trailer', () => {
+      const spec = trailerById(id);
+      return {
+        ...(spec.joint === 'rigid' ? rigidShellParams(spec) : trailerShellParams(spec)),
+        ...trailerLampParams(spec),
+      };
+    }),
   ),
   {
     key: 'coupling',

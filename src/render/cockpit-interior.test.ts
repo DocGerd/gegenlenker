@@ -50,12 +50,9 @@ import {
   headerEdge,
   type FlatInterior,
   interiorLayout,
-  LIP,
-  lipTop,
   MIN_PILLAR_WIDTH,
   MIRROR_GAP,
   pillarSpans,
-  placeInEye,
   VISOR,
   visorLeft,
 } from './cockpit-interior';
@@ -150,7 +147,7 @@ function shootWith<I extends CockpitInterior>(
   const turn = interior.looksAround === true ? head : HEAD_REST;
   placeCockpitCamera(camera, pose, truckAnchors(spec).eye, cockpit, turn);
   scene.updateMatrixWorld();
-  interior.place({ camera, heading, cockpit, mirrorLeft, mirrorRight });
+  interior.place({ camera, heading, steer: 0, cockpit, mirrorLeft, mirrorRight });
   const wide = wideLeft === null || wideRight === null ? null : ([wideLeft, wideRight] as const);
   return { camera, interior, cockpit, left: mirrorLeft, right: mirrorRight, front, wide, close };
 }
@@ -238,17 +235,19 @@ function hitsAlong(
 
 /**
  * A ray test for the sweeps below, which cast thousands of rays at the same few parts and mostly
- * expect none to hit: each part's triangles are cached per geometry in groups of `CHUNK` triangles
- * (a solid is contiguous, so a group is compact) with a box each, and a ray works in each part's own
- * frame, so it skips whole groups. Same culling as `Mesh.raycast`; unlike `hits` it names each part
- * once, nearest not first.
+ * expect none to hit: each part's triangles are cached per geometry under a box tree split at the
+ * median centroid down to `LEAF` triangles, and a ray works in each part's own frame, so it skips
+ * whole branches. Same culling as `Mesh.raycast`; unlike `hits` it names each part once, nearest not
+ * first.
  */
-const CHUNK = 8;
-type Soup = {
-  readonly vertices: readonly Vector3[];
+const LEAF = 8;
+type Node = {
   readonly box: Box3;
-  readonly chunks: readonly { readonly box: Box3; readonly from: number; readonly to: number }[];
+  readonly from: number;
+  readonly to: number;
+  readonly kids: readonly Node[];
 };
+type Soup = { readonly vertices: readonly Vector3[]; readonly root: Node };
 const soups = new WeakMap<BufferGeometry, Soup>();
 
 const soupOf = (geometry: BufferGeometry): Soup => {
@@ -257,19 +256,48 @@ const soupOf = (geometry: BufferGeometry): Soup => {
   const position = geometry.getAttribute('position');
   const index = geometry.getIndex();
   const count = index?.count ?? position.count;
+  const list: Vector3[][] = [];
+  for (let i = 0; i < count; i += 3) {
+    list.push(
+      [0, 1, 2].map((k) =>
+        new Vector3().fromBufferAttribute(position, index ? index.getX(i + k) : i + k),
+      ),
+    );
+  }
   const vertices: Vector3[] = [];
-  for (let i = 0; i < count; i++) {
-    vertices.push(new Vector3().fromBufferAttribute(position, index ? index.getX(i) : i));
-  }
-  const chunks = [];
-  for (let from = 0; from < count; from += 3 * CHUNK) {
-    const to = Math.min(from + 3 * CHUNK, count);
-    chunks.push({ box: new Box3().setFromPoints(vertices.slice(from, to)), from, to });
-  }
-  const soup = { vertices, box: new Box3().setFromPoints(vertices), chunks };
+  const centre = (t: readonly Vector3[]): Vector3 =>
+    (t[0] as Vector3)
+      .clone()
+      .add(t[1] as Vector3)
+      .add(t[2] as Vector3);
+  const build = (part: Vector3[][]): Node => {
+    const from = vertices.length;
+    const box = new Box3().setFromPoints(part.flat());
+    if (part.length <= LEAF) {
+      for (const t of part) vertices.push(...t);
+      return { box, from, to: vertices.length, kids: [] };
+    }
+    const size = new Box3().setFromPoints(part.map(centre)).getSize(new Vector3());
+    const axis = size.x >= size.y && size.x >= size.z ? 'x' : size.y >= size.z ? 'y' : 'z';
+    const sorted = part
+      .map((t) => ({ t, at: centre(t)[axis] }))
+      .sort((a, b) => a.at - b.at)
+      .map(({ t }) => t);
+    const half = sorted.length >> 1;
+    const kids = [build(sorted.slice(0, half)), build(sorted.slice(half))];
+    return { box, from, to: vertices.length, kids };
+  };
+  const soup = { vertices, root: build(list) };
   soups.set(geometry, soup);
   return soup;
 };
+
+/** Whether `leaf` holds for a leaf's vertex range that the ray's boxes lead to. */
+const walk = (ray: Ray, node: Node, leaf: (from: number, to: number) => boolean): boolean =>
+  ray.intersectsBox(node.box) &&
+  (node.kids.length === 0
+    ? leaf(node.from, node.to)
+    : node.kids.some((kid) => walk(ray, kid, leaf)));
 
 type Sight = {
   readonly name: string;
@@ -297,10 +325,8 @@ function crossing(camera: PerspectiveCamera, meshes: readonly Mesh[]) {
     const names: string[] = [];
     for (const { name, soup, inverse, side } of sights) {
       local.set(origin, direction).applyMatrix4(inverse);
-      if (!local.intersectsBox(soup.box)) continue;
       const { vertices } = soup;
-      const found = soup.chunks.some(({ box, from, to }) => {
-        if (!local.intersectsBox(box)) return false;
+      const found = walk(local, soup.root, (from, to) => {
         for (let i = from; i < to; i += 3) {
           const [a, b, c] = [vertices[i], vertices[i + 1], vertices[i + 2]] as [
             Vector3,
@@ -446,9 +472,9 @@ const CASES = ROUTES.flatMap((route) =>
 describe.each(CASES)(
   'cockpit interior seam: $label',
   ({ make, dash, mayCoverMirror, underMirror, presets, spec }) => {
-    const build = (flags: QualityFlags) => {
+    const build = (flags: QualityFlags, mode: LightingMode = 'day') => {
       const interior = make(spec, palette);
-      interior.setLook(lookFor(flags, 'day'));
+      interior.setLook(lookFor(flags, mode));
       return interior;
     };
     const shootRoute = (
@@ -521,38 +547,12 @@ describe.each(CASES)(
       }
     });
 
-    it('draws and lights nothing on the Low preset, and something on the others', () => {
-      expect(shown(build(QUALITY_FLAGS.low))).toEqual([]);
+    it('draws and lights nothing on the Low preset, by day or night, and something on the others', () => {
+      for (const mode of ['day', 'night'] as const) {
+        expect(shown(build(QUALITY_FLAGS.low, mode)), mode).toEqual([]);
+      }
       for (const preset of presets) {
         expect(drawn(build(QUALITY_FLAGS[preset])).length, preset).toBeGreaterThan(0);
-      }
-    });
-
-    it('draws the binnacle lip at night only, and nothing at all on Low', () => {
-      for (const preset of presets) {
-        const names = (mode: LightingMode): string[] => {
-          const interior = make(spec, palette);
-          interior.setLook(lookFor(QUALITY_FLAGS[preset], mode));
-          return drawn(interior).map((o) => o.name);
-        };
-        expect(names('day'), preset).not.toContain('binnacle-lip');
-        expect(names('night'), preset).toContain('binnacle-lip');
-      }
-      const low = make(spec, palette);
-      low.setLook(lookFor(QUALITY_FLAGS.low, 'night'));
-      expect(shown(low)).toEqual([]);
-    });
-
-    it('puts the lip on the hump straight ahead, below the sight cone', () => {
-      const { camera, interior } = shootRoute(1280, 720, 0.7, 'night');
-      const parts = drawn(interior);
-      for (const x of [-LIP.halfWidth, -0.05, 0, 0.05, LIP.halfWidth]) {
-        expect(hits(camera, parts, x, lipTop(x) - LIP.thickness / 2), `x=${x}`).toContain(
-          'binnacle-lip',
-        );
-        expect(hits(camera, parts, x, lipTop(x) + 0.01), `x=${x} above`).not.toContain(
-          'binnacle-lip',
-        );
       }
     });
 
@@ -609,9 +609,9 @@ describe.each(CASES)(
         const y = bandTopNdc() + 0.02;
         for (const [w, h] of windows) {
           const { camera, interior } = shootRoute(w, h);
-          const parts = drawn(interior);
+          const at = crossingAt(camera, drawn(interior));
           for (let x = -1; x <= 1; x += 0.125) {
-            const names = hits(camera, parts, x, y);
+            const names = at(x, y);
             expect(
               names.some((name) => dash.includes(name)),
               `${w}x${h} x=${x}: ${names.join(', ') || 'no hit'}`,
@@ -640,7 +640,7 @@ describe.each(CASES)(
           if (shot.wide !== null) wides++;
           if (shot.close !== null) closes++;
           const { camera, interior, cockpit } = shot;
-          const parts = drawn(interior);
+          const at = crossingAt(camera, drawn(interior));
           for (const rect of rectsOf(shot)) {
             const [x, y] = rectToNdc(cockpit, rect, 0.5, 0.5);
             // class V is drawn over the headliner: it lies under the route's own cover, nowhere else
@@ -650,7 +650,7 @@ describe.each(CASES)(
             )
               continue;
             expect(
-              hits(camera, parts, x, y).filter((name) => !underMirror.includes(name)),
+              at(x, y).filter((name) => !underMirror.includes(name)),
               `${w}x${h}`,
             ).toEqual([]);
           }
@@ -699,13 +699,13 @@ describe.each(CASES)(
       it('keeps every part off the lower three quarters of each class II mirror rect', () => {
         for (const [w, h] of [...windows, ...tight]) {
           const { camera, interior, cockpit, left, right } = shootRoute(w, h);
-          const parts = drawn(interior);
+          const at = crossingAt(camera, drawn(interior));
           for (const rect of [left, right]) {
             // just inside: the header's edge is a chord polyline, a hair below its curve
             for (const u of [0, 0.5, 1]) {
               const [x, y] = rectToNdc(cockpit, rect, u, 0.26);
               expect(
-                hits(camera, parts, x, y).filter((name) => !underMirror.includes(name)),
+                at(x, y).filter((name) => !underMirror.includes(name)),
                 `${w}x${h} u=${u}`,
               ).toEqual([]);
             }
@@ -905,23 +905,6 @@ describe.each(trucks)('cockpit interior from the left seat of $id', (spec) => {
   });
 });
 
-describe('the flat overlay binnacle lip', () => {
-  const windows = [...REQUIRED, [360, 844], [1920, 360], [390, 844], [844, 390]] as const;
-
-  it.each(trucks)('stays on the hump, whatever the dash shift of the window: $id', (spec) => {
-    for (const [w, h] of windows) {
-      const { camera, interior } = shoot(w, h, 0.7, null, spec);
-      for (const x of [-LIP.halfWidth, 0, LIP.halfWidth]) {
-        const edge = lipTop(x) + LIP.gap;
-        expect(hits(camera, interior.meshes, x, edge - 0.002), `${w}x${h} x=${x}`).toContain(
-          'frame',
-        );
-        expect(hits(camera, interior.meshes, x, edge + 0.002), `${w}x${h} x=${x}`).toEqual([]);
-      }
-    }
-  });
-});
-
 describe('edgeShift', () => {
   const fov = COCKPIT_FOV;
 
@@ -1022,13 +1005,16 @@ describe.each(trucks)('glb interior steering wheel of $id', (spec) => {
   };
   const rim = (shot: Shot<GlbInterior>): Mesh[] =>
     drawn(shot.interior).filter((m) => m.name === 'wheel');
+  /** The turning wheel and the column and stalks that stand still. */
+  const wheelParts = (shot: Shot<GlbInterior>): Mesh[] =>
+    drawn(shot.interior).filter((m) => m.name.startsWith('wheel'));
   const cone = MathUtils.degToRad(CLEAR_CONE_DEG);
 
   it('stays out of the sight cone and the lines of sight to each mirror rect', () => {
     for (const [w, h] of windows) {
       const shot = shootGlb(w, h);
-      const wheel = rim(shot);
-      expect(wheel).toHaveLength(1);
+      const wheel = wheelParts(shot);
+      expect(wheel).toHaveLength(2);
       for (let az = -cone; az <= cone + 1e-9; az += cone / 6) {
         for (let el = -cone; el <= cone + 1e-9; el += cone / 6) {
           expect(hitsAlong(shot.camera, wheel, az, el), `${w}x${h} cone`).toEqual([]);
@@ -1124,26 +1110,11 @@ describe.each(trucks)('glb interior of $id with the head turned', (spec) => {
     expect(interior.looksAround).toBe(true);
   });
 
-  it('puts the lip where the eye-locked overlay does with the head forward', () => {
-    for (const [w, h] of REQUIRED) {
-      const { camera, interior } = shootGlb(w, h, HEAD_REST);
-      const lip = drawn(interior).find((m) => m.name === 'binnacle-lip');
-      if (lip === undefined) throw new Error('no lip');
-      const locked = new Group();
-      placeInEye(locked, camera);
-      locked.updateMatrixWorld();
-      lip.matrixWorld.toArray().forEach((v, i) => {
-        expect(v, `${w}x${h} [${i}]`).toBeCloseTo(locked.matrixWorld.toArray()[i] as number, 9);
-      });
-    }
-  });
-
-  it.each(LOOKS)('stays put in the cab, lip included, while the head turns %o', (head) => {
+  it.each(LOOKS)('stays put in the cab while the head turns %o', (head) => {
     const forward = shootGlb(1280, 720, HEAD_REST);
     const turned = shootGlb(1280, 720, head);
     expect(turned.camera.matrixWorld.toArray()).not.toEqual(forward.camera.matrixWorld.toArray());
     const rest = matrices(forward.interior);
-    expect(rest.has('binnacle-lip')).toBe(true);
     const now = matrices(turned.interior);
     expect([...now.keys()]).toEqual([...rest.keys()]);
     for (const [name, matrix] of rest) expect(now.get(name), name).toEqual(matrix);

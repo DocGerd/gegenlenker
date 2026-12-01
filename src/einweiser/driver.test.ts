@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { SIGNALLING_MODES, type SignallingMode, type SignId } from '../contracts/einweiser';
-import type { Pose2, SimSnapshot, Vec2 } from '../contracts/sim';
-import { hasTrailer } from '../contracts/vehicle';
+import type { ContactQuery, Pose2, SimSnapshot, Vec2 } from '../contracts/sim';
+import { hasTurntable } from '../contracts/vehicle';
 import { wrapAngle } from '../sim/angle';
 import { BRAKE_DECEL, DECEL, DT, V_MAX } from '../sim/constants';
+import { rk4 } from '../sim/kinematics';
 import { createSimulation } from '../sim/simulation';
 import { mirrorMounts } from '../vehicles/mirrors';
 import { trailers, trucks } from '../vehicles/registry';
-import { resolveCoupling } from '../vehicles/resolve';
+import { resolveCombination, resolveCoupling } from '../vehicles/resolve';
+import { RIGID_KINDS, rigidParams } from '../vehicles/rigid-fixture';
 import {
   CREEP_LEVER,
   createDriver,
   createPilot,
+  reverseGains,
+  reverseModel,
   type DriverStep,
   type Refusal,
   signalledWheel,
@@ -19,9 +23,10 @@ import {
 } from './driver';
 import { sightGeometry } from './sight';
 import { CROSSWISE_HALF_ANGLE, stoppingDistance } from './signs';
-import { keysToward } from './gate-harness';
+import { articulation, keysToward, trailerYaw } from './gate-harness';
 import { startWalker, walkStep, type Walker } from './walk';
 
+const noContacts: ContactQuery = () => null;
 const rigs = trucks.flatMap((truck) =>
   [...trailers, null].map((trailer) => ({
     truck,
@@ -31,8 +36,18 @@ const rigs = trucks.flatMap((truck) =>
 );
 const CREEP = CREEP_LEVER * V_MAX;
 const STEP_CAP = 60 * 60;
-/** Metres the truck travels into the curve before `turned` measures: the Krone rigs lose sight of him past about 5 m at the rear. */
+/**
+ * Metres the truck travels into the curve before `turned` measures: the Krone rigs lose sight of him
+ * past about 5 m at the rear, the short rigid AVS, whose rear swings faster, past about 4 m.
+ */
 const CURVE_RUN = { rear: 5, front: 4 };
+const RIGID_REAR_RUN = 3.5;
+/**
+ * How far (m) the rear end must move to his right by then. The Kaeser's trailer turns as far as the
+ * AVS's, but its shorter rear overhang moves the rear end less; a Links sign still moves it the other way.
+ */
+const REAR_SHIFT = (trailer: (typeof trailers)[number] | null): number =>
+  trailer?.id === 'kaeser-m42-thw' ? 0.15 : 0.25;
 /** The full Rechts curve (m of truck travel) a guide who walks with the rear end must hold sight through. */
 const LONG_CURVE_RUN = 8;
 /** How far (m) beyond his start, out to the left, he walks to: the Krone rigs lose sight of a guide who stays inboard of it (#601). */
@@ -95,7 +110,7 @@ describe.each(rigs)('signs for $name', ({ truck, trailer }) => {
       truck,
       trailer,
       (now) => ({ sign: 'herkommen', pose: behind(now) }),
-      (now) => now.trailerRear.x < -(hasTrailer(params) ? params.trailerWheelbase : 0) - 8,
+      (now) => now.trailerRear.x < -(hasTurntable(params) ? params.trailerWheelbase : 0) - 8,
     );
     expect(steps.map((d) => d.reading.kind)).not.toContain('unclear');
     expect(s.control.gear).toBe('R');
@@ -131,7 +146,10 @@ describe.each(rigs)('signs for $name', ({ truck, trailer }) => {
         }
         return { sign: mark.from === null ? 'herkommen' : sign, pose: place(now) };
       },
-      (now) => mark.from !== null && Math.abs(now.truck.x - mark.from.x) > CURVE_RUN[lead],
+      (now) =>
+        mark.from !== null &&
+        Math.abs(now.truck.x - mark.from.x) >
+          (lead === 'rear' && trailer?.joint === 'rigid' ? RIGID_REAR_RUN : CURVE_RUN[lead]),
     );
     const kinds = steps.map((d) => d.reading.kind);
     expect(kinds).not.toContain('lost');
@@ -151,7 +169,9 @@ describe.each(rigs)('signs for $name', ({ truck, trailer }) => {
       y: Math.sin(from.pose.heading - Math.PI / 2),
     };
     expect(right.y).toBeLessThan(-0.9);
-    expect((end.x - from.end.x) * right.x + (end.y - from.end.y) * right.y).toBeGreaterThan(0.25);
+    expect((end.x - from.end.x) * right.x + (end.y - from.end.y) * right.y).toBeGreaterThan(
+      REAR_SHIFT(trailer),
+    );
     expect(jackknifes).toBe(0);
   });
 
@@ -493,8 +513,12 @@ describe.each(pairs)(
 
 describe.each(pairs)('coupling for $truck.id with $trailer.id', ({ truck, trailer }) => {
   const g = sightGeometry(truck, trailer);
-  // the parked trailer stands kinked at its turntable: coupled, the reverse law would steer against that
-  const parked = { eye: { x: 0, y: 0 }, heading: 0, turntable: 20 * DEG };
+  // the parked trailer stands kinked at its turntable (a rigid one cannot): coupled, the reverse law would steer against that
+  const parked = {
+    eye: { x: 0, y: 0 },
+    heading: 0,
+    turntable: trailer.joint === 'rigid' ? 0 : 20 * DEG,
+  };
   const jaw = resolveCoupling(truck, trailer);
 
   it.each(SIGNALLING_MODES)(
@@ -532,3 +556,139 @@ describe.each(pairs)('coupling for $truck.id with $trailer.id', ({ truck, traile
     },
   );
 });
+
+type Square = readonly (readonly number[])[];
+const multiply = (a: Square, b: Square): number[][] =>
+  a.map((row) => row.map((_, j) => row.reduce((sum, x, k) => sum + x * (b[k]?.[j] ?? 0), 0)));
+/** The growth rate of `m`'s powers, which is its spectral radius in the limit. */
+function spectralRadius(m: Square): number {
+  const n = 4096;
+  let power: number[][] = m.map((row) => [...row]);
+  let squared = 1;
+  while (squared < n) {
+    power = multiply(power, power);
+    squared *= 2;
+  }
+  const size = Math.max(...power.flatMap((row) => row.map(Math.abs)));
+  return size ** (1 / squared);
+}
+
+describe('rigid reverse control', () => {
+  const rigid = trucks.flatMap((truck) =>
+    RIGID_KINDS.map((kind) => ({
+      name: `${truck.id} + ${kind}`,
+      p: rigidParams(truck, kind),
+    })),
+  );
+  const turntable = trucks.flatMap((truck) =>
+    trailers.map((trailer) => ({
+      name: `${truck.id} + ${trailer.id}`,
+      p: resolveCombination(truck, trailer),
+    })),
+  );
+
+  describe.each([...rigid, ...turntable])('$name', ({ p }) => {
+    it('stabilises the reversing articulation: the closed loop of the reverse gains decays', () => {
+      const { A, B } = reverseModel(p);
+      const K = reverseGains(p);
+      expect(K).toHaveLength(A.length);
+      const closed = A.map((row, i) => row.map((x, j) => x - (B[i] ?? 0) * (K[j] ?? 0)));
+      expect(spectralRadius(closed)).toBeLessThan(0.999);
+    });
+
+    it('stabilises the harness LQR with the wheel rate as input', () => {
+      const a = articulation(p);
+      const h = 0.05;
+      const last = a.A.length - 1;
+      const closed = a.A.map((row, i) =>
+        row.map((x, j) => x - (i === last ? h : 0) * (a.Krate[j] ?? 0)),
+      );
+      expect(a.A).toHaveLength(hasTurntable(p) ? 5 : 4);
+      expect(spectralRadius(closed)).toBeLessThan(0.9999);
+    });
+  });
+
+  it.each(rigid)(
+    '$name: the harness yaw is the body heading change per metre reversed',
+    ({ p }) => {
+      const sim = createSimulation(p, { truck: { x: 0, y: 0, heading: 0 } }, noContacts);
+      const control = { steer: 0.15, lever: 0.5, brake: false, gear: 'R' } as const;
+      let before = sim.snapshot();
+      for (let i = 0; i < 400; i++) {
+        const s = sim.step(control);
+        if (i > 200 && i % 20 === 0) {
+          const metres = Math.hypot(s.truck.x - before.truck.x, s.truck.y - before.truck.y);
+          const yaw = wrapAngle(s.trailer.heading - before.trailer.heading) / metres;
+          expect(Math.abs(yaw - trailerYaw(p, s))).toBeLessThan(0.02 * Math.abs(yaw));
+          expect(Math.abs(yaw)).toBeGreaterThan(0.01);
+        }
+        before = s;
+      }
+    },
+  );
+});
+
+describe.each(trucks.flatMap((truck) => RIGID_KINDS.map((kind) => ({ truck, kind }))))(
+  'the pilot reversing $truck.id + $kind',
+  ({ truck, kind }) => {
+    const p = rigidParams(truck, kind);
+    const start = { truck: { x: 0, y: 0, heading: 0 }, couplingAngle: 0.1 };
+    const pose = { x: -20, y: 0, heading: 0 };
+    const metres = 20;
+
+    it('unfolds a bent start and holds the line, where the wheel left alone folds it', () => {
+      const sim = createSimulation(p, start, noContacts);
+      const pilot = createPilot(p);
+      const held = sim.snapshot().trailer.heading;
+      let s = sim.snapshot();
+      for (let i = 0; i < STEP_CAP && Math.abs(s.trailer.x) < metres; i++) {
+        const reading =
+          i === 0
+            ? ({ kind: 'recognised', sign: 'herkommen', station: 'behind' } as const)
+            : ({ kind: 'none' } as const);
+        s = sim.step(pilot.step(s, reading, pose));
+      }
+      expect(s.trailer.x).toBeLessThan(-metres);
+      expect(s.jackknifes).toBe(0);
+      expect(Math.abs(s.couplingAngle)).toBeLessThan(0.02);
+      expect(Math.abs(wrapAngle(s.trailer.heading - held))).toBeLessThan(0.03);
+
+      const alone = createSimulation(p, start, noContacts);
+      let folded = alone.snapshot();
+      for (let i = 0; i < STEP_CAP && folded.blocked === null && folded.trailer.x > -metres; i++)
+        folded = alone.step({ steer: 0, lever: CREEP_LEVER, brake: false, gear: 'R' });
+      expect(folded.blocked).toBe('coupling');
+    });
+  },
+);
+
+describe.each(trucks.map((truck) => ({ truck, p: rigidParams(truck, 'tandem') })))(
+  'the rigid linearisations of $truck.id',
+  ({ p }) => {
+    const h = 0.05;
+    const eps = 1e-5;
+    /** Per `h` metres reversed from straight with the coupling `phi` and the wheel `delta` off it: the heading and coupling changes of the real integrator. */
+    const response = (phi: number, delta: number): { heading: number; coupling: number } => {
+      const q = { x: 0, y: 0, th0: phi, th1: 0, th2: 0 };
+      const next = rk4(p, q, -1, delta, h);
+      return { heading: next.th1, coupling: wrapAngle(next.th0 - next.th1) - phi };
+    };
+    const dPhi = response(eps, 0);
+    const dDelta = response(0, eps);
+    it('matches the integrator in the reverse model', () => {
+      const { A } = reverseModel(p);
+      expect(A[0]?.[1]).toBeCloseTo(dPhi.heading / eps, 3);
+      expect(A[0]?.[2]).toBeCloseTo(dDelta.heading / eps, 3);
+      expect((A[1]?.[1] ?? 0) - 1).toBeCloseTo(dPhi.coupling / eps, 3);
+      expect(A[1]?.[2]).toBeCloseTo(dDelta.coupling / eps, 3);
+    });
+
+    it('matches the integrator in the harness model', () => {
+      const { A } = articulation(p);
+      expect(A[1]?.[2]).toBeCloseTo(dPhi.heading / eps, 3);
+      expect(A[1]?.[3]).toBeCloseTo(dDelta.heading / eps, 3);
+      expect((A[2]?.[2] ?? 0) - 1).toBeCloseTo(dPhi.coupling / eps, 3);
+      expect(A[2]?.[3]).toBeCloseTo(dDelta.coupling / eps, 3);
+    });
+  },
+);

@@ -35,7 +35,7 @@ vi.mock('./glb-shells', () => ({
   CAB_SHELL_URLS: {},
   BODY_SHELL_URLS: {},
   TRAILER_SHELL_URLS: {},
-  trailerShellFrom: vi.fn(),
+  anyTrailerShellFrom: vi.fn(),
   COUPLING_URLS: { coupling: 'coupling.glb' },
   couplingShellFrom: vi.fn(),
   startGlbAsset: (
@@ -372,7 +372,7 @@ describe('scene renderer attach hooks', () => {
         expect(setEnabled).toHaveBeenLastCalledWith(flags.cockpitInterior && flags.interiorGlb);
       }
       const calls = setEnabled.mock.calls as [boolean][];
-      expect(calls.map(([on]) => on)).toEqual([false, false, true]);
+      expect(calls.map(([on]) => on)).toEqual([false, true, true]);
     });
 
     it('publishes the marker while any interior is drawn, warming up for a new one', () => {

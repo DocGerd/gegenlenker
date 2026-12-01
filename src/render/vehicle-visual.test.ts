@@ -17,7 +17,7 @@ import type { ScenePalette } from '../contracts/render';
 import { TRAILER_IDS, TRUCK_IDS, type Param } from '../contracts/vehicle';
 import { createSimulation } from '../sim/simulation';
 import { trailerAnchors, truckAnchors } from '../vehicles/anchors';
-import { trailerById, truckById } from '../vehicles/registry';
+import { trailerById, truckById, turntableTrailerById } from '../vehicles/registry';
 import { resolveCombination } from '../vehicles/resolve';
 import { KEYS } from './palette';
 import { lookFor } from './look';
@@ -43,6 +43,9 @@ import {
   TWIN_NAME,
 } from './vehicle-visual';
 
+/** A rigid trailer's schematic, shadows and wheels: `rigid-trailer.test.ts`. */
+const TURNTABLE_IDS = TRAILER_IDS.filter((id) => trailerById(id).joint === 'turntable');
+
 const palette = Object.fromEntries(Object.keys(KEYS).map((k) => [k, 0x808080])) as ScenePalette;
 
 function meshes(root: Object3D): Mesh[] {
@@ -64,7 +67,7 @@ const schematicOf = (root: Object3D): Mesh[] => {
 
 describe.each([
   ['truck', TRUCK_IDS.map((id) => proceduralTruck(truckById(id), palette).object), 3],
-  ['trailer', TRAILER_IDS.map((id) => proceduralTrailer(trailerById(id), palette).object), 2],
+  ['trailer', TURNTABLE_IDS.map((id) => proceduralTrailer(trailerById(id), palette).object), 2],
 ] as const)('top-down schematic of the %s', (_kind, objects, count) => {
   it.each(objects.map((o, i) => [i, o] as const))(
     'has exactly the expected meshes, drawn over the body and seen by the top-down camera only (#%i)',
@@ -106,9 +109,15 @@ function detailHalfWidth(root: Object3D): number {
   return Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z));
 }
 
+const widened = <T extends { width: Param }>(spec: T, mm: number): T => ({
+  ...spec,
+  width: { ...spec.width, value: spec.width.value + mm },
+});
+
 function expectDetailFollowsWidth<T extends { width: Param }>(
   spec: T,
   make: (spec: T) => Object3D,
+  widen: (spec: T, mm: number) => T = widened,
 ): void {
   const topDown = new Camera();
   topDown.layers.enable(AIDS_LAYER);
@@ -120,8 +129,9 @@ function expectDetailFollowsWidth<T extends { width: Param }>(
   const narrow = detailHalfWidth(object);
   expect(narrow).toBeGreaterThanOrEqual(half);
   expect(narrow).toBeLessThan(half + 0.1);
-  const wide = make({ ...spec, width: { ...spec.width, value: spec.width.value + 400 } });
-  expect(detailHalfWidth(wide)).toBeCloseTo(narrow + 0.2, 5);
+  // small enough that the 1.5 m Kaeser stays below the 1.80 m end-outline lamp threshold
+  const wide = make(widen(spec, 200));
+  expect(detailHalfWidth(wide)).toBeCloseTo(narrow + 0.1, 5);
 }
 
 describe('night twins', () => {
@@ -149,7 +159,15 @@ describe('perspective detail', () => {
   });
 
   it.each(TRAILER_IDS)('stays off the top-down camera and follows the width Param (%s)', (id) => {
-    expectDetailFollowsWidth(trailerById(id), (s) => proceduralTrailer(s, palette).object);
+    // past a housing, the wheels' mudguards make the width, so the track widens with it
+    expectDetailFollowsWidth(
+      trailerById(id),
+      (s) => proceduralTrailer(s, palette).object,
+      (s, mm) =>
+        s.housingWidth === undefined
+          ? widened(s, mm)
+          : { ...widened(s, mm), track: { ...s.track, value: s.track.value + mm } },
+    );
   });
 });
 
@@ -203,7 +221,7 @@ describe('blob shadows', () => {
     },
   );
 
-  it.each(TRAILER_IDS)('follows the dolly and the trailer body separately (%s)', (id) => {
+  it.each(TURNTABLE_IDS)('follows the dolly and the trailer body separately (%s)', (id) => {
     const object = proceduralTrailer(trailerById(id), palette).object;
     expect(object.children.map((part) => shadowsOf(part).length)).toEqual([1, 1]);
   });
@@ -262,8 +280,8 @@ describe('blob shadows', () => {
     }
   });
 
-  it.each(TRAILER_IDS)('trailer %s: sits under the wheels and body of the spec', (id) => {
-    const base = trailerById(id);
+  it.each(TURNTABLE_IDS)('trailer %s: sits under the wheels and body of the spec', (id) => {
+    const base = turntableTrailerById(id);
     const widened = { ...base, track: { ...base.track, value: base.track.value + 400 } };
     for (const spec of [base, widened]) {
       const a = trailerAnchors(spec);

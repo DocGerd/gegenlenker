@@ -14,13 +14,37 @@ import {
   VIEW_FOV_DEG,
   VIEW_PITCH_DEG,
   viewCoords,
+  WHEEL,
+  wheelPivot,
 } from './interior-dims';
+import {
+  ALPHA_STEP,
+  interiorStyle,
+  SURFACES,
+  surfaceAlpha,
+  surfaceIndex,
+} from './interior/interior-style';
+import { add, anchorsOf, cross, dot, mul, sub } from './interior/kernel';
 
 describe('the camera and cone copies', () => {
   it('equal the cockpit camera and the flat overlay', () => {
     expect(VIEW_FOV_DEG).toBe(COCKPIT_FOV);
     expect(VIEW_PITCH_DEG).toBeCloseTo(-MathUtils.radToDeg(COCKPIT_PITCH), 9);
     expect(CLEAR_CONE_HALF_DEG).toBe(CLEAR_CONE_DEG);
+  });
+});
+
+describe('the surface alpha', () => {
+  it('decodes every surface from any byte nearer its own than a neighbour’s', () => {
+    const reach = ALPHA_STEP / 2 - 1;
+    for (const surface of SURFACES) {
+      for (let jitter = -reach; jitter <= reach; jitter++) {
+        const byte = Math.min(255, surfaceAlpha(surface) + jitter);
+        expect(SURFACES[surfaceIndex(byte / 255)], `${surface} ${jitter}`).toBe(surface);
+      }
+    }
+    expect(surfaceAlpha('plastic')).toBe(255);
+    expect(Math.min(...SURFACES.map(surfaceAlpha))).toBeGreaterThan(0);
   });
 });
 
@@ -68,6 +92,108 @@ describe.each(trucks)('interior of $id', (spec) => {
     const lateral = rim.map(([, y]) => y);
     expect((Math.max(...lateral) + Math.min(...lateral)) / 2).toBeCloseTo(eye.y, 2);
     expect(Math.min(...rim.map(([x]) => x))).toBeGreaterThan(eye.x);
+  });
+
+  it('shades every round part smooth: the wheel and the pads, with a unit normal per vertex that agrees with every face', () => {
+    const round = Object.values(params.meshes).flatMap((m) => m.filter((s) => s.normals));
+    expect(params.meshes.wheel.every((s) => s.normals)).toBe(true);
+    expect(round.length).toBeGreaterThan(params.meshes.wheel.length);
+    for (const part of round) {
+      const { normals = [], verts, faces } = part;
+      expect(normals, part.hue).toHaveLength(verts.length);
+      for (const n of normals) expect(Math.hypot(...n)).toBeCloseTo(1, 3);
+      for (const face of faces) {
+        const [p, q, r] = face.map((v) => verts[v] as Vec3);
+        const geometric = cross(sub(q as Vec3, p as Vec3), sub(r as Vec3, p as Vec3));
+        const average = face.reduce<Vec3>((sum, v) => add(sum, normals[v] as Vec3), [0, 0, 0]);
+        expect(dot(geometric, average)).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('shades the dash top, its binnacle and the dial bezels smooth, with every vertex normal on the same side as its faces', () => {
+    const smooth = params.meshes.interior.filter((part) => part.normals !== undefined);
+    expect(smooth.length).toBeGreaterThan(8);
+    for (const { normals = [], verts, faces, hue } of smooth) {
+      expect(normals, hue).toHaveLength(verts.length);
+      for (const n of normals) expect(Math.hypot(...n)).toBeCloseTo(1, 3);
+      for (const face of faces) {
+        const [p, q, r] = face.map((v) => verts[v] as Vec3);
+        const geometric = cross(sub(q as Vec3, p as Vec3), sub(r as Vec3, p as Vec3));
+        for (const v of face) expect(dot(geometric, normals[v] as Vec3), hue).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('draws the dials, display and warning lamps in the hues the night glow keys on', () => {
+    const { cluster } = interiorStyle(spec);
+    const used = new Set(params.meshes.interior.map((part) => part.hue));
+    for (const key of [
+      cluster.dialFace,
+      cluster.mark,
+      cluster.redline,
+      cluster.needle,
+      cluster.display,
+      ...cluster.lamps,
+    ]) {
+      expect(used.has(key), key).toBe(true);
+      expect(params.hues).toHaveProperty(key);
+    }
+    expect(new Set(cluster.lamps).size).toBe(cluster.lamps.length);
+  });
+
+  it('names a surface for every solid and shades each part as what it is made of', () => {
+    const all = Object.values(params.meshes).flat();
+    expect(all.every((part) => part.surface !== undefined)).toBe(true);
+    expect(params.meshes.wheel[0]?.surface).toBe('grip');
+    const { cluster, console: panel } = interiorStyle(spec);
+    const lit = new Set([
+      cluster.mark,
+      cluster.redline,
+      cluster.needle,
+      cluster.display,
+      ...cluster.lamps,
+      panel.glyph,
+      panel.hazard,
+      panel.radioDisplay,
+    ]);
+    const glowing = all.filter((part) => part.surface === 'glow' || part.surface === 'telltale');
+    expect(glowing.length).toBeGreaterThan(0);
+    for (const part of glowing) expect(lit.has(part.hue), part.hue).toBe(true);
+    for (const surface of ['fabric', 'rubber', 'metal'] as const) {
+      expect(
+        all.some((part) => part.surface === surface),
+        surface,
+      ).toBe(true);
+    }
+  });
+
+  it('turns the wheel about its centre, on an axis normal to the rim that points at the driver', () => {
+    const { centre, axis } = wheelPivot(anchorsOf(spec));
+    expect(Math.hypot(...axis)).toBeCloseTo(1, 9);
+    expect(dot(axis, sub(eyePoint, centre))).toBeGreaterThan(0);
+    const [rim] = params.meshes.wheel;
+    const verts = rim?.verts ?? [];
+    for (const v of verts)
+      expect(Math.abs(dot(sub(v, centre), axis))).toBeLessThanOrEqual(WHEEL.tubeRadius + 1e-6);
+    expect(Math.max(...verts.map((v) => Math.hypot(...sub(v, centre))))).toBeCloseTo(
+      WHEEL.radius,
+      3,
+    );
+  });
+
+  it('gives the rim normals that point away from the tube, not into it', () => {
+    const { centre, axis } = wheelPivot(anchorsOf(spec));
+    const { verts = [], normals = [] } = params.meshes.wheel[0] ?? {};
+    verts.forEach((v, i) => {
+      const offset = sub(v, centre);
+      const inPlane = sub(offset, mul(axis, dot(offset, axis)));
+      const tubeCentre = add(
+        centre,
+        mul(inPlane, (WHEEL.radius - WHEEL.tubeRadius) / Math.hypot(...inPlane)),
+      );
+      expect(dot(normals[i] as Vec3, sub(v, tubeCentre)), `vertex ${String(i)}`).toBeGreaterThan(0);
+    });
   });
 
   it('puts the door tops against the cab sides', () => {

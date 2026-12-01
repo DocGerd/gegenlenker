@@ -11,7 +11,7 @@ import { trailerById, trucks } from '../vehicles/registry';
 import { resolveCombination } from '../vehicles/resolve';
 import { cabShellParams } from './cab-dims';
 import { placePose } from './coords';
-import { parseTrailerShell } from './glb-shells';
+import { isTurntableShell, parseAnyTrailerShell } from './glb-shells';
 import {
   CLASS_IV_LEFT,
   CLASS_IV_RIGHT,
@@ -191,7 +191,7 @@ describe('class IV minimum width', () => {
 
 const readTrailer = async (id: TrailerId) => {
   const bytes = readFileSync(join(import.meta.dirname, `assets/${id}-trailer.glb`));
-  return parseTrailerShell(
+  return parseAnyTrailerShell(
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
   );
 };
@@ -237,12 +237,14 @@ describe.each(trucks.flatMap((t) => TRAILER_IDS.map((r) => [t, r] as const)))(
         const angle = -sign * combination.couplingLimit;
         const state: KinematicState = { x: 0, y: 0, th0: 0, th1: angle, th2: angle };
         const at = joints(combination, state);
-        const { trailer, dolly } = await readTrailer(trailerId);
+        const shell = await readTrailer(trailerId);
         // the drawbar swings to the left for a positive sign
         const spec = sign > 0 ? CLASS_IV_LEFT : CLASS_IV_RIGHT;
         const frustum = frustumOf(wideCamera(truck, spec));
-        expect(areaIn(frustum, trailer.mesh, at.trailer)).toBeGreaterThan(TRAILER_FLOOR);
-        expect(areaIn(frustum, dolly.mesh, at.dolly)).toBeGreaterThan(DOLLY_FLOOR);
+        expect(areaIn(frustum, shell.trailer.mesh, at.trailer)).toBeGreaterThan(TRAILER_FLOOR);
+        // a rigid trailer's drawbar is part of its body shell
+        if (isTurntableShell(shell))
+          expect(areaIn(frustum, shell.dolly.mesh, at.dolly)).toBeGreaterThan(DOLLY_FLOOR);
       },
     );
   },

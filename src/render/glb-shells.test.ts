@@ -17,7 +17,7 @@ import type { ScenePalette } from '../contracts/render';
 import { TRUCK_IDS, type TruckId } from '../contracts/vehicle';
 import { truckAnchors } from '../vehicles/anchors';
 import { truckById } from '../vehicles/registry';
-import { bodyFrontX, bodyShellParams, TARP_TOP, TIPPER_RIM } from './body-dims';
+import { BOX_TOP, bodyFrontX, bodyShellParams, TARP_TOP, TIPPER_RIM } from './body-dims';
 import { truckWorkSill } from './lamp-layout';
 import { CAB_HEIGHT, CAB_LENGTH, CAB_STRIPE, cabShellParams, FRAME_TOP, RELIEF } from './cab-dims';
 import { REALISM_HUES } from './realism-hues';
@@ -47,7 +47,7 @@ import {
   TOP_DOWN_LAYERS,
   SHADOW_ONLY_LAYER,
 } from './seams';
-import { proceduralTruck, TWIN_NAME } from './vehicle-visual';
+import { proceduralTruck, TWIN_NAME, WHEEL_SET_NAME } from './vehicle-visual';
 
 const palette = Object.fromEntries(Object.keys(KEYS).map((k) => [k, 0x808080])) as ScenePalette;
 
@@ -132,8 +132,13 @@ describe.each(TRUCK_IDS)('shell assets of %s', (id) => {
     const { mesh } = await loadShell(id, 'body');
     const box = new Box3().setFromObject(mesh);
     const params = bodyShellParams(spec);
-    const proud = params.tipper === undefined ? RELIEF : TIPPER_POST;
-    const top = params.tipper === undefined ? TARP_TOP : params.tipper.headboardTop + TIPPER_RIM;
+    const proud = look.body.kind === 'tarp' ? RELIEF : TIPPER_POST;
+    const top =
+      look.body.kind === 'tipper'
+        ? (params.tipper?.headboardTop ?? 0) + TIPPER_RIM
+        : look.body.kind === 'box'
+          ? BOX_TOP
+          : TARP_TOP;
     expect(mesh.geometry.getAttribute('position').count).toBeGreaterThanOrEqual(MIN_VERTICES.body);
     expect(box.min.x).toBeGreaterThanOrEqual(anchors.rearX - 1e-3);
     expect(box.min.x).toBeCloseTo(anchors.rearX, 2);
@@ -142,10 +147,10 @@ describe.each(TRUCK_IDS)('shell assets of %s', (id) => {
     expect(Math.max(-box.min.z, box.max.z)).toBeLessThanOrEqual(half + proud + 1e-3);
     expect(Math.max(-box.min.z, box.max.z)).toBeCloseTo(half + proud, 2);
     expect(box.max.y).toBeCloseTo(top, 2);
-    // the work lamps stand on the shell's top: on a tarp's roof, a little above a tipper's rim on posts
+    // the work lamps stand on the shell's top: on a tarp's or box's roof, a little above a tipper's rim on posts
     const sill = truckWorkSill(spec);
     expect(sill).toBeGreaterThanOrEqual(box.max.y - 1e-3);
-    expect(sill - box.max.y).toBeLessThan(look.body.kind === 'tarp' ? 1e-2 : 0.1);
+    expect(sill - box.max.y).toBeLessThan(look.body.kind === 'tipper' ? 0.1 : 1e-2);
   });
 
   it.runIf(look.body.kind === 'tipper')(
@@ -580,16 +585,24 @@ describe.each(TRUCK_IDS)('shell swap of %s', (id) => {
     applyAll(d);
     const skin = (): number => {
       const casting = meshesOf(group).filter(
-        (m) => m.layers.mask === 1 << PERSPECTIVE_LAYER && m.castShadow,
+        (m) =>
+          m.layers.mask === 1 << PERSPECTIVE_LAYER && m.castShadow && m.name !== WHEEL_SET_NAME,
       );
       expect(casting).toHaveLength(1);
       return casting[0]?.geometry.getAttribute('position').count ?? 0;
     };
+    // the detailed wheels are meshes of their own, outside the baked skin
+    const wheels = (): number =>
+      meshesOf(group)
+        .filter((m) => m.visible && m.name === WHEEL_SET_NAME)
+        .reduce((n, m) => n + m.geometry.getAttribute('position').count, 0);
     const discs = skin();
+    expect(wheels()).toBe(0);
     const reported = [...d.attached];
     visual.setLook(lookFor({ ...BALANCED, wheelDetail: true }, 'day'));
     const detailed = skin();
-    expect(detailed).toBeGreaterThan(discs);
+    // the skin gives up its discs, and the wheels that replace them carry more than they did
+    expect(detailed + wheels()).toBeGreaterThan(discs);
     visual.setLook(lookFor(BALANCED, 'day'));
     expect(skin()).toBe(discs);
     expect(d.attached).toEqual(reported);

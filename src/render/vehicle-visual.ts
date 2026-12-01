@@ -15,7 +15,7 @@ import {
 import { MeshLambertNodeMaterial } from 'three/webgpu';
 import { DEFAULT_LIGHTING, type LightingMode, type ScenePalette } from '../contracts/render';
 import type { ControlVector } from '../contracts/sim';
-import type { TrailerSpec, TruckSpec } from '../contracts/vehicle';
+import type { RigidTrailerSpec, TrailerSpec, TruckSpec } from '../contracts/vehicle';
 import { truckAnchors } from '../vehicles/anchors';
 import { type Blob, blobShadow } from './blob-shadow';
 import {
@@ -25,6 +25,7 @@ import {
   RAIL_WIDTH,
   rearTyreSet,
   TIPPER_WALL_TOP,
+  BOX_TOP,
   TRUCK_WHEEL_WIDTH,
   TWIN_OFFSET,
   TWIN_WHEEL_WIDTH,
@@ -32,10 +33,13 @@ import {
 } from './body-dims';
 import { cabShadowCaster } from './cab-shadow';
 import { CAB_HEIGHT, CAB_LENGTH, FRAME_TOP, RAIL_BOTTOM, TRUCK_WHEEL_RADIUS } from './cab-dims';
-import { BOLT_LIFT, LEVER_PIVOT, LEVER_SWING } from './coupling-dims';
+import { BOLT_LIFT, couplingHeadYaw, LEVER_PIVOT, LEVER_SWING, slewHeadYaw } from './coupling-dims';
 import {
+  type AnyTrailerShell,
   applyShell,
   type CouplingShell,
+  type RigidTrailerShell,
+  isTurntableShell,
   type Shell,
   type Shells,
   type TrailerShell,
@@ -54,6 +58,7 @@ import {
 import { DAY, lampState, type LampState, lensLevel, type LampToggles } from './lamp-state';
 import { markerGlowGeometry } from './marker-glow';
 import { TRAILER_LOOKS, TRUCK_LOOKS } from './livery';
+import { maxRoadWheelAngle } from '../vehicles/resolve';
 import { placePose } from './coords';
 import { REALISM_HUES } from './realism-hues';
 import {
@@ -79,19 +84,26 @@ import {
   RAMP_HEIGHT,
   RAMP_THICKNESS,
   RAMP_WIDTH,
-  SWAP_BODY_HEIGHT,
   TRAILER_WHEEL_WIDTH,
   drawbarPitch,
+  jockeyPivot,
+  jockeyPose,
   lowLoaderDeck,
+  rigidFrame,
+  rigidPitch,
   trailerFrame,
 } from './trailer-dims';
 import {
+  type AxleWheels,
   dollyDetail,
+  detailedDollyWheels,
   frontWheelDetail,
   plateGeometry,
   plateTexture,
   trailerDetail,
+  detailedTrailerWheels,
   truckDetail,
+  detailedTruckWheels,
   type TruckDetailParams,
   type PlateSpot,
 } from './vehicle-detail';
@@ -102,12 +114,20 @@ import {
   type VehicleEnvironment,
   type VehicleNodeMaterial,
 } from './vehicle-pbr';
-import { dollySchematic, trailerSchematic, truckSchematic } from './vehicle-schematic';
+import {
+  dollySchematic,
+  rigidTrailerSchematic,
+  trailerSchematic,
+  truckSchematic,
+} from './vehicle-schematic';
 import { setWeatherFrame } from './vehicle-weathering';
+import { createOdometer, rollAngle, steerYaw } from './wheel-roll';
 
 /** The mesh name of a night twin: top-down only, so never a caster. */
 export const TWIN_NAME = 'night-twin';
 export const SHADOW_NAME = 'blob-shadow';
+/** The mesh name of one axle's detailed wheels, which roll about its hub. */
+export const WHEEL_SET_NAME = 'wheel-set';
 /** Share of the contact blobs' opacity kept while the sun casts a shadow. */
 const BLOB_OPACITY_UNDER_SUN = 0.5;
 export const SHADOW_HEIGHT = 0.02; // above the markings
@@ -119,9 +139,14 @@ const DRAWBAR_SHADOW_HALF_WIDTH = 0.3;
 const DRAWBAR_SHADOW_ALPHA = 0.25;
 /** The group a trailer's drawbar pitches in, at its hinge. */
 export const HINGE_NAME = 'drawbar-hinge';
-/** The truck's Blender coupling: its mount at the pin, the bolt's group that lifts and the lever's that swings. */
+/** The group a rigid trailer pitches in, about its axle; its only child is the body frame. */
+export const TILT_NAME = 'trailer-tilt';
+/** The group a rigid trailer's jockey wheel swings in, at its clamp in the body frame. */
+export const JOCKEY_NAME = 'jockey-pivot';
+/** The truck's Blender coupling: its mount at the pin, the head that swivels and in it the bolt's group that lifts and the lever's that swings. */
 export const COUPLING_NAMES = {
   mount: 'coupling',
+  head: 'coupling-head',
   bolt: 'coupling-bolt',
   lever: 'coupling-lever',
 } as const;
@@ -317,6 +342,41 @@ function resources(palette: ScenePalette, env?: VehicleEnvironment) {
       detailMeshes.push(mesh);
       return mesh;
     },
+    /**
+     * The `wheelDetail` wheels of `parent`, one perspective-only mesh per axle so each rolls about
+     * its own hub; built on the first `show(true)`, hidden again by `show(false)`.
+     */
+    wheelSet(parent: Object3D, build: () => readonly AxleWheels[]) {
+      let meshes: Mesh[] | null = null;
+      let shown = false;
+      let angle = 0;
+      const sync = (): void => {
+        for (const mesh of meshes ?? []) {
+          mesh.visible = shown;
+          mesh.rotation.z = shown ? angle : 0;
+        }
+      };
+      return {
+        show: (on: boolean): void => {
+          shown = on;
+          meshes ??= on
+            ? build().map(({ x, z, geometry }) => {
+                const mesh = this.detail(geometry);
+                mesh.name = WHEEL_SET_NAME;
+                mesh.position.set(x, z, 0);
+                parent.add(mesh);
+                return mesh;
+              })
+            : null;
+          sync();
+        },
+        /** `angle` about the axle, from `rollAngle`. */
+        roll: (next: number): void => {
+          angle = next;
+          sync();
+        },
+      };
+    },
     /** The material of every `detail` mesh; shells use it too, so a swap adds no state change. */
     detailMaterial(): Material {
       if (detailMaterial === null) {
@@ -511,6 +571,8 @@ export function proceduralTruck(
       box([bodyFront - WALL_THICKNESS, bodyFront], [-hw, hw], [floorTop, TIPPER_WALL_TOP]),
       box([a.rearX, a.rearX + WALL_THICKNESS], [-hw, hw], [floorTop, TIPPER_WALL_TOP]),
     );
+  } else if (spec.body === 'box') {
+    body.push(box([a.rearX, bodyFront], [-hw, hw], [floorTop, BOX_TOP]));
   }
 
   // the wheel mesh is hidden under the body top-down, where the schematic draws twins for every look
@@ -561,6 +623,7 @@ export function proceduralTruck(
   };
   const detail = truckDetail(detailParams);
   let wheelDetail = false;
+
   const bodyDetail = res.wheelVariants(detail.geometry, () => {
     const detailed = truckDetail({ ...detailParams, wheelDetail: true });
     detailed.cabFront.dispose();
@@ -591,6 +654,11 @@ export function proceduralTruck(
   const detailMesh = res.detail(detail.geometry);
   const rearWheelMesh = res.mesh(merge(rearWheels), wheelMaterial);
   const group = new Group();
+  const rearWheelSet = res.wheelSet(group, () =>
+    detailedTruckWheels({ ...detailParams, wheelDetail: true }),
+  );
+  const odometer = createOdometer();
+  const steerLimit = maxRoadWheelAngle(spec);
   setWeatherFrame(group, {
     axles: [a.frontAxle.x, a.rearAxle.x],
     wheelRadius: TRUCK_WHEEL_RADIUS,
@@ -631,6 +699,9 @@ export function proceduralTruck(
   const couplingMount = new Group();
   couplingMount.name = COUPLING_NAMES.mount;
   couplingMount.position.set(a.coupling.x, a.coupling.z, -a.coupling.y);
+  const couplingHead = new Group();
+  couplingHead.name = COUPLING_NAMES.head;
+  let headTime = Number.NEGATIVE_INFINITY;
   const boltMount = new Group();
   boltMount.name = COUPLING_NAMES.bolt;
   const leverPivot = new Group();
@@ -639,7 +710,8 @@ export function proceduralTruck(
   const leverMount = new Group();
   leverMount.position.set(-LEVER_PIVOT.x, -LEVER_PIVOT.z, LEVER_PIVOT.y);
   leverPivot.add(leverMount);
-  couplingMount.add(boltMount, leverPivot);
+  couplingHead.add(boltMount, leverPivot);
+  couplingMount.add(couplingHead);
   group.add(couplingMount);
 
   // each front wheel yaws about its own kingpin, so the two share one geometry; the detailed rims face out, one each
@@ -747,6 +819,7 @@ export function proceduralTruck(
     wheelDetail = on;
     detailMesh.geometry = bodyDetail(on);
     for (const { mesh, variant } of frontRims) mesh.geometry = variant(on);
+    rearWheelSet.show(on);
     setWheelLayers(wheelMeshes, on);
     if (bodyShell === null || loadedShells.body === null) return;
     // a rebake reports only a change of state
@@ -810,7 +883,8 @@ export function proceduralTruck(
   const attachCoupling = (shell: CouplingShell): void => {
     const material = res.detailMaterial();
     const nodes = [
-      [couplingMount, shell.housing, [couplingBox]],
+      [couplingMount, shell.mount, []],
+      [couplingHead, shell.housing, [couplingBox]],
       [boltMount, shell.bolt, []],
       [leverMount, shell.lever, []],
     ] as const;
@@ -841,12 +915,25 @@ export function proceduralTruck(
     object: group,
     update(snapshot, switches) {
       placePose(group, snapshot.truck);
-      pivotRight.rotation.y = snapshot.roadWheelAngle;
-      pivotLeft.rotation.y = snapshot.roadWheelAngle;
+      const yaw = steerYaw(snapshot.roadWheelAngle, steerLimit);
+      pivotRight.rotation.y = yaw;
+      pivotLeft.rotation.y = yaw;
+      odometer.advance(snapshot.step, snapshot.truck, yaw);
+      rearWheelSet.roll(rollAngle(odometer.distance, TRUCK_WHEEL_RADIUS));
+      // the discs are bodies of revolution: only the detailed rims show a roll
+      const frontRoll = wheelDetail ? rollAngle(odometer.steered, TRUCK_WHEEL_RADIUS) : 0;
+      for (const { mesh } of frontRims) mesh.rotation.z = frontRoll;
       // coupled, solo or without a parked trailer, the jaw is closed
       const open = snapshot.hitch?.jawOpen ?? false;
       boltMount.position.y = open ? BOLT_LIFT : 0;
       leverPivot.rotation.z = open ? LEVER_SWING : 0;
+      // without a parked trailer the truck is coupled (or solo, where the angle is 0)
+      couplingHead.rotation.y = slewHeadYaw(
+        couplingHead.rotation.y,
+        couplingHeadYaw(snapshot.hitch?.coupled ?? true, snapshot.couplingAngle),
+        snapshot.time - headTime,
+      );
+      headTime = snapshot.time;
       res.updateLamps(snapshot, switches);
       res.syncBlobs();
     },
@@ -882,12 +969,25 @@ export function proceduralTruck(
 export function proceduralTrailer(
   spec: TrailerSpec,
   palette: ScenePalette,
-  shells?: Shells<TrailerShell>,
+  shells?: Shells<AnyTrailerShell>,
   env?: VehicleEnvironment,
 ): VehicleVisual {
+  if (spec.joint === 'rigid') return proceduralRigidTrailer(spec, palette, shells, env);
   const frame = trailerFrame(spec);
-  const { a, hw, track, deck, isBox, underside, radius, axleZ, plateBottom, plateMid, kink } =
-    frame;
+  const {
+    a,
+    hw,
+    track,
+    deck,
+    isBox,
+    bodyHeight,
+    underside,
+    radius,
+    axleZ,
+    plateBottom,
+    plateMid,
+    kink,
+  } = frame;
   const res = resources(palette, env);
 
   // Dolly frame: the turntable centre is the origin; eye and front axle are read as given.
@@ -962,7 +1062,7 @@ export function proceduralTrailer(
   );
   const bodyParts: BufferGeometry[] = [];
   if (isBox) {
-    bodyParts.push(box([a.rearX, a.frontX], [-hw, hw], [deck, deck + SWAP_BODY_HEIGHT]));
+    bodyParts.push(box([a.rearX, a.frontX], [-hw, hw], [deck, deck + bodyHeight]));
   } else {
     bodyParts.push(box([a.rearX, a.frontX], [-hw, hw], [underside, deck]));
     for (const side of [-1, 1]) {
@@ -1016,7 +1116,7 @@ export function proceduralTrailer(
     frontX: a.frontX,
     deck,
     underside,
-    bodyTop: isBox ? deck + SWAP_BODY_HEIGHT : deck,
+    bodyTop: isBox ? deck + bodyHeight : deck,
     isBox,
     radius,
     track,
@@ -1111,6 +1211,14 @@ export function proceduralTrailer(
   setWeatherFrame(trailer, { axles: a.rearAxles.map((axle) => axle.x), wheelRadius: radius });
   const group = new Group();
   group.add(dolly, trailer);
+  const trailerWheelSet = res.wheelSet(trailer, () =>
+    detailedTrailerWheels({ ...rigParams, wheelDetail: true }),
+  );
+  const dollyWheelSet = res.wheelSet(dolly, () => [
+    detailedDollyWheels(radius, TRAILER_WHEEL_WIDTH, a.frontAxle.x, track),
+  ]);
+  const trailerOdometer = createOdometer();
+  const dollyOdometer = createOdometer();
   res.attachLampLights([trailerLampLight(spec)], trailer);
   const trailerGlow = res.markerGlow(
     trailerLamps(spec, 'procedural').lamps.filter((l) => l.part === 'trailer'),
@@ -1213,13 +1321,18 @@ export function proceduralTrailer(
     showShell(vehicleGlb);
     res.setPbr(group);
   };
-  const cancel = shells?.onLoaded(key, attach);
+  const cancel = shells?.onLoaded(key, (shell) => {
+    if (!isTurntableShell(shell)) throw new Error(`${key} has no dolly or drawbar`);
+    attach(shell);
+  });
   /** Swaps in the discs or the detailed wheels, and rebakes an attached shell's detail. */
   const setWheelDetail = (on: boolean): void => {
     if (on === wheelDetail) return;
     wheelDetail = on;
     detailMesh.geometry = rigDetail(on);
     rimsMesh.geometry = rimsDetail(on);
+    trailerWheelSet.show(on);
+    dollyWheelSet.show(on);
     setWheelLayers(wheelMeshes, on);
     if (applied === null || loaded === null) return;
     // a rebake reports only a change of state
@@ -1243,6 +1356,10 @@ export function proceduralTrailer(
     update(snapshot, switches) {
       placePose(dolly, snapshot.dolly);
       placePose(trailer, snapshot.trailer);
+      dollyOdometer.advance(snapshot.step, snapshot.dolly);
+      trailerOdometer.advance(snapshot.step, snapshot.trailer);
+      dollyWheelSet.roll(rollAngle(dollyOdometer.distance, radius));
+      trailerWheelSet.roll(rollAngle(trailerOdometer.distance, radius));
       hinge.rotation.z = drawbarPitch(frame, snapshot.hitch?.eyeHeight ?? a.eye.z);
       // uncoupled, nothing feeds its lamps
       if (snapshot.hitch?.coupled === false) res.updateLamps({ ...snapshot, control: PARKED }, DAY);
@@ -1267,6 +1384,321 @@ export function proceduralTrailer(
       res.dispose();
       dollyPlan.dispose();
       trailerPlan.dispose();
+    },
+  };
+}
+
+/**
+ * A rigid-drawbar trailer: its drawbar is part of the body, so one group stands on the effective axle
+ * and the eye height pitches the body, A-frame and wheels about it (`rigidPitch`). Its ground contact,
+ * top-down token and marker pool stay level. Its shell is a body-frame mesh that pitches with them,
+ * and a jockey wheel stowed while coupled and standing on the ground while not (`jockeyPose`).
+ */
+function proceduralRigidTrailer(
+  spec: RigidTrailerSpec,
+  palette: ScenePalette,
+  shells?: Shells<AnyTrailerShell>,
+  env?: VehicleEnvironment,
+): VehicleVisual {
+  const frame = rigidFrame(spec);
+  const {
+    a,
+    hw,
+    track,
+    wheelWidth,
+    deck,
+    isBox,
+    bodyHeight,
+    underside,
+    radius,
+    axleZ,
+    armSpread,
+    armStart,
+    armZ,
+  } = frame;
+  const res = resources(palette, env);
+
+  // Body frame: the effective axle is the origin, and the A-frame narrows from the body front to the eye.
+  const armPath = (side: number): [Point3, Point3] => [
+    [armStart, side * armSpread, armZ],
+    [a.eye.x, 0, a.eye.z],
+  ];
+  const aFrameParts = (): BufferGeometry[] => [
+    ...[-1, 1].map((side) => strut(...armPath(side), ARM_WIDTH, ARM_HEIGHT)),
+    box(
+      [a.eye.x - EYE_BLOCK.back, a.eye.x + EYE_BLOCK.front],
+      [-EYE_BLOCK.halfWidth, EYE_BLOCK.halfWidth],
+      [a.eye.z - EYE_BLOCK.halfHeight, a.eye.z + EYE_BLOCK.halfHeight],
+    ),
+  ];
+  const rails = isBox
+    ? [-1, 1].map((side) =>
+        box(
+          [a.rearX, a.frontX],
+          [side * RAIL_HALF_GAP - RAIL_WIDTH / 2, side * RAIL_HALF_GAP + RAIL_WIDTH / 2],
+          [underside, deck],
+        ),
+      )
+    : [];
+  const axleBeams = a.rearAxles.map((axle) =>
+    box(
+      [axle.x - AXLE_HALF_THICKNESS, axle.x + AXLE_HALF_THICKNESS],
+      [-track / 2, track / 2],
+      axleZ,
+    ),
+  );
+  const bodyParts: BufferGeometry[] = [];
+  if (isBox) {
+    bodyParts.push(box([a.rearX, a.frontX], [-hw, hw], [deck, deck + bodyHeight]));
+  } else {
+    bodyParts.push(box([a.rearX, a.frontX], [-hw, hw], [underside, deck]));
+    for (const side of [-1, 1]) {
+      const [y0, y1] =
+        side < 0 ? [-RAMP_GAP - RAMP_WIDTH, -RAMP_GAP] : [RAMP_GAP, RAMP_GAP + RAMP_WIDTH];
+      bodyParts.push(
+        box([a.rearX, a.rearX + RAMP_THICKNESS], [y0, y1], [deck, deck + RAMP_HEIGHT]),
+      );
+    }
+  }
+  const wheels = a.rearAxles.flatMap((axle) =>
+    [-1, 1].map((side) => wheelAt(radius, wheelWidth, axle.x, (side * track) / 2)),
+  );
+
+  const chassisMaterial = res.material(palette.chassis);
+  const bodyMaterial = res.material(palette.body);
+  const wheelMaterial = res.material(palette.wheel);
+
+  const plan = rigidTrailerSchematic(palette, {
+    rearAxleXs: a.rearAxles.map((axle) => axle.x),
+    track,
+    wheelRadius: radius,
+    wheelWidth,
+    arms: [-1, 1].map((side) => armPath(side).map(([x, y]) => [x, y] as const)),
+  });
+
+  const rigParams = {
+    spec,
+    halfWidth: hw,
+    rearX: a.rearX,
+    frontX: a.frontX,
+    deck,
+    underside,
+    bodyTop: isBox ? deck + bodyHeight : deck,
+    isBox,
+    radius,
+    track,
+    wheelWidth,
+    rearAxleXs: a.rearAxles.map((axle) => axle.x),
+    axleTop: axleZ[1],
+    shellDeck: null,
+  };
+  const rig = trailerDetail({ ...rigParams, wheelDetail: false });
+  rig.shellGeometry?.dispose();
+  const rigDetail = res.wheelVariants(
+    rig.geometry,
+    () => trailerDetail({ ...rigParams, wheelDetail: true }).geometry,
+  );
+
+  const blobs = [
+    {
+      ...bodyBlob(
+        armStart,
+        a.eye.x,
+        -DRAWBAR_SHADOW_HALF_WIDTH,
+        DRAWBAR_SHADOW_HALF_WIDTH,
+        DRAWBAR_SHADOW_ALPHA,
+      ),
+      squareness: 2,
+    },
+    bodyBlob(a.rearX, a.frontX, -hw, hw, BODY_SHADOW.alpha),
+    ...a.rearAxles.flatMap((axle) =>
+      [-1, 1].map((side) => wheelBlob(radius, wheelWidth, axle.x, (side * track) / 2)),
+    ),
+  ];
+
+  /**
+   * The parts that pitch are perspective-only; each has a level top-down token on the aids layer
+   * (`shelled` for good, so a night twin replaces it and it never draws in perspective).
+   */
+  const night = nightPalette(palette);
+  const nightBody = res.material(night.body);
+  const nightChassis = res.material(night.chassis);
+  const tokens: Mesh[] = [];
+  const part = (parts: BufferGeometry[], material: Material, twin?: Material): Mesh => {
+    const pitched = res.mesh(merge(parts), material);
+    pitched.layers.set(PERSPECTIVE_LAYER);
+    const token = res.mesh(pitched.geometry, material);
+    token.layers.set(AIDS_LAYER);
+    tokens.push(token);
+    if (twin !== undefined) tokens.push(res.twin(token, twin, () => true));
+    return pitched;
+  };
+  const aFrameMesh = part(aFrameParts(), chassisMaterial, nightChassis);
+  const bodyMesh = part(bodyParts, bodyMaterial, nightBody);
+  const frameMesh = part([...rails, ...axleBeams], chassisMaterial, nightChassis);
+  const wheelMesh = part(wheels, wheelMaterial);
+  const detailMesh = res.detail(rig.geometry);
+
+  // `body` is the body frame again, hung from the axle so that `tilt` pitches about it
+  const body = new Group();
+  body.position.y = -radius;
+  body.add(aFrameMesh, bodyMesh, frameMesh, wheelMesh, detailMesh, res.plate(rig.plate));
+  const wheelSet = res.wheelSet(body, () =>
+    detailedTrailerWheels({ ...rigParams, wheelDetail: true }),
+  );
+  const odometer = createOdometer();
+  const tilt = new Group();
+  tilt.name = TILT_NAME;
+  tilt.position.y = radius;
+  tilt.add(body);
+  const trailer = new Group();
+  trailer.add(res.shadow(blobShadow(blobs, SHADOW_HEIGHT)), plan.mesh, ...tokens, tilt);
+  setWeatherFrame(body, { axles: a.rearAxles.map((axle) => axle.x), wheelRadius: radius });
+  // the jockey shells are authored in the body frame: `jockeyTube` and `jockeySlide` undo the clamp's offset
+  const pivot = jockeyPivot(frame);
+  const jockeyMount = new Group();
+  jockeyMount.name = JOCKEY_NAME;
+  jockeyMount.position.set(pivot.x, pivot.z, -pivot.y);
+  const jockeyTube = new Group();
+  jockeyTube.position.set(-pivot.x, -pivot.z, pivot.y);
+  const jockeySlide = new Group();
+  jockeySlide.position.copy(jockeyTube.position);
+  jockeyMount.add(jockeyTube, jockeySlide);
+  body.add(jockeyMount);
+  res.attachLampLights([trailerLampLight(spec)], body);
+  const glow = res.markerGlow(trailerLamps(spec, 'procedural').lamps);
+  if (glow !== null) trailer.add(glow);
+
+  let wheelDetail = false;
+  const group = new Group();
+  group.add(trailer);
+
+  // the shell replaces the pitched body, frame and A-frame, carries the procedural detail and adds the jockey wheel
+  type Applied = ReturnType<typeof applyShell>;
+  let applied: Applied[] | null = null;
+  let loaded: RigidTrailerShell | null = null;
+  let shown = false;
+  let vehicleGlb = true;
+  const key = `${spec.id}-trailer`;
+  /** The parts switch together or not at all. */
+  const showShell = (on: boolean, report = true): void => {
+    if (applied === null || on === shown) return;
+    const parts = applied;
+    try {
+      for (const part of parts) part.setEnabled(on);
+    } catch (error) {
+      console.warn(`Shell ${key} could not be switched; keeping the previous state`, error);
+      try {
+        for (const part of parts) part.setEnabled(shown);
+      } catch (undoError) {
+        console.warn(`Shell ${key} could not be restored`, undoError);
+      }
+      return;
+    }
+    shown = on;
+    if (report) shells?.attached(key, on);
+  };
+  const bake = (shell: RigidTrailerShell): void => {
+    slotShell(shell.trailer, []);
+    slotShell(shell.jockey, []);
+    slotShell(shell.jockeyLeg, []);
+    const material = res.detailMaterial();
+    const parts = [
+      applyShell(
+        body,
+        shell.trailer,
+        {
+          toAids: [],
+          remove: [aFrameMesh, bodyMesh, frameMesh, detailMesh],
+          detail: rigDetail(wheelDetail),
+          layer: PERSPECTIVE_LAYER,
+        },
+        { material, enabled: false },
+      ),
+    ];
+    try {
+      for (const [group, part] of [
+        [jockeyTube, shell.jockey],
+        [jockeySlide, shell.jockeyLeg],
+      ] as const) {
+        parts.push(
+          applyShell(
+            group,
+            part,
+            { toAids: [], remove: [], layer: PERSPECTIVE_LAYER },
+            { material, enabled: false },
+          ),
+        );
+      }
+    } catch (error) {
+      for (const part of parts) part.dispose();
+      throw error;
+    }
+    applied = parts;
+  };
+  const cancel = shells?.onLoaded(key, (shell) => {
+    if (isTurntableShell(shell)) throw new Error(`${key} is a rigid trailer's, yet has a dolly`);
+    loaded = shell;
+    bake(loaded);
+    showShell(vehicleGlb);
+    res.setPbr(group);
+  });
+
+  const setWheelDetail = (on: boolean): void => {
+    if (on === wheelDetail) return;
+    wheelDetail = on;
+    detailMesh.geometry = rigDetail(on);
+    // the detailed wheels replace the discs in perspective; the level token keeps the top-down ones
+    wheelMesh.visible = !on;
+    wheelSet.show(on);
+    if (applied === null || loaded === null) return;
+    const was = shown;
+    for (const part of applied) part.dispose();
+    applied = null;
+    shown = false;
+    try {
+      bake(loaded);
+      showShell(was, false);
+    } catch (error) {
+      console.warn(`Shell ${key} could not be rebaked; keeping the procedural trailer`, error);
+    }
+    if (shown !== was) shells?.attached(key, shown);
+    res.setPbr(group);
+  };
+
+  return {
+    object: group,
+    update(snapshot, switches) {
+      placePose(trailer, snapshot.trailer);
+      odometer.advance(snapshot.step, snapshot.trailer);
+      wheelSet.roll(rollAngle(odometer.distance, radius));
+      const eyeHeight = snapshot.hitch?.eyeHeight ?? a.eye.z;
+      tilt.rotation.z = rigidPitch(frame, eyeHeight);
+      const jockey = jockeyPose(frame, snapshot.hitch?.coupled ?? true, eyeHeight);
+      jockeyMount.rotation.z = jockey.swing;
+      jockeySlide.position.set(-pivot.x, jockey.slide - pivot.z, pivot.y);
+      // uncoupled, nothing feeds its lamps
+      if (snapshot.hitch?.coupled === false) res.updateLamps({ ...snapshot, control: PARKED }, DAY);
+      else res.updateLamps(snapshot, switches);
+      res.syncBlobs();
+    },
+    setLook({ flags, grade, mode, shadow, lamps, lampLight, lampShadow }) {
+      vehicleGlb = flags.vehicleGlb;
+      setWheelDetail(flags.wheelDetail);
+      showShell(vehicleGlb);
+      res.setGrade(grade.on);
+      res.setSunShadow(shadow);
+      res.setLamps(lamps);
+      res.setLampLight(lampLight, lampShadow);
+      res.setPbr(group, flags.pbr, mode, flags.vehicleWeathering);
+      res.setNight(mode === 'night');
+    },
+    dispose() {
+      cancel?.();
+      showShell(false);
+      for (const part of applied ?? []) part.dispose();
+      res.dispose();
+      plan.dispose();
     },
   };
 }

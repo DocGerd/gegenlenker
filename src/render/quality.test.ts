@@ -13,12 +13,17 @@ const DOWNLOADS: readonly (keyof QualityFlags)[] = [
 ];
 
 /** Downloads Balanced pays for too: they join the default precache (#552). */
-const BALANCED_DOWNLOADS: readonly (keyof QualityFlags)[] = ['groundTexture', 'couplingGlb'];
+const BALANCED_DOWNLOADS: readonly (keyof QualityFlags)[] = [
+  'groundTexture',
+  'couplingGlb',
+  'interiorGlb',
+];
 
 /** Flags High adds over Balanced that cost compute only: each new High-only flag is classified here or in DOWNLOADS. */
 const COMPUTE_ONLY: readonly (keyof QualityFlags)[] = [
   'pbr',
   'vehicleWeathering',
+  'interiorGrain',
   'perspectiveLighting',
   'aerialPerspective',
   'sunShadow',
@@ -94,6 +99,14 @@ describe('quality flags', () => {
     for (const preset of GRAPHICS_PRESETS) {
       const flags = QUALITY_FLAGS[preset];
       if (flags.vehicleWeathering) expect(flags.pbr, preset).toBe(true);
+    }
+  });
+
+  it('grains only the Blender interior, on High', () => {
+    expect(GRAPHICS_PRESETS.filter((p) => QUALITY_FLAGS[p].interiorGrain)).toEqual(['high']);
+    for (const preset of GRAPHICS_PRESETS) {
+      const flags = QUALITY_FLAGS[preset];
+      if (flags.interiorGrain) expect(flags.interiorGlb, preset).toBe(true);
     }
   });
 

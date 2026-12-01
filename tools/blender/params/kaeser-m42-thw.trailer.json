@@ -1,0 +1,176 @@
+{
+  "id": "kaeser-m42-thw",
+  "schema": 4,
+  "kind": "compressor",
+  "width": 1.5,
+  "housingWidth": 1.5,
+  "rearX": -1,
+  "frontX": 1.1,
+  "deck": 0.75,
+  "top": 1.27,
+  "underside": 0.5,
+  "track": 1.15,
+  "wheelRadius": 0.24,
+  "axleZ": [0.17, 0.31],
+  "wheelWidth": 0.3,
+  "axleHalf": 0.07,
+  "rearAxleXs": [0],
+  "rail": { "halfGap": 0.45, "width": 0.2 },
+  "guard": { "depth": 0.05, "inset": 0.1 },
+  "aFrame": {
+    "start": 0.9,
+    "spread": 0.45,
+    "z": 0.45,
+    "width": 0.12,
+    "height": 0.1,
+    "eyeX": 2.81,
+    "eyeZ": 0.9,
+    "eyeBlock": { "back": 0.15, "front": 0.05, "halfWidth": 0.1, "halfHeight": 0.07 },
+    "coupler": { "length": 0.45, "halfWidth": 0.07, "halfHeight": 0.06 }
+  },
+  "jockey": {
+    "behind": 0.9,
+    "tubeRadius": 0.03,
+    "wheelRadius": 0.1,
+    "wheelWidth": 0.06,
+    "crank": 0.25,
+    "sleeve": 0.35,
+    "legRadius": 0.022,
+    "legTop": 0.05,
+    "foot": 0.02,
+    "travel": 0.25,
+    "pivot": { "x": 1.91, "y": -0.220662, "z": 0.864191 }
+  },
+  "eye": { "bore": 0.04, "thickness": 0.03, "width": 0.09 },
+  "hues": {
+    "base": "#00387b",
+    "black": "#101214",
+    "grey": "#293133",
+    "silver": "#a5a5a5",
+    "lens": "#f4f4ee"
+  },
+  "lenses": [],
+  "brackets": [],
+  "mounts": [
+    {
+      "id": "side-marker-0-left",
+      "box": [
+        [-0.8, -0.6],
+        [0.75, 0.8],
+        [0.76, 0.86]
+      ],
+      "facing": "left",
+      "hue": "#ffb000"
+    },
+    {
+      "id": "side-marker-1-left",
+      "box": [
+        [0.7, 0.9],
+        [0.75, 0.8],
+        [0.76, 0.86]
+      ],
+      "facing": "left",
+      "hue": "#ffb000"
+    },
+    {
+      "id": "side-marker-0-right",
+      "box": [
+        [-0.8, -0.6],
+        [-0.8, -0.75],
+        [0.76, 0.86]
+      ],
+      "facing": "right",
+      "hue": "#ffb000"
+    },
+    {
+      "id": "side-marker-1-right",
+      "box": [
+        [0.7, 0.9],
+        [-0.8, -0.75],
+        [0.76, 0.86]
+      ],
+      "facing": "right",
+      "hue": "#ffb000"
+    },
+    {
+      "id": "tail-0-left",
+      "box": [
+        [-1.05, -1],
+        [0.56, 0.65],
+        [0.85, 1.05]
+      ],
+      "facing": "rear",
+      "hue": "#c8102e"
+    },
+    {
+      "id": "tail-1-left",
+      "box": [
+        [-1.05, -1],
+        [0.47, 0.56],
+        [0.85, 1.05]
+      ],
+      "facing": "rear",
+      "hue": "#c8102e"
+    },
+    {
+      "id": "tail-2-left",
+      "box": [
+        [-1.05, -1],
+        [0.362, 0.47],
+        [0.85, 1.05]
+      ],
+      "facing": "rear",
+      "hue": "#c8102e"
+    },
+    {
+      "id": "tail-3-left",
+      "box": [
+        [-1.05, -1],
+        [0.29, 0.362],
+        [0.85, 1.05]
+      ],
+      "facing": "rear",
+      "hue": "#c8102e"
+    },
+    {
+      "id": "tail-0-right",
+      "box": [
+        [-1.05, -1],
+        [-0.65, -0.56],
+        [0.85, 1.05]
+      ],
+      "facing": "rear",
+      "hue": "#c8102e"
+    },
+    {
+      "id": "tail-1-right",
+      "box": [
+        [-1.05, -1],
+        [-0.56, -0.47],
+        [0.85, 1.05]
+      ],
+      "facing": "rear",
+      "hue": "#c8102e"
+    },
+    {
+      "id": "tail-2-right",
+      "box": [
+        [-1.05, -1],
+        [-0.47, -0.362],
+        [0.85, 1.05]
+      ],
+      "facing": "rear",
+      "hue": "#c8102e"
+    },
+    {
+      "id": "tail-3-right",
+      "box": [
+        [-1.05, -1],
+        [-0.362, -0.29],
+        [0.85, 1.05]
+      ],
+      "facing": "rear",
+      "hue": "#c8102e"
+    }
+  ]
+}

@@ -13,11 +13,17 @@ import {
 import type { TrailerId, TruckId } from '../contracts/vehicle';
 import hueffermannUrl from './assets/hueffermann-hpa-24-81-l-trailer.glb?url';
 import kroneUrl from './assets/krone-azw-18-trailer.glb?url';
+import avsUrl from './assets/avs-dw-50-de-15-trailer.glb?url';
+import kaeserUrl from './assets/kaeser-m42-thw-trailer.glb?url';
 import couplingUrl from './assets/coupling.glb?url';
 import arocsBodyUrl from './assets/arocs-1835-ak-body.glb?url';
 import arocsCabUrl from './assets/arocs-1835-ak-cab.glb?url';
 import manBodyUrl from './assets/man-le-18-280-body.glb?url';
 import manCabUrl from './assets/man-le-18-280-cab.glb?url';
+import gkwBodyUrl from './assets/man-tgm-18-290-gkw-body.glb?url';
+import gkwCabUrl from './assets/man-tgm-18-290-gkw-cab.glb?url';
+import mzgwBodyUrl from './assets/man-tgm-18-290-mzgw-body.glb?url';
+import mzgwCabUrl from './assets/man-tgm-18-290-mzgw-cab.glb?url';
 import { DARK_SLOT, SLOT_ATTRIBUTE } from './lamp-lens';
 import { AIDS_LAYER } from './seams';
 
@@ -35,15 +41,21 @@ export type ShellKind = 'cab' | 'body';
 export const CAB_SHELL_URLS = {
   'arocs-1835-ak-cab': arocsCabUrl,
   'man-le-18-280-cab': manCabUrl,
+  'man-tgm-18-290-gkw-cab': gkwCabUrl,
+  'man-tgm-18-290-mzgw-cab': mzgwCabUrl,
 } as const satisfies Record<`${TruckId}-cab`, string>;
 export const BODY_SHELL_URLS = {
   'arocs-1835-ak-body': arocsBodyUrl,
   'man-le-18-280-body': manBodyUrl,
+  'man-tgm-18-290-gkw-body': gkwBodyUrl,
+  'man-tgm-18-290-mzgw-body': mzgwBodyUrl,
 } as const satisfies Record<`${TruckId}-body`, string>;
 
 export const TRAILER_SHELL_URLS = {
   'hueffermann-hpa-24-81-l-trailer': hueffermannUrl,
   'krone-azw-18-trailer': kroneUrl,
+  'avs-dw-50-de-15-trailer': avsUrl,
+  'kaeser-m42-thw-trailer': kaeserUrl,
 } as const satisfies Record<`${TrailerId}-trailer`, string>;
 
 /** The bolt coupling every truck shares (`coupling-dims.ts`). */
@@ -62,6 +74,17 @@ export type TrailerShell = {
   readonly dolly: Shell;
   readonly drawbar: Shell;
 };
+
+/** A rigid trailer's asset holds the body, its drawbar included, and the jockey wheel's tube that swings on it with the leg that telescopes out of it. */
+export type RigidTrailerShell = {
+  readonly trailer: Shell;
+  readonly jockey: Shell;
+  readonly jockeyLeg: Shell;
+};
+
+export type AnyTrailerShell = TrailerShell | RigidTrailerShell;
+
+export const isTurntableShell = (shell: AnyTrailerShell): shell is TrailerShell => 'dolly' in shell;
 
 /** A vertex attribute a glb must carry on every mesh. */
 export type GlbAttribute = 'color' | 'uv';
@@ -164,22 +187,51 @@ export function trailerShellFrom(meshes: readonly Mesh[]): TrailerShell {
   return { trailer: find('trailer'), dolly: find('dolly'), drawbar: find('drawbar') };
 }
 
-/** The coupling's rigid groups: the static housing, the bolt that lifts and the lever that swings. */
+/** The rigid trailer's body, jockey tube and jockey leg among already decoded meshes. */
+export function rigidTrailerShellFrom(meshes: readonly Mesh[]): RigidTrailerShell {
+  const groups = groupMeshes(meshes, ['trailer', 'jockey', 'jockey-leg']);
+  const trailer = groups.get('trailer');
+  const jockey = groups.get('jockey');
+  const jockeyLeg = groups.get('jockey-leg');
+  if (trailer === undefined || jockey === undefined || jockeyLeg === undefined)
+    throw new Error('rigid trailer shell lacks "trailer", "jockey" or "jockey-leg"');
+  return { trailer, jockey, jockeyLeg };
+}
+
+/** Decodes a trailer asset of either kind. */
+export async function parseAnyTrailerShell(data: ArrayBuffer): Promise<AnyTrailerShell> {
+  return anyTrailerShellFrom(await parseMeshes(data));
+}
+
+/** A turntable trailer's shell where the asset has a dolly, else a rigid trailer's. */
+export function anyTrailerShellFrom(meshes: readonly Mesh[]): AnyTrailerShell {
+  return meshes.some((m) => m.name === 'dolly')
+    ? trailerShellFrom(meshes)
+    : rigidTrailerShellFrom(meshes);
+}
+
+/** The coupling's rigid groups: the static mount, the head (housing) that swivels, and in it the bolt that lifts and the lever that swings. */
 export type CouplingShell = {
+  readonly mount: Shell;
   readonly housing: Shell;
   readonly bolt: Shell;
   readonly lever: Shell;
 };
 
-/** The housing, bolt and lever shells among already decoded meshes. */
+/** The mount, housing, bolt and lever shells among already decoded meshes. */
 export function couplingShellFrom(meshes: readonly Mesh[]): CouplingShell {
-  const groups = groupMeshes(meshes, ['housing', 'bolt', 'lever']);
+  const groups = groupMeshes(meshes, ['mount', 'housing', 'bolt', 'lever']);
   const find = (name: string): Shell => {
     const shell = groups.get(name);
     if (shell === undefined) throw new Error(`coupling shell lacks "${name}"`);
     return shell;
   };
-  return { housing: find('housing'), bolt: find('bolt'), lever: find('lever') };
+  return {
+    mount: find('mount'),
+    housing: find('housing'),
+    bolt: find('bolt'),
+    lever: find('lever'),
+  };
 }
 
 async function fetchShell(url: string, key: string): Promise<Shell> {

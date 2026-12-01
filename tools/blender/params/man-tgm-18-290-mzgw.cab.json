@@ -1,0 +1,164 @@
+{
+  "id": "man-tgm-18-290-mzgw",
+  "schema": 3,
+  "style": "crew",
+  "width": 2.5,
+  "frontX": 5.75,
+  "frontAxleX": 4.5,
+  "wheelRadius": 0.5,
+  "cabLength": 3,
+  "cabHeight": 2.9,
+  "frameTop": 1.1,
+  "railBottom": 0.65,
+  "relief": 0.03,
+  "plateRelief": 0.06,
+  "bumperInset": 0.1,
+  "cab": {
+    "windscreenInset": 0.15,
+    "glassSill": 0.9,
+    "glassHeight": 0.756,
+    "sideGlassSetback": 0.176,
+    "sideGlassLength": 0.924,
+    "grilleWidth": 1.25,
+    "grilleSill": 0.144,
+    "grilleHeight": 0.54
+  },
+  "hues": {
+    "body": "#00387b",
+    "glass": "#293133",
+    "grille": "#101214",
+    "white": "#f6f6f6",
+    "beacon": "#1f6fe5",
+    "black": "#101214",
+    "silver": "#a5a5a5"
+  },
+  "lenses": [
+    {
+      "id": "headlamp-0-left",
+      "box": [
+        [5.78, 5.8],
+        [1.045, 1.125],
+        [0.85, 1.05]
+      ],
+      "facing": "front",
+      "hue": "#a5a5a5"
+    },
+    {
+      "id": "headlamp-1-left",
+      "box": [
+        [5.78, 5.8],
+        [0.985, 1.045],
+        [0.85, 1.05]
+      ],
+      "facing": "front",
+      "hue": "#a5a5a5"
+    },
+    {
+      "id": "headlamp-2-left",
+      "box": [
+        [5.78, 5.8],
+        [0.725, 0.985],
+        [0.85, 1.05]
+      ],
+      "facing": "front",
+      "hue": "#a5a5a5"
+    },
+    {
+      "id": "headlamp-0-right",
+      "box": [
+        [5.78, 5.8],
+        [-1.125, -1.045],
+        [0.85, 1.05]
+      ],
+      "facing": "front",
+      "hue": "#a5a5a5"
+    },
+    {
+      "id": "headlamp-1-right",
+      "box": [
+        [5.78, 5.8],
+        [-1.045, -0.985],
+        [0.85, 1.05]
+      ],
+      "facing": "front",
+      "hue": "#a5a5a5"
+    },
+    {
+      "id": "headlamp-2-right",
+      "box": [
+        [5.78, 5.8],
+        [-0.985, -0.725],
+        [0.85, 1.05]
+      ],
+      "facing": "front",
+      "hue": "#a5a5a5"
+    },
+    {
+      "id": "end-outline-front-left",
+      "box": [
+        [5.75, 5.8],
+        [1.04, 1.12],
+        [2.721, 2.771]
+      ],
+      "facing": "front",
+      "hue": "#f4f4ee"
+    },
+    {
+      "id": "side-indicator-left",
+      "box": [
+        [4, 4.08],
+        [1.25, 1.3],
+        [1.35, 1.4]
+      ],
+      "facing": "left",
+      "hue": "#ffb000"
+    },
+    {
+      "id": "end-outline-front-right",
+      "box": [
+        [5.75, 5.8],
+        [-1.12, -1.04],
+        [2.721, 2.771]
+      ],
+      "facing": "front",
+      "hue": "#f4f4ee"
+    },
+    {
+      "id": "side-indicator-right",
+      "box": [
+        [4, 4.08],
+        [-1.3, -1.25],
+        [1.35, 1.4]
+      ],
+      "facing": "right",
+      "hue": "#ffb000"
+    },
+    {
+      "id": "side-marker-cab-left",
+      "box": [
+        [2.85, 3.05],
+        [1.25, 1.3],
+        [1.15, 1.25]
+      ],
+      "facing": "left",
+      "hue": "#ffb000"
+    },
+    {
+      "id": "side-marker-cab-right",
+      "box": [
+        [2.85, 3.05],
+        [-1.3, -1.25],
+        [1.15, 1.25]
+      ],
+      "facing": "right",
+      "hue": "#ffb000"
+    }
+  ],
+  "mirrors": {
+    "mirrorLeft": { "x": 5.535, "y": 1.67, "z": 2.55 },
+    "mirrorRight": { "x": 5.535, "y": -1.67, "z": 2.55 },
+    "wideLeft": { "x": 5.535, "y": 1.67, "z": 2.15 },
+    "wideRight": { "x": 5.535, "y": -1.67, "z": 2.15 },
+    "front": { "x": 5.95, "y": -1, "z": 2.8 }
+  }
+}

@@ -576,6 +576,7 @@ export function createThreeSceneRenderer(
       b.interior.place({
         camera: cockpitCamera,
         heading: truck.heading,
+        steer: frame.snapshot.steer,
         cockpit,
         mirrorLeft,
         mirrorRight,

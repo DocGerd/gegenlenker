@@ -3,7 +3,7 @@ import '../src/styles/tokens.css';
 import '../src/styles/base.css';
 import type { RenderFrame, ViewMode } from '../src/contracts/render';
 import type { Pose2, SimSnapshot } from '../src/contracts/sim';
-import { TRAILER_IDS, TRUCK_IDS, type VehicleParams } from '../src/contracts/vehicle';
+import { hasTurntable, TRAILER_IDS, TRUCK_IDS, type VehicleParams } from '../src/contracts/vehicle';
 import { NO_PREDICTION } from '../src/sim/predict';
 import { mountPerfOverlay } from '../src/render/perf-overlay';
 import { createThreeSceneRenderer } from '../src/render/three-renderer';
@@ -50,14 +50,16 @@ const step = (p: { x: number; y: number }, heading: number, distance: number) =>
 function snapshotAt(seconds: number, v: VehicleParams): SimSnapshot {
   const steer = pinned[0] ?? sweep(seconds, STEER_PERIOD);
   const couplingAngle = v.couplingLimit * (pinned[1] ?? sweep(seconds, COUPLING_PERIOD));
-  const turntableAngle = v.turntableLimit * (pinned[2] ?? sweep(seconds, TURNTABLE_PERIOD));
+  const turntableAngle = hasTurntable(v)
+    ? v.turntableLimit * (pinned[2] ?? sweep(seconds, TURNTABLE_PERIOD))
+    : 0;
   const truckPose: Pose2 = { x: 15, y: 0, heading: Math.PI / 2 }; // inside the clear ring of the placeholder yard
   const coupling = step(truckPose, truckPose.heading, -v.couplingOffset);
   const dollyHeading = truckPose.heading - couplingAngle;
   const dolly: Pose2 = { ...step(coupling, dollyHeading, -v.drawbar), heading: dollyHeading };
   const trailerHeading = dollyHeading - turntableAngle;
   const trailerPose: Pose2 = {
-    ...step(dolly, trailerHeading, -v.trailerWheelbase),
+    ...step(dolly, trailerHeading, hasTurntable(v) ? -v.trailerWheelbase : 0),
     heading: trailerHeading,
   };
   const control = { steer, lever: 0, brake: false, gear: 'N' } as const;

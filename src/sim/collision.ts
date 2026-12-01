@@ -113,13 +113,11 @@ export const createContactQuery =
       }
     }
     const truck = bodies.find((b) => b.body === 'truck');
-    const trailer = bodies.find((b) => b.body === 'trailer');
-    if (truck && trailer && hit(truck.obb, trailer.obb)) {
-      return {
-        body: 'trailer',
-        obstacleId: SELF_OBSTACLE_ID,
-        point: contactPoint(truck.obb, trailer.obb),
-      };
+    if (truck === undefined) return null;
+    for (const { body, obb } of bodies) {
+      if (body === 'trailer' && hit(truck.obb, obb)) {
+        return { body, obstacleId: SELF_OBSTACLE_ID, point: contactPoint(truck.obb, obb) };
+      }
     }
     return null;
   };

@@ -3,13 +3,8 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { collectThreeProblems } from './three-problems';
 import { en } from '../src/i18n/en';
-import { COCKPIT_FOV } from '../src/render/cockpit-camera';
-import { TRUCK_IDS } from '../src/contracts/vehicle';
-import { cabSight } from '../src/render/cab-sight';
-import { interiorLayout, pillarSpans } from '../src/render/cockpit-interior';
+import { INTERIOR_GRAIN_MARKER, INTERIOR_SHADER_MARKER } from '../src/render/interior-material';
 import { QUALITY_FLAGS } from '../src/render/quality';
-import { REALISM_HUES } from '../src/render/realism-hues';
-import { truckById } from '../src/vehicles/registry';
 import {
   bareScreenshot,
   distinctColours,
@@ -26,20 +21,11 @@ import {
 } from './pinned-shoot';
 import { chooseSetting, exerciseEntry, startExercise } from './menu-flow';
 
-/** An unlit vertex colour reaches the canvas as its hue, give or take the rounding of the sRGB frame target. */
-const TOLERANCE = 1;
 /** How much paler (red channel) the horizon haze is than the sky near the header. */
 const HAZE_STEP = 10;
 /** CSS px right of the front mirror's box that clear its frame (6 px) for a probe. */
 const FRONT_FRAME_CLEAR = 10;
 
-const rgb = (hex: number): readonly number[] => [hex >> 16, (hex >> 8) & 0xff, hex & 0xff];
-const HEADLINER = rgb(REALISM_HUES.headliner);
-const DASH = rgb(REALISM_HUES.chevronBlack);
-const PILLAR = rgb(REALISM_HUES.anthracite);
-
-const near = (pixel: number[] | undefined, want: readonly number[]): boolean =>
-  pixel !== undefined && want.every((c, i) => Math.abs((pixel[i] ?? 0) - c) <= TOLERANCE);
 /** The sky gradient at the top of the Low view is blue-dominant; the yard ground is light grey. */
 const isSky = (p: number[] | undefined): boolean =>
   p !== undefined && (p[2] ?? 0) - (p[0] ?? 0) > 40;
@@ -51,6 +37,45 @@ const isHorizonSky = (p: number[] | undefined): boolean =>
   p !== undefined && (p[2] ?? 0) - (p[0] ?? 0) > 25 && p.reduce((a, b) => a + b, 0) > 300;
 const isGround = (p: number[] | undefined): boolean =>
   p !== undefined && p.reduce((a, b) => a + b, 0) > 400;
+/** Neither sky nor yard ground: what the cab interior's dark and grey surfaces draw in the probes. */
+const isInterior = (p: number[] | undefined): boolean =>
+  p !== undefined && !isSky(p) && !isGround(p);
+
+type Counted = { __shaders: number; __grained: number };
+
+/** Runs in the page before the app: counts the WebGL 2 shader sources that hold `marker`, and those that also hold `grain`. */
+function countShaders([marker, grain]: readonly [string, string]): void {
+  const counted = window as unknown as Counted;
+  counted.__shaders = 0;
+  counted.__grained = 0;
+  const source = Object.getOwnPropertyDescriptor(WebGL2RenderingContext.prototype, 'shaderSource')
+    ?.value as WebGL2RenderingContext['shaderSource'] | undefined;
+  if (source === undefined) throw new Error('no shaderSource to wrap');
+  WebGL2RenderingContext.prototype.shaderSource = function (
+    this: WebGL2RenderingContext,
+    shader: WebGLShader,
+    code: string,
+  ): void {
+    if (code.includes(marker)) counted.__shaders += 1;
+    if (code.includes(marker) && code.includes(grain)) counted.__grained += 1;
+    source.call(this, shader, code);
+  };
+}
+
+const interiorShaders = (page: Page): Promise<Counted> =>
+  page.evaluate(() => {
+    const { __shaders, __grained } = window as unknown as Counted;
+    return { __shaders, __grained };
+  });
+
+/** Collects the interior check's warnings: a failed build falls back to the plain material and logs no `THREE.` warning. */
+function interiorFailures(page: Page): string[] {
+  const failures: string[] = [];
+  page.on('console', (m) => {
+    if (m.text().includes('Interior shader failed')) failures.push(m.text());
+  });
+  return failures;
+}
 
 /** The two class II and two class IV mirrors and the front mirror, at the default viewport. */
 const DEFAULT_MIRRORS = 5;
@@ -114,26 +139,11 @@ async function pixelsAt(page: Page, pane: Box, at: readonly (readonly [number, n
   );
 }
 
-/** Probe points: roof header, dashboard edge, and the centre of each pillar where the layout draws one. */
+/** Probe points: the roof header and the dashboard edge. */
 async function probePoints(page: Page) {
   const cockpit = await boxOf(page, '.hud-cockpit');
-  const left = await boxOf(page, '[data-hud="mirrorLeft"]');
-  const right = await boxOf(page, '[data-hud="mirrorRight"]');
-  const layout = interiorLayout(cockpit, left, right);
-  const aspect = cockpit.width / cockpit.height;
-  // The default truck: the menu keeps its first entry unless a setting says otherwise.
-  const sight = cabSight(truckById(TRUCK_IDS[0]));
-  const { left: leftSpan, right: rightSpan } = pillarSpans(sight, aspect, COCKPIT_FOV, layout);
-  if (leftSpan === null || rightSpan === null) throw new Error('no pillar at this viewport');
   const x = Math.round(cockpit.width * 0.55);
-  const mid = Math.round(cockpit.height / 2);
-  const ndc = (v: number) => Math.round(((1 + v) / 2) * cockpit.width);
-  return {
-    header: [x, 3],
-    dash: [x, Math.round(cockpit.height) - 4],
-    pillarLeft: [ndc(-leftSpan.centre), mid],
-    pillarRight: [ndc(rightSpan.centre), mid],
-  } as const;
+  return { header: [x, 3], dash: [x, Math.round(cockpit.height) - 4] } as const;
 }
 
 test(
@@ -141,22 +151,25 @@ test(
   { tag: HEAVY },
   async ({ page }) => {
     test.setTimeout(timeoutWithSettles('balanced', 1) + timeoutWithSettles('low', 1));
+    await page.addInitScript(countShaders, [
+      INTERIOR_SHADER_MARKER,
+      INTERIOR_GRAIN_MARKER,
+    ] as const);
+    const failures = interiorFailures(page);
     await pinnedDrive(page, 'balanced');
 
     await expect(page.locator('.hud[data-interior]')).toHaveCount(1);
+    await expect(page.locator('html')).toHaveAttribute('data-cockpit-interior', 'on');
     const points = await probePoints(page);
-    const [lit, litDash, litLeft, litRight] = await cockpitPixels(page, [
-      points.header,
-      points.dash,
-      points.pillarLeft,
-      points.pillarRight,
-    ]);
-    expect([
-      near(lit, HEADLINER),
-      near(litDash, DASH),
-      near(litLeft, PILLAR),
-      near(litRight, PILLAR),
-    ]).toEqual([true, true, true, true]);
+    // Lit by the legacy lights, so no hue is exact: the header and dash are interior, neither sky nor ground.
+    const [header, dash] = await cockpitPixels(page, [points.header, points.dash]);
+    expect([isInterior(header), isInterior(dash)]).toEqual([true, true]);
+    // The plain fallback passes the probes too: only the Lambert program builds the marker, and
+    // Balanced builds it without the grain.
+    const built = await interiorShaders(page);
+    expect(built.__shaders).toBeGreaterThan(0);
+    expect(built.__grained).toBe(0);
+    expect(failures).toEqual([]);
 
     await page.getByRole('button', { name: en.pause }).click();
     await page
@@ -171,16 +184,7 @@ test(
     // Sky above and ground below first: only a drawn frame can pass, so absence below means something.
     const [top, bottom] = await cockpitPixels(page, [points.header, points.dash]);
     expect([isSky(top), isGround(bottom)]).toEqual([true, true]);
-    const [header, dash, pillarLeft, pillarRight] = await cockpitPixels(page, [
-      points.header,
-      points.dash,
-      points.pillarLeft,
-      points.pillarRight,
-    ]);
-    expect(near(header, HEADLINER)).toBe(false);
-    expect(near(dash, DASH)).toBe(false);
-    expect(near(pillarLeft, PILLAR)).toBe(false);
-    expect(near(pillarRight, PILLAR)).toBe(false);
+    await expect(page.locator('html')).not.toHaveAttribute('data-cockpit-interior', /.*/);
   },
 );
 
@@ -416,8 +420,16 @@ test(
   async ({ page }) => {
     test.setTimeout(PRESET_TIMEOUT_MS.high);
     const three = collectThreeProblems(page);
+    await page.addInitScript(countShaders, [
+      INTERIOR_SHADER_MARKER,
+      INTERIOR_GRAIN_MARKER,
+    ] as const);
+    const failures = interiorFailures(page);
     await pinnedDrive(page, 'high');
     await expect(page.locator('.hud-legend')).toContainText('Q / E');
+    // High draws the lit interior with the grain
+    expect((await interiorShaders(page)).__grained).toBeGreaterThan(0);
+    expect(failures).toEqual([]);
 
     const forward = await shoot(page, 'cockpit');
     expect(await distinctColours(page, forward), 'forward view').toBeGreaterThan(MIN_DRAWN_COLOURS);

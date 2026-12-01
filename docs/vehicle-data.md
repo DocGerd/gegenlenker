@@ -9,6 +9,12 @@ Every numeric vehicle dimension in `src/vehicles/*.ts` is either sourced from ma
 - https://www.codeready.org/trucks/man-trucks/man-le-18-280-off-road-truck
 - https://www.krone-trailer.com/fileadmin/media/downloads/DE/Wechselsysteme/Datenblaetter/Box_Carrier/AZW_18_eL3B9_DE.pdf
 - https://www.thw-hamburg-nord.de/kfz/90793.htm
+- https://storage.mtender.gov.md/get/bb1e0d48-1f75-4a63-936c-a6af847942d0-1769697605097
+- https://www.eurotransport.de/fahrzeuge/lkw/einsatzfahrzeuge-thw-setzt-auf-man/
+- https://hulpverleningsdiensten.nl/wp-content/uploads/2022/07/A-EMPL-THW-2022-06-23-THW-92-468-MzGW-EMPL-01.pdf
+- https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/
+- https://www.thw.de/SharedDocs/Ausstattung/DE/Fahrzeuge/anhaenger_drucklufterzeugung.html
+- https://ov-crailsheim.thw.de/unser-thw-ortsverband/fahrzeuge/lkw-kipper/anhaenger-dle
 
 ## Estimated parameters
 
@@ -102,6 +108,96 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | Mercedes-Benz Arocs 1835 AK | mudflap.gap | 100 mm | typical for the vehicle class, no source found |
 | Mercedes-Benz Arocs 1835 AK | mudflap.clearance | 125 mm | typical for the vehicle class, no source found |
 | Mercedes-Benz Arocs 1835 AK | mudflap.height | 825 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | frontTrack | 2005 mm | dimension line of the MAN TGM 18.320 4x4 BB dimension drawing (SOURCES.TGM_4X4_BB) of the sibling chassis; its assignment to the front axle is inferred |
+| MAN TGM 18.290 4x4 GKW | coupling.mouthWidth | 360 mm | the Ringfeder 4040/G150 mouth (SOURCES.RF4040) every truck shares; the coupling fitted to the THW MAN TGM 4x4 is unverified |
+| MAN TGM 18.290 4x4 GKW | coupling.mouthHeight | 215 mm | the Ringfeder 4040/G150 mouth (SOURCES.RF4040) every truck shares; the coupling fitted to the THW MAN TGM 4x4 is unverified |
+| MAN TGM 18.290 4x4 GKW | coupling.mouthToPin | 126 mm | the Ringfeder 4040/G150 mouth (SOURCES.RF4040) every truck shares; the coupling fitted to the THW MAN TGM 4x4 is unverified |
+| MAN TGM 18.290 4x4 GKW | coupling.catchAngle | 50 ° | UN R55 annex 7 1.3.4 requires coupling at 50° horizontally; taken as the cap, not a measured limit |
+| MAN TGM 18.290 4x4 GKW | coupling.friction | 0.1 | greased steel on steel, boundary lubrication: textbook range about 0.05 to 0.15, taken at 0.1; no source found for the coupling itself |
+| MAN TGM 18.290 4x4 GKW | coupling.pinPlay | 1 mm | a coupling pin about 2 mm under the 40 mm bore of ISO 8755 / DIN 74054, centred in it; unmeasured |
+| MAN TGM 18.290 4x4 GKW | coupling.height | 900 mm | jaw centre of the render model, inside the drawbar eye height range of UN R55 (released drawbar at least 200 mm above ground); no source found |
+| MAN TGM 18.290 4x4 GKW | turningRadius | 8000 mm | half the 16 m turning diameter of a TGM 18.340 4x4 BB fire truck (https://www.idf.nrw.de/aktuelles/dokumente/2018/steckbrief_lf_kats_nrw.pdf), wheelbase not stated there; not measured on the THW trucks |
+| MAN TGM 18.290 4x4 GKW | frameTop | 1100 mm | chassis top and cab floor of the render model; the MAN TGM 18.320 4x4 BB dimension drawing (SOURCES.TGM_4X4_BB) gives about 870 mm (3091 mm cab height less 2217 mm), not used |
+| MAN TGM 18.290 4x4 GKW | steering.lockToLockTurns | 5 turns | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | steering.maxRate | 1.5 turns/s | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | mudflap.gap | 100 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | mudflap.clearance | 125 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | mudflap.height | 825 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | rearOverhang | 1900 mm | frame end 2325 mm behind the rear axle on the 4500 mm wheelbase of the sibling TGM 18.320 4x4 BB drawing (SOURCES.TGM_4X4_BB), not a GKW figure: fitted so the slalom start stays outside its target with the longest trailer (content.test.ts), the box taken flush with the frame end; no GKW body length published |
+| MAN TGM 18.290 4x4 GKW | couplingOffset | 2000 mm | frame end plus coupling crossmember, kept under about 2080 mm, above which the slalom start would lie inside its target with the longest trailer (content.test.ts); no source found |
+| MAN TGM 18.290 4x4 GKW | width | 2500 mm | 4x4 BB bodies at the 2.5 m limit, e.g. https://www.idf.nrw.de/aktuelles/dokumente/2018/steckbrief_lf_kats_nrw.pdf; not published for the THW truck |
+| MAN TGM 18.290 4x4 GKW | bodyTop | 3000 mm | box roof of the body shell (render model, 1.7 m above the floor); no GKW body height published |
+| MAN TGM 18.290 4x4 GKW | eye.height | 2350 mm | cab floor 1.1 m above ground (render model), seated eye 1.25 m above it: seat height plus sitting eye height; no source found |
+| MAN TGM 18.290 4x4 GKW | eye.behindBumper | 1000 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | eye.leftOfCentre | 600 mm | about 0.65 m inboard of the 2.5 m cab side; no source found |
+| MAN TGM 18.290 4x4 GKW | mirror.lateral | 1470 mm | housing 0.3 m clear of the cab side, on arms straight out from the A-pillar (render model); the sibling TGM 18.320 4x4 BB drawing's 2981 mm over the mirrors would put the pivot at 1490 mm, not followed; no source found |
+| MAN TGM 18.290 4x4 GKW | mirror.glassOutboard | 200 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | mirror.behindBumper | 215 mm | arms meet the cab between its front corner and the side window, so the heads stand beside the A-pillar (render model); no source found |
+| MAN TGM 18.290 4x4 GKW | mirror.height | 2550 mm | class II glass from mid-window to near the roof line on THW photos (https://commons.wikimedia.org/wiki/File:MAN_LE_18-280_THW.jpg); no measured source |
+| MAN TGM 18.290 4x4 GKW | mirror.wideBelow | 400 mm | class IV glass stacked under the class II, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.height | 2900 mm | cab roof of the render model, shared by every truck; the sibling TGM 18.320 4x4 BB drawing (SOURCES.TGM_4X4_BB) gives 3091 mm for the new-generation double cab, not used |
+| MAN TGM 18.290 4x4 GKW | cab.windscreenInset | 150 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.glassSill | 900 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.glassHeight | 756 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.sideGlassSetback | 176 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.sideGlassLength | 924 mm | the render model's crew cab, as on the MAN LE 18.280, scaled to the 2.5 m cab width; no source found |
+| MAN TGM 18.290 4x4 GKW | cab.grilleWidth | 1250 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.grilleSill | 144 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.grilleHeight | 540 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.headlampInset | 125 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.headlampWidth | 400 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | cab.lampSill | -250 mm | in the bumper, chosen inside UN R48 6.2.4.2's 1,200 mm; no source found |
+| MAN TGM 18.290 4x4 GKW | cab.lampHeight | 200 mm | in the bumper, chosen inside UN R48 6.2.4.2's 1,200 mm; no source found |
+| MAN TGM 18.290 4x4 GKW | bumperInset | 100 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | tailLamp.inset | 100 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 GKW | tailLamp.width | 420 mm | chambers for indicator, tail and stop, reversing and fog; no source found |
+| MAN TGM 18.290 4x4 GKW | tailLamp.sill | 15 mm | on the floor's rear face, chosen inside UN R48 6.4.4.2's 1,200 mm; no source found |
+| MAN TGM 18.290 4x4 GKW | tailLamp.height | 80 mm | on the floor's rear face, chosen inside UN R48 6.4.4.2's 1,200 mm; no source found |
+| MAN TGM 18.290 4x4 MzGW | frontTrack | 2005 mm | dimension line of the MAN TGM 18.320 4x4 BB dimension drawing (SOURCES.TGM_4X4_BB) of the sibling chassis; its assignment to the front axle is inferred |
+| MAN TGM 18.290 4x4 MzGW | coupling.mouthWidth | 360 mm | the Ringfeder 4040/G150 mouth (SOURCES.RF4040) every truck shares; the coupling fitted to the THW MAN TGM 4x4 is unverified |
+| MAN TGM 18.290 4x4 MzGW | coupling.mouthHeight | 215 mm | the Ringfeder 4040/G150 mouth (SOURCES.RF4040) every truck shares; the coupling fitted to the THW MAN TGM 4x4 is unverified |
+| MAN TGM 18.290 4x4 MzGW | coupling.mouthToPin | 126 mm | the Ringfeder 4040/G150 mouth (SOURCES.RF4040) every truck shares; the coupling fitted to the THW MAN TGM 4x4 is unverified |
+| MAN TGM 18.290 4x4 MzGW | coupling.catchAngle | 50 ° | UN R55 annex 7 1.3.4 requires coupling at 50° horizontally; taken as the cap, not a measured limit |
+| MAN TGM 18.290 4x4 MzGW | coupling.friction | 0.1 | greased steel on steel, boundary lubrication: textbook range about 0.05 to 0.15, taken at 0.1; no source found for the coupling itself |
+| MAN TGM 18.290 4x4 MzGW | coupling.pinPlay | 1 mm | a coupling pin about 2 mm under the 40 mm bore of ISO 8755 / DIN 74054, centred in it; unmeasured |
+| MAN TGM 18.290 4x4 MzGW | coupling.height | 900 mm | jaw centre of the render model, inside the drawbar eye height range of UN R55 (released drawbar at least 200 mm above ground); no source found |
+| MAN TGM 18.290 4x4 MzGW | turningRadius | 8000 mm | half the 16 m turning diameter of a TGM 18.340 4x4 BB fire truck (https://www.idf.nrw.de/aktuelles/dokumente/2018/steckbrief_lf_kats_nrw.pdf), wheelbase not stated there; not measured on the THW trucks |
+| MAN TGM 18.290 4x4 MzGW | frameTop | 1100 mm | chassis top and cab floor of the render model; the MAN TGM 18.320 4x4 BB dimension drawing (SOURCES.TGM_4X4_BB) gives about 870 mm (3091 mm cab height less 2217 mm), not used |
+| MAN TGM 18.290 4x4 MzGW | steering.lockToLockTurns | 5 turns | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 MzGW | steering.maxRate | 1.5 turns/s | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 MzGW | mudflap.gap | 100 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 MzGW | mudflap.clearance | 125 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 MzGW | mudflap.height | 825 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 MzGW | rearOverhang | 1800 mm | frame end 2325 mm behind the rear axle in the sibling TGM 18.320 4x4 BB drawing (SOURCES.TGM_4X4_BB), not an MzGW figure: fitted so the truck work lamps still light as far back as the reversing lamps (lamp-light.test.ts), the tail lift not added; the Empl data sheet (SOURCES.EMPL_MZGW) gives no body length |
+| MAN TGM 18.290 4x4 MzGW | couplingOffset | 1900 mm | frame end plus coupling crossmember, kept low enough that the slalom start stays outside its target with the longest trailer (content.test.ts); the sibling TGM 18.320 4x4 BB drawing (SOURCES.TGM_4X4_BB) has the coupling tip 2696 mm behind the axle; no source found |
+| MAN TGM 18.290 4x4 MzGW | width | 2500 mm | 4x4 BB bodies at the 2.5 m limit, e.g. https://www.idf.nrw.de/aktuelles/dokumente/2018/steckbrief_lf_kats_nrw.pdf; not published for the THW truck |
+| MAN TGM 18.290 4x4 MzGW | bodyTop | 2750 mm | tarpaulin top of the body shell (render model); the Empl data sheet (SOURCES.EMPL_MZGW) gives side boards of about 1,000 mm and a headboard of about 1,700 mm above the deck, not the frame height |
+| MAN TGM 18.290 4x4 MzGW | eye.height | 2350 mm | cab floor 1.1 m above ground (render model), seated eye 1.25 m above it: seat height plus sitting eye height; no source found |
+| MAN TGM 18.290 4x4 MzGW | eye.behindBumper | 1000 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 MzGW | eye.leftOfCentre | 600 mm | about 0.65 m inboard of the 2.5 m cab side; no source found |
+| MAN TGM 18.290 4x4 MzGW | mirror.lateral | 1470 mm | housing 0.3 m clear of the cab side, on arms straight out from the A-pillar (render model); the sibling TGM 18.320 4x4 BB drawing's 2981 mm over the mirrors would put the pivot at 1490 mm, not followed; no source found |
+| MAN TGM 18.290 4x4 MzGW | mirror.glassOutboard | 200 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 MzGW | mirror.behindBumper | 215 mm | arms meet the cab between its front corner and the side window, so the heads stand beside the A-pillar (render model); no source found |
+| MAN TGM 18.290 4x4 MzGW | mirror.height | 2550 mm | class II glass from mid-window to near the roof line on THW photos (https://commons.wikimedia.org/wiki/File:MAN_LE_18-280_THW.jpg); no measured source |
+| MAN TGM 18.290 4x4 MzGW | mirror.wideBelow | 400 mm | class IV glass stacked under the class II, no source found |
+| MAN TGM 18.290 4x4 MzGW | cab.height | 2900 mm | cab roof of the render model, shared by every truck; the sibling TGM 18.320 4x4 BB drawing (SOURCES.TGM_4X4_BB) gives 3091 mm for the new-generation double cab, not used |
+| MAN TGM 18.290 4x4 MzGW | cab.windscreenInset | 150 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 MzGW | cab.glassSill | 900 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 MzGW | cab.glassHeight | 756 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 MzGW | cab.sideGlassSetback | 176 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 MzGW | cab.sideGlassLength | 924 mm | the render model's crew cab, as on the MAN LE 18.280, scaled to the 2.5 m cab width; no source found |
+| MAN TGM 18.290 4x4 MzGW | cab.grilleWidth | 1250 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 MzGW | cab.grilleSill | 144 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 MzGW | cab.grilleHeight | 540 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 MzGW | cab.headlampInset | 125 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 MzGW | cab.headlampWidth | 400 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 MzGW | cab.lampSill | -250 mm | in the bumper, chosen inside UN R48 6.2.4.2's 1,200 mm; no source found |
+| MAN TGM 18.290 4x4 MzGW | cab.lampHeight | 200 mm | in the bumper, chosen inside UN R48 6.2.4.2's 1,200 mm; no source found |
+| MAN TGM 18.290 4x4 MzGW | bumperInset | 100 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 MzGW | tailLamp.inset | 100 mm | typical for the vehicle class, no source found |
+| MAN TGM 18.290 4x4 MzGW | tailLamp.width | 420 mm | chambers for indicator, tail and stop, reversing and fog; no source found |
+| MAN TGM 18.290 4x4 MzGW | tailLamp.sill | 15 mm | on the floor's rear face, chosen inside UN R48 6.4.4.2's 1,200 mm; no source found |
+| MAN TGM 18.290 4x4 MzGW | tailLamp.height | 80 mm | on the floor's rear face, chosen inside UN R48 6.4.4.2's 1,200 mm; no source found |
 | Krone AZW 18 | eye.thickness | 30 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
 | Krone AZW 18 | eye.width | 90 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
 | Krone AZW 18 | eye.heightRange | 300 mm | UN R55 annex 5 5.3.2 requires at least 300 mm up and down; the trailer's own range is not published |
@@ -148,13 +244,66 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | Hüffermann HPA 24.81 L | underrunGuard.height | 250 mm | typical for the vehicle class, no source found |
 | Hüffermann HPA 24.81 L | underrunGuard.strutOffset | 640 mm | typical for the vehicle class, no source found |
 | Hüffermann HPA 24.81 L | underrunGuard.strutWidth | 100 mm | typical for the vehicle class, no source found |
-| Hüffermann HPA 24.81 L | tailLamp.inset | 250 mm | on the loading ramps, chosen inside UN R48 6.10.4.1's 400 mm; no source found |
-| Hüffermann HPA 24.81 L | tailLamp.width | 540 mm | on the loading ramps, no source found |
+| Hüffermann HPA 24.81 L | tailLamp.inset | 250 mm | on the rear lamp carrier, chosen inside UN R48 6.10.4.1's 400 mm; no source found |
+| Hüffermann HPA 24.81 L | tailLamp.width | 540 mm | on the rear lamp carrier, no source found |
 | Hüffermann HPA 24.81 L | tailLamp.sill | 100 mm | typical for the vehicle class, no source found |
 | Hüffermann HPA 24.81 L | tailLamp.height | 200 mm | typical for the vehicle class, no source found |
 | Hüffermann HPA 24.81 L | mudflap.gap | 100 mm | typical for the vehicle class, no source found |
 | Hüffermann HPA 24.81 L | mudflap.clearance | 125 mm | typical for the vehicle class, no source found |
 | Hüffermann HPA 24.81 L | mudflap.height | 825 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | drawbar | 3600 mm | length to eye − rear overhang |
+| AVS DW 50 DE 15 Lichtmast | eye.bore | 40 mm | standard drawbar eye of ISO 8755 / DIN 74054, taken from the support load and the height-adjustable drawbar; no datasheet found |
+| AVS DW 50 DE 15 Lichtmast | eye.thickness | 30 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| AVS DW 50 DE 15 Lichtmast | eye.width | 90 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| AVS DW 50 DE 15 Lichtmast | eye.heightRange | 300 mm | height-adjustable drawbar on the maker's units (https://www.avs-aggregatebau.de/produkte/40-125-fahrbar/); range taken as UN R55 annex 5 5.3.2's 300 mm, not published |
+| AVS DW 50 DE 15 Lichtmast | eye.shank | 500 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| AVS DW 50 DE 15 Lichtmast | rearAxleCount | 1 | one wheel each side in every photo at https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/, unlike the tandem of the maker's mobile 20–125 kVA units (https://www.avs-aggregatebau.de/produkte/40-125-fahrbar/); not stated for this unit |
+| AVS DW 50 DE 15 Lichtmast | frontOverhang | 1850 mm | the housing length less the rear overhang; a 3.5 m housing and a 1.75 m A-frame drawbar splitting the 5,250 mm length to eye; no source found |
+| AVS DW 50 DE 15 Lichtmast | rearOverhang | 1650 mm | axle 0.1 m behind the housing's middle, so the drawbar carries the 150 kg support load (https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/); a 3.5 m housing and a 1.75 m A-frame drawbar splitting the 5,250 mm length to eye; no source found |
+| AVS DW 50 DE 15 Lichtmast | lengthToEye | 5250 mm | overall length 5,250 mm (https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/), taken as eye to body rear: the page does not say whether it includes the drawbar |
+| AVS DW 50 DE 15 Lichtmast | track | 2080 mm | the wheels stand outboard of the housing (photos at https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/); their mudguards end at the overall width; no source found |
+| AVS DW 50 DE 15 Lichtmast | deckHeight | 900 mm | housing floor over the chassis frame; no source found |
+| AVS DW 50 DE 15 Lichtmast | housingWidth | 1800 mm | the overall width less a wheel and mudguard each side, which stand outboard of the housing in the photos at https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/; the rear lamps at its corners keep UN R48 6.5.4's 400 mm from the overall width; no source found |
+| AVS DW 50 DE 15 Lichtmast | mudguardLength | 700 mm | the mudguard over each wheel, out to the overall width (photos at https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/): a tyre of about 630 mm plus its clearance; no source found |
+| AVS DW 50 DE 15 Lichtmast | couplingLimit | 80 ° | mechanical stop near 90°: A-frame meets the truck frame end |
+| AVS DW 50 DE 15 Lichtmast | underrunGuard.depth | 50 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | underrunGuard.inset | 100 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | underrunGuard.lowerEdge | 300 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | underrunGuard.height | 250 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | underrunGuard.strutOffset | 640 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | underrunGuard.strutWidth | 100 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | tailLamp.inset | 20 mm | at the housing's rear corners (photos at https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/), inside UN R48 6.5.4's 400 mm from the overall width |
+| AVS DW 50 DE 15 Lichtmast | tailLamp.width | 360 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | tailLamp.sill | 100 mm | on the housing's rear face, chosen inside UN R48 6.4.4.2's 1,200 mm; no source found |
+| AVS DW 50 DE 15 Lichtmast | tailLamp.height | 200 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | mudflap.gap | 100 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | mudflap.clearance | 150 mm | below the mudguards over the outboard tyres (render model); no source found |
+| AVS DW 50 DE 15 Lichtmast | mudflap.height | 450 mm | below the mudguards over the outboard tyres (render model); no source found |
+| Kaeser M42 Drucklufterzeuger | drawbar | 2810 mm | length to eye − rear overhang |
+| Kaeser M42 Drucklufterzeuger | eye.bore | 40 mm | a drawbar eye (owner, #682; https://www.thw-mannheim.de/unser-thw-ortsverband/unsere-fahrzeuge/fgr-r-dle/ lists a coupling changeable between ball and eye), taken as the standard eye of ISO 8755 / DIN 74054; no datasheet found |
+| Kaeser M42 Drucklufterzeuger | eye.thickness | 30 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| Kaeser M42 Drucklufterzeuger | eye.width | 90 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| Kaeser M42 Drucklufterzeuger | eye.heightRange | 300 mm | the jockey wheel's crank travel, taken as UN R55 annex 5 5.3.2's 300 mm; not published |
+| Kaeser M42 Drucklufterzeuger | eye.shank | 500 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| Kaeser M42 Drucklufterzeuger | frontOverhang | 1100 mm | the canopy length less the rear overhang; a 2.1 m canopy and a 1.71 m A-frame drawbar splitting the 3,810 mm length to eye; no source found |
+| Kaeser M42 Drucklufterzeuger | rearOverhang | 1000 mm | axle 0.05 m behind the canopy's middle, so the drawbar carries a support load; a 2.1 m canopy and a 1.71 m A-frame drawbar splitting the 3,810 mm length to eye; no source found |
+| Kaeser M42 Drucklufterzeuger | lengthToEye | 3810 mm | overall length 3,810 mm at https://ov-crailsheim.thw.de/unser-thw-ortsverband/fahrzeuge/lkw-kipper/anhaenger-dle (3,820 mm at https://www.thw-mannheim.de/unser-thw-ortsverband/unsere-fahrzeuge/fgr-r-dle/), taken as eye to body rear; the pages do not say where it is measured |
+| Kaeser M42 Drucklufterzeuger | track | 1150 mm | tyres under the canopy, inside its width; no source found |
+| Kaeser M42 Drucklufterzeuger | deckHeight | 750 mm | canopy floor over the frame and small trailer tyres; no source found |
+| Kaeser M42 Drucklufterzeuger | couplingLimit | 80 ° | mechanical stop near 90°: A-frame meets the truck frame end |
+| Kaeser M42 Drucklufterzeuger | underrunGuard.depth | 50 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | underrunGuard.inset | 100 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | underrunGuard.lowerEdge | 300 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | underrunGuard.height | 150 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | underrunGuard.strutOffset | 400 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | underrunGuard.strutWidth | 100 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | tailLamp.inset | 100 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | tailLamp.width | 360 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | tailLamp.sill | 100 mm | on the canopy's rear face, chosen inside UN R48 6.4.4.2's 1,200 mm; no source found |
+| Kaeser M42 Drucklufterzeuger | tailLamp.height | 200 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | mudflap.gap | 80 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | mudflap.clearance | 120 mm | below the canopy frame over small trailer tyres (render model); no source found |
+| Kaeser M42 Drucklufterzeuger | mudflap.height | 320 mm | below the canopy frame over small trailer tyres (render model); no source found |
 <!-- estimates:end -->
 <!-- prettier-ignore-end -->
 

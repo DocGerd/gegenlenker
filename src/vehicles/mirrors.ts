@@ -36,6 +36,8 @@ export type MirrorOptics = {
 export const CLASS_II_YAW: Readonly<Record<TruckId, number>> = {
   'man-le-18-280': degToRad(4),
   'arocs-1835-ak': degToRad(6),
+  'man-tgm-18-290-gkw': degToRad(6),
+  'man-tgm-18-290-mzgw': degToRad(6),
 };
 
 export const CLASS_II_OPTICS = {
