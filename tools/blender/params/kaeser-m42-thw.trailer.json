@@ -24,7 +24,21 @@
     "height": 0.1,
     "eyeX": 2.81,
     "eyeZ": 0.9,
-    "eyeBlock": { "back": 0.15, "front": 0.05, "halfWidth": 0.1, "halfHeight": 0.07 }
+    "eyeBlock": { "back": 0.15, "front": 0.05, "halfWidth": 0.1, "halfHeight": 0.07 },
+    "coupler": { "length": 0.45, "halfWidth": 0.07, "halfHeight": 0.06 }
+  },
+  "jockey": {
+    "behind": 0.9,
+    "tubeRadius": 0.03,
+    "wheelRadius": 0.1,
+    "wheelWidth": 0.06,
+    "crank": 0.25,
+    "sleeve": 0.35,
+    "legRadius": 0.022,
+    "legTop": 0.05,
+    "foot": 0.02,
+    "travel": 0.25,
+    "pivot": { "x": 1.91, "y": -0.220662, "z": 0.864191 }
   },
   "eye": { "bore": 0.04, "thickness": 0.03, "width": 0.09 },
   "hues": {
