@@ -111,14 +111,10 @@ describe('asset registry', () => {
 
   it('runtime-caches the textures the default preset does not draw, not the transcoder', () => {
     expect([...ignored].sort()).toEqual([
-      '**/arocs-1835-ak-interior-*.glb',
       '**/asphalt-albedo-*.ktx2',
       '**/asphalt-packed-*.ktx2',
       '**/concrete-albedo-*.ktx2',
       '**/concrete-packed-*.ktx2',
-      '**/man-le-18-280-interior-*.glb',
-      '**/man-tgm-18-290-gkw-interior-*.glb',
-      '**/man-tgm-18-290-mzgw-interior-*.glb',
       '**/pavers-albedo-*.ktx2',
       '**/pavers-packed-*.ktx2',
       '**/sky-*.ktx2',
