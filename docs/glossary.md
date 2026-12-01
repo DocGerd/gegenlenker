@@ -8,6 +8,7 @@ One term per concept in `src/i18n/en.ts` (US spelling) and `src/i18n/de.ts`. Kee
 | Truck                                            | truck                                                                       | Lkw                                                               |
 | Truck driven without its trailer                 | no trailer (solo)                                                           | ohne Anhänger (solo)                                              |
 | Trailer's front steering part                    | drawbar                                                                     | Deichsel                                                          |
+| Wheel that holds a parked rigid drawbar up       | jockey wheel                                                                | Stützrad                                                          |
 | Truck-to-drawbar angle                           | coupling angle                                                              | Kupplungswinkel                                                   |
 | Join truck and trailer / part them               | couple / uncouple                                                           | ankuppeln / abkuppeln                                             |
 | Ring at the drawbar's front end                  | drawbar eye                                                                 | Zugöse                                                            |
@@ -17,6 +18,7 @@ One term per concept in `src/i18n/en.ts` (US spelling) and `src/i18n/de.ts`. Kee
 | Coupling button and key U, and its legend row    | coupling                                                                    | Kupplung                                                          |
 | Step: open the jaw before backing on             | open coupling                                                               | Kupplung öffnen                                                   |
 | Step: the drawbar's height adjuster sets the eye | set eye height                                                              | Zugöse auf Kupplungshöhe einstellen                               |
+| Step: rigid drawbar's jockey wheel sets the eye  | crank the jockey wheel to coupling height                                   | Stützrad auf Kupplungshöhe kurbeln                                |
 | Pin showing the bolt locked; step: look at it    | indicator pin; check indicator pin                                          | Kontrollstift; Kontrollstift prüfen                               |
 | Step: air, electrics, EBS, parking brake         | connect lines, release parking brake                                        | Leitungen anschließen, Feststellbremse lösen                      |
 | Result rows: a step skipped before towing off    | indicator pin not checked / lines not connected                             | Kontrollstift nicht geprüft / Leitungen nicht angeschlossen       |
