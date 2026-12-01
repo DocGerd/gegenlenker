@@ -8,9 +8,9 @@ import type {
 } from '../contracts/render';
 import type { SignallingMode, Sight, SignId } from '../contracts/einweiser';
 import type { Role } from '../contracts/exercise';
-import type { Gear, SimSnapshot } from '../contracts/sim';
+import type { SimSnapshot } from '../contracts/sim';
 import { isDrivingInput, type GoalCue } from '../scoring/score';
-import { applyMessages, formatNumber, t } from '../i18n/i18n';
+import { applyMessages, t } from '../i18n/i18n';
 import type { MessageKey } from '../i18n/en';
 import { SIGN_NAME } from '../i18n/sign-names';
 import { isFormField } from '../input/keyboard';
@@ -30,7 +30,8 @@ import type { Ahead } from '../sim/predict';
 import { createCounters } from './counters';
 import { place, query, setHidden } from './dom';
 import { createEinweiserReadout } from './einweiser-readout';
-import { createGauge, type Gauge } from './gauges';
+import { createGaugePanel } from './gauges';
+import { createGearSpeed, placeTargetArrow } from './readouts';
 import { createHitchButton, HITCH_ICON, type HitchAction } from './hitch-button';
 import {
   measurePanelsBottom,
@@ -186,7 +187,6 @@ const VIEW_OF: Partial<Record<Action, TopDownMode>> = {
 };
 /** Aids drawn in the top-down view only; the outside view shows none of them. */
 const TOP_DOWN_AIDS: readonly (keyof AidFlags)[] = ['path', 'tracks', 'ghost'];
-const MS_TO_KMH = 3.6;
 /**
  * Cockpit widths below which the legend drops to one column: it must fit right of the wheel and
  * gears, and where the cockpit reaches the screen's right edge, left of the lever as well.
@@ -391,8 +391,6 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   const toolbar = query(hud, 'toolbar', HTMLElement);
   // the driver's only; the gauges also need a trailer
   const gaugeBox = hud.querySelector<HTMLElement>('[data-hud="gauges"]');
-  const speed = hud.querySelector<HTMLElement>('[data-hud="speed"]');
-  const gearEl = hud.querySelector<HTMLElement>('[data-hud="gear"]');
   const arrow = hud.querySelector<HTMLElement>('[data-hud="targetArrow"]');
   // the Einweiser's alone
   const einweiser = createEinweiserReadout(hud);
@@ -418,22 +416,16 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   briefToggle.title = t('briefToggle');
   briefToggle.setAttribute('aria-label', t('briefToggle'));
 
-  let gauges: { readonly coupling: Gauge; readonly turntable: Gauge | null } | null = null;
-  if (gaugeBox !== null && !('solo' in opts)) {
-    gauges = {
-      coupling: createGauge(t('couplingAngle'), opts.couplingLimit),
-      turntable:
-        'turntableLimit' in opts ? createGauge(t('turntableAngle'), opts.turntableLimit) : null,
-    };
-    gauges.coupling.set(0);
-    gauges.turntable?.set(0);
-    gaugeBox.append(
-      ...[gauges.coupling, gauges.turntable].flatMap((g) => (g === null ? [] : [g.el])),
-    );
-    gaugeBox.toggleAttribute('data-single', gauges.turntable === null);
-  }
+  const gauges =
+    gaugeBox !== null && !('solo' in opts)
+      ? createGaugePanel(gaugeBox, {
+          coupling: opts.couplingLimit,
+          turntable: 'turntableLimit' in opts ? opts.turntableLimit : null,
+        })
+      : null;
 
   const counters = createCounters(hud);
+  const gearSpeed = createGearSpeed(hud);
 
   let view = opts.topDown;
   /** The view a preset without the outside view falls back to. */
@@ -755,21 +747,8 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
     { signal },
   );
 
-  // Last written values; update() compares these before touching the DOM.
-  let shownTenths = -1;
-  let shownGear: Gear | null = 'P';
-  if (gearEl) {
-    gearEl.textContent = 'P';
-    gearEl.dataset['gear'] = 'P';
-  }
   /** A gear other than P has been selected: the start hint is done. */
   let started = false;
-
-  const writeSpeed = (tenths: number): void => {
-    shownTenths = tenths;
-    if (speed) speed.textContent = `${formatNumber(tenths / 10, 1)} km/h`;
-  };
-  writeSpeed(0);
 
   let lastControl: SimSnapshot['control'] | null = null;
   /** On a short screen the first drive input collapses the brief, and any later change closes the open legend. */
@@ -819,19 +798,9 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   return {
     update(s, ahead = null) {
       onControl(s.control);
-      const tenths = Math.round(Math.abs(s.speed) * MS_TO_KMH * 10);
-      if (tenths !== shownTenths) writeSpeed(tenths);
-
-      const gear = s.control.gear;
-      if (gear !== 'P') started = true;
-      if (gearEl && gear !== shownGear) {
-        shownGear = gear;
-        gearEl.textContent = gear;
-        gearEl.dataset['gear'] = gear;
-      }
-
-      gauges?.coupling.set(s.couplingAngle);
-      gauges?.turntable?.set(s.turntableAngle);
+      gearSpeed.update(s);
+      if (s.control.gear !== 'P') started = true;
+      gauges?.update(s);
 
       hitch.update(s);
 
@@ -961,13 +930,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
       else syncToggles();
     },
     setTargetArrow(next) {
-      if (arrow === null) return;
-      setHidden(arrow, next === null);
-      if (next === null) return;
-      const x = Math.round(next.x);
-      const y = Math.round(next.y);
-      const deg = Math.round((next.angle * 180) / Math.PI);
-      arrow.style.transform = `translate(${x}px, ${y}px) rotate(${deg}deg)`;
+      placeTargetArrow(arrow, next);
     },
     setGoal(cue) {
       goalCueView.set(cue);
