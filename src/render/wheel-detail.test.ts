@@ -17,7 +17,7 @@ import {
   TOP_DOWN_LAYERS,
 } from './seams';
 import { wheelGeometry } from './vehicle-geometry';
-import { proceduralTrailer, proceduralTruck } from './vehicle-visual';
+import { proceduralTrailer, proceduralTruck, WHEEL_SET_NAME } from './vehicle-visual';
 import {
   detailedWheel,
   drumReach,
@@ -158,7 +158,7 @@ function detailBounds(root: Object3D): { box: Box3; triangles: number } {
   const box = new Box3();
   let count = 0;
   for (const m of meshesOf(root)) {
-    if (m.layers.mask === 1 << PERSPECTIVE_LAYER && m.castShadow) {
+    if (m.visible && m.layers.mask === 1 << PERSPECTIVE_LAYER && m.castShadow) {
       box.expandByObject(m);
       count += triangles(m.geometry);
     }
@@ -178,7 +178,9 @@ function both(make: () => Visual) {
   const before = new Map(meshesOf(visual.object).map((m) => [m, m.layers.mask]));
   visual.setLook(lookFor(DETAILED, 'day'));
   const detailed = detailBounds(visual.object);
-  const moved = meshesOf(visual.object).filter((m) => before.get(m) !== m.layers.mask);
+  const moved = meshesOf(visual.object).filter(
+    (m) => before.has(m) && before.get(m) !== m.layers.mask,
+  );
   const wheels = new Box3();
   for (const m of moved) wheels.expandByObject(m);
   return { visual, before, discs, detailed, moved, wheels };
@@ -207,12 +209,16 @@ describe('wheelDetail on the vehicles', () => {
         expect(m.layers.test(topDown)).toBe(true);
         for (const layers of perspective) expect(m.layers.test(layers)).toBe(false);
       }
-      expect(meshesOf(visual.object)).toHaveLength(before.size);
+      expect(meshesOf(visual.object).filter((m) => m.name !== WHEEL_SET_NAME)).toHaveLength(
+        before.size,
+      );
       const geometries = new Map(meshesOf(visual.object).map((m) => [m, m.geometry]));
       visual.setLook(lookFor(DISCS, 'day'));
       visual.setLook(lookFor(DETAILED, 'day'));
       visual.setLook(lookFor(DISCS, 'day'));
-      for (const m of meshesOf(visual.object)) expect(m.layers.mask).toBe(before.get(m));
+      for (const m of meshesOf(visual.object).filter((m) => before.has(m))) {
+        expect(m.layers.mask).toBe(before.get(m));
+      }
       visual.setLook(lookFor(DETAILED, 'day'));
       // the detailed builds are made once
       for (const m of meshesOf(visual.object)) expect(m.geometry).toBe(geometries.get(m));
