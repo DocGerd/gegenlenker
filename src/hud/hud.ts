@@ -167,7 +167,8 @@ const COMPACT_WIDTH = 720;
 const COMPACT_WIDTH_WITH_LEVER = 840;
 /**
  * Cockpit heights below which the legend opens to the drive keys only: the full list takes the
- * mirrors' room. At 1280 wide the full list keeps class IV from this height; `layout.spec` pins it.
+ * mirrors' room. At 1280 wide the full list keeps class IV from this height;
+ * `e2e/mirrors-layout.spec.ts` pins it.
  */
 const SHORT_HEIGHT = 740;
 /**
