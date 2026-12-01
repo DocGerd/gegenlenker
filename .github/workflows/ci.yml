@@ -126,7 +126,7 @@ jobs:
   # Software GL (SwiftShader) draws the multisample frame target slowly. Playwright cuts a suite
   # into runs of equal test count, so the suite is first split by cost class: `@heavy` (Balanced and
   # High draws, preset comparisons, many stepped frames), `@slow` (several times a `@heavy` test),
-  # the layout spec (many short tests), and the rest (`light`). Each class is cut into slices
+  # the layout specs (`e2e/*layout.spec.ts`, many short tests), and the rest (`light`). Each class is cut into slices
   # (`suite:i/n` in `runs`) and each job runs the slices packed to even its worst-case cost (the
   # slowest recorded run of each slice, plus setup), from recorded per-test durations: a job must
   # stay well under its timeout on a slow runner, so never pair a `slow` slice with a costly
@@ -152,24 +152,24 @@ jobs:
       matrix:
         include:
           - { id: 1, runs: 'heavy:1/24 heavy:17/24' }
-          - { id: 2, runs: 'heavy:2/24 slow:6/17 slow:7/17 slow:12/17 layout:11/12' }
-          - { id: 3, runs: 'heavy:3/24 slow:14/17 layout:1/12' }
+          - { id: 2, runs: 'heavy:2/24 slow:6/17 slow:7/17 slow:12/17 layout:1/12' }
+          - { id: 3, runs: 'heavy:3/24 slow:14/17 layout:4/12' }
           - { id: 4, runs: 'heavy:4/24 slow:9/17 light:1/6' }
           - { id: 5, runs: 'heavy:5/24 heavy:7/24 heavy:19/24 slow:15/17' }
           - { id: 6, runs: 'heavy:6/24 heavy:15/24 slow:16/17' }
           - { id: 7, runs: 'heavy:8/24 heavy:21/24 heavy:23/24' }
-          - { id: 8, runs: 'heavy:9/24 heavy:13/24 slow:4/17 layout:5/12' }
+          - { id: 8, runs: 'heavy:9/24 heavy:13/24 slow:4/17 layout:3/12' }
           - { id: 9, runs: 'heavy:10/24 light:2/6 light:4/6' }
           - { id: 10, runs: 'heavy:11/24 light:3/6' }
-          - { id: 11, runs: 'heavy:12/24 layout:6/12' }
-          - { id: 12, runs: 'heavy:14/24 slow:2/17 slow:8/17 layout:4/12 layout:8/12 light:6/6' }
-          - { id: 13, runs: 'heavy:16/24 layout:3/12 layout:10/12' }
-          - { id: 14, runs: 'heavy:18/24 layout:7/12' }
-          - { id: 15, runs: 'heavy:20/24 layout:9/12' }
-          - { id: 16, runs: 'heavy:22/24 heavy:24/24' }
+          - { id: 11, runs: 'heavy:12/24 layout:5/12' }
+          - { id: 12, runs: 'heavy:14/24 slow:2/17 slow:8/17 layout:9/12 light:6/6' }
+          - { id: 13, runs: 'heavy:16/24 layout:6/12 layout:7/12' }
+          - { id: 14, runs: 'heavy:18/24 layout:11/12' }
+          - { id: 15, runs: 'heavy:20/24 layout:10/12' }
+          - { id: 16, runs: 'heavy:22/24 heavy:24/24 layout:2/12' }
           - { id: 17, runs: 'slow:1/17 slow:3/17 slow:5/17 slow:11/17 light:5/6' }
           - { id: 18, runs: 'slow:10/17 slow:13/17 slow:17/17' }
-          - { id: 19, runs: 'layout:2/12 layout:12/12' }
+          - { id: 19, runs: 'layout:8/12 layout:12/12' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
