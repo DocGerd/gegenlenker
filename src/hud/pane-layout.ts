@@ -1,4 +1,5 @@
-import type { Rect } from '../contracts/render';
+import type { Rect, ViewRects } from '../contracts/render';
+import { place, setHidden } from './dom';
 
 /** A wrapped view control rounds each visual row's ends: its segments carry `data-row-start` / `data-row-end`. */
 export const syncSegmentRows = (viewButtons: readonly HTMLElement[]): void => {
@@ -128,4 +129,31 @@ export const measurePanelsBottom = (
     topDown.toggleAttribute(a, reserved.includes(a));
   }
   return overflows ? Infinity : bottom - top;
+};
+
+/** The mirror views, in the order the HUD draws them. */
+export const MIRROR_KEYS = [
+  'mirrorLeft',
+  'mirrorRight',
+  'wideLeft',
+  'wideRight',
+  'front',
+  'close',
+] as const;
+
+export const placeMirrors = (mirrors: readonly HTMLElement[], views: ViewRects): void => {
+  // a class IV mirror hangs from the arm of the class II mirror above it
+  const hung = { wideLeft: views.mirrorLeft, wideRight: views.mirrorRight } as const;
+  MIRROR_KEYS.forEach((key, i) => {
+    const el = mirrors[i];
+    const r = views[key];
+    if (el === undefined) return;
+    setHidden(el, !r);
+    if (r) place(el, r);
+    const above = key === 'wideLeft' || key === 'wideRight' ? hung[key] : null;
+    if (r && above) {
+      el.style.setProperty('--hud-above-gap', `${r.y - above.y - above.height}px`);
+      el.style.setProperty('--hud-above-height', `${above.height}px`);
+    }
+  });
 };

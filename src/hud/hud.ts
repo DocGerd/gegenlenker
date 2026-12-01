@@ -30,7 +30,9 @@ import { createGaugePanel } from './gauges';
 import { createGearSpeed, placeTargetArrow } from './readouts';
 import { createHitchButton, type HitchAction } from './hitch-button';
 import {
+  MIRROR_KEYS,
   measurePanelsBottom,
+  placeMirrors,
   placeAidOverlay,
   placeKeysList,
   syncSegmentRows,
@@ -174,16 +176,6 @@ const SHORT_HEIGHT = 740;
  * beside the angle gauges.
  */
 const SHORT_SCREEN = 700;
-
-/** The mirror views, in the order the HUD draws them. */
-const MIRROR_KEYS = [
-  'mirrorLeft',
-  'mirrorRight',
-  'wideLeft',
-  'wideRight',
-  'front',
-  'close',
-] as const;
 
 export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   const abort = new AbortController();
@@ -664,20 +656,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
           syncToggles();
         }
       }
-      // a class IV mirror hangs from the arm of the class II mirror above it
-      const hung = { wideLeft: views.mirrorLeft, wideRight: views.mirrorRight } as const;
-      MIRROR_KEYS.forEach((key, i) => {
-        const el = mirrors[i];
-        const r = views[key];
-        if (el === undefined) return;
-        setHidden(el, !r);
-        if (r) place(el, r);
-        const above = key === 'wideLeft' || key === 'wideRight' ? hung[key] : null;
-        if (r && above) {
-          el.style.setProperty('--hud-above-gap', `${r.y - above.y - above.height}px`);
-          el.style.setProperty('--hud-above-height', `${above.height}px`);
-        }
-      });
+      placeMirrors(mirrors, views);
       const insets = readSafeInsets();
       if (c) einweiser.placeCue(c, insets);
       const column = messageColumn(views, laidOutLegend(), insets);
