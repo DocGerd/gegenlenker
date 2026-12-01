@@ -168,6 +168,20 @@ function frontZ(a: Anchors): number {
   return Math.min(a.sill, coneFront);
 }
 
+/** Metres the windscreen reaches under where the dash top meets it, so no ray slips between them. */
+const SCREEN_FOOT = 0.1;
+
+/** The windscreen, which the cab shell draws: here a face that only shades the interior's ambient occlusion. */
+export function windscreen(a: Anchors): Vec3[] {
+  const foot = frontZ(a) - SCREEN_FOOT;
+  return [
+    [a.glass, -a.screen, foot],
+    [a.glass, a.screen, foot],
+    [a.glass, a.screen, a.glassTop],
+    [a.glass, -a.screen, a.glassTop],
+  ];
+}
+
 /**
  * The dash top at `across` metres right of the eye, `u` of the way from its rolled rear edge to the glass:
  * the straight line plus a crown that rises steeply from the edge (so the edge rolls over into the face)

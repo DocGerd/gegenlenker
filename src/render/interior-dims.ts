@@ -1,7 +1,7 @@
 import type { TruckSpec } from '../contracts/vehicle';
 import { hex } from './cab-dims';
 import { cabin, rearWallFace } from './interior/cabin';
-import { dash, instruments } from './interior/dash';
+import { dash, instruments, windscreen } from './interior/dash';
 import { doorCards, doorLinings, doors } from './interior/doors';
 import { header, headerAround } from './interior/header';
 import {
@@ -67,7 +67,8 @@ const finished = (solids: readonly Solid[]): Solid[] =>
 
 /**
  * Inputs of `tools/blender/interior_shell.py`; see `InteriorMeshName` for the meshes it exports. Every
- * solid names its surface, which the glb carries as the alpha byte `surfaces` gives it.
+ * solid names its surface, which the glb carries as the alpha byte `surfaces` gives it. The eye and the
+ * `glass` faces only steer the baked ambient occlusion: which faces are seen, and what else shades them.
  */
 export function interiorShellParams(spec: TruckSpec) {
   const a = anchorsOf(spec);
@@ -91,5 +92,5 @@ export function interiorShellParams(spec: TruckSpec) {
       .sort()
       .map((key) => [key, hex(REALISM_HUES[key])]),
   );
-  return { id: spec.id, schema: 2, hues, surfaces, meshes };
+  return { id: spec.id, schema: 3, hues, surfaces, meshes, eye: a.eye, glass: [windscreen(a)] };
 }
