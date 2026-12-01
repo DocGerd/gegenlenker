@@ -593,6 +593,35 @@ describe('the REST client', () => {
       expect(calls()).toBe(1);
       expect(sleeps).toEqual([]);
     });
+
+    it('a download from the API hop again, after either hop fails', async () => {
+      const outcomes: (number | 'network')[] = [503, 302, 'network', 302, 200];
+      const seen: string[] = [];
+      const api = restApi(
+        { token: 't', apiUrl: 'https://api' },
+        (input) => {
+          seen.push(urlOf(input));
+          const outcome = outcomes.shift() ?? 200;
+          if (outcome === 'network') return Promise.reject(new TypeError('fetch failed'));
+          if (outcome === 302)
+            return Promise.resolve(
+              new Response(null, { status: 302, headers: { location: 'https://blob/zip' } }),
+            );
+          return Promise.resolve(
+            new Response(outcome === 200 ? 'bytes' : null, { status: outcome }),
+          );
+        },
+        () => Promise.resolve(),
+      );
+      expect((await api.download('/zip')).toString()).toBe('bytes');
+      expect(seen).toEqual([
+        'https://api/zip',
+        'https://api/zip',
+        'https://blob/zip',
+        'https://api/zip',
+        'https://blob/zip',
+      ]);
+    });
   });
 
   it('downloads an artifact from its redirect without sending the token there', async () => {

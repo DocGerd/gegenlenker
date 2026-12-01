@@ -404,6 +404,8 @@ const expectDeployWithRetry = (
   expect(steps[1]).toMatchObject({ if: failed });
   expect(steps[2]).toMatchObject({ id: 'deployment-retry', if: failed });
   expect(steps[2]?.uses).toMatch(/^actions\/deploy-pages@/);
+  // Only a failed retry may fail the job, which gates `release` and `findProdDist`.
+  expect(steps[2]).not.toHaveProperty('continue-on-error');
 };
 
 it('every job that installs Chromium retries the install and seeds apt first', () => {

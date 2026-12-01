@@ -209,7 +209,7 @@ jobs:
           for attempt in 1 2 3; do
             pnpm exec playwright install --with-deps chromium && exit 0
             echo "::warning::playwright install failed (attempt $attempt)"
-            sleep $((attempt * 15))
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
           done
           exit 1
       - name: Collect .debs for the cache
@@ -296,7 +296,7 @@ jobs:
           for attempt in 1 2 3; do
             pnpm exec playwright install --with-deps chromium && exit 0
             echo "::warning::playwright install failed (attempt $attempt)"
-            sleep $((attempt * 15))
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
           done
           exit 1
       - name: Collect .debs for the cache
@@ -397,7 +397,7 @@ jobs:
           for attempt in 1 2 3; do
             pnpm exec playwright install --with-deps chromium && exit 0
             echo "::warning::playwright install failed (attempt $attempt)"
-            sleep $((attempt * 15))
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
           done
           exit 1
       - name: Collect .debs for the cache
@@ -535,8 +535,10 @@ jobs:
       - id: deployment
         continue-on-error: true
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
-      # `deploy-pages` can still miss the artifact it was just handed; it fails before creating a
-      # deployment, so one retry after a pause is safe. A second failure fails the job.
+      # `deploy-pages` can still miss the artifact it was just handed. No failure leaves a Pages
+      # deployment running (none created, a final status, or cancelled), and the job keeps one
+      # environment deployment, so one retry of the same artifact is safe; a second failure fails
+      # the job.
       - if: steps.deployment.outcome == 'failure'
         run: sleep 20
       - id: deployment-retry
@@ -643,8 +645,10 @@ jobs:
       - id: deployment
         continue-on-error: true
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
-      # `deploy-pages` can still miss the artifact it was just handed; it fails before creating a
-      # deployment, so one retry after a pause is safe. A second failure fails the job.
+      # `deploy-pages` can still miss the artifact it was just handed. No failure leaves a Pages
+      # deployment running (none created, a final status, or cancelled), and the job keeps one
+      # environment deployment, so one retry of the same artifact is safe; a second failure fails
+      # the job.
       - if: steps.deployment.outcome == 'failure'
         run: sleep 20
       - id: deployment-retry
