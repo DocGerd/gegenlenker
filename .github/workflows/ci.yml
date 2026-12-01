@@ -107,6 +107,16 @@ jobs:
                 for (c in n) if (c != "heavy" && c != "slow" && c != "layout" && c != "light") bad = bad " " c
                 if (bad) { print "e2e slice table is not a partition:" bad; exit 1 }
               }'
+      # Every webgpu test must carry a slice tag, or no slice would run it (`--list` fails on none).
+      - name: Check webgpu slice tags
+        run: |
+          tags=$(grep -o "slice: [a-z-]*, grep: '[^']*'" .github/workflows/ci.yml | sed "s/.*grep: '//; s/'$//" | paste -sd'|')
+          [ -n "$tags" ] || { echo "no webgpu slices found" >&2; exit 1; }
+          status=0
+          out=$(pnpm exec playwright test --project webgpu --list --grep-invert "$tags" 2>&1) || status=$?
+          if [ "$status" = 0 ] || ! grep -q 'Total: 0 tests' <<<"$out"; then
+            echo "webgpu tests outside every slice (or --list failed):" >&2; echo "$out" >&2; exit 1
+          fi
 
   unit:
     runs-on: ubuntu-latest
@@ -246,11 +256,23 @@ jobs:
 
   # Advisory: not in `check.needs`. Software WebGPU (SwiftShader, Chromium's new headless mode)
   # builds every pipeline of each preset, so a WGSL error fails here. Skipped on push, and with e2e.
+  # Each slice runs the tests carrying its `grep` tag (`e2e/webgpu`); the lint job checks that every
+  # test carries one. Pack by the worst-case slice cost from the per-test durations the `list`
+  # reporter logs, and keep every slice well under the timeout.
   webgpu:
     if: github.event_name != 'push' && needs.changes.outputs.e2e == 'true'
     needs: [changes, lint, unit]
+    name: webgpu ${{ matrix.slice }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { slice: high-day, grep: '@high-day' }
+          - { slice: high-night, grep: '@high-night' }
+          - { slice: balanced, grep: '@balanced' }
+          - { slice: fallback, grep: '@fallback' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -291,11 +313,11 @@ jobs:
           else
             echo '::warning::no .debs to cache'
           fi
-      - run: pnpm test:e2e:webgpu
+      - run: pnpm test:e2e:webgpu --reporter=list --grep '${{ matrix.grep }}'
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results-webgpu
+          name: test-results-webgpu-${{ matrix.slice }}
           path: test-results/
 
   # Advisory: not in `check.needs`. The Einweiser gate (`docs/einweiser-spike.md` §9) drives every
