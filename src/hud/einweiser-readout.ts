@@ -1,11 +1,21 @@
-import type { SignId } from '../contracts/einweiser';
+import type { Sight, SignId } from '../contracts/einweiser';
 import { t } from '../i18n/i18n';
 import { SIGN_NAME } from '../i18n/sign-names';
 import { sightCueBox, type Insets } from '../render/viewports';
 import type { Rect } from '../contracts/render';
-import type { EinweiserHud } from './hud';
 import { setHidden } from './dom';
 import { SIGHT_CUE_KEY, sightCue, type SightCue } from './sight-cue';
+
+export type EinweiserHud = {
+  readonly sign: SignId | null;
+  readonly sight: Sight;
+  /** The driver just met a sign it could not read. */
+  readonly unclear: boolean;
+  /** The driver halted, or cut a steering sign's wheel back (a moment after it did). */
+  readonly refusal: 'halted' | 'cutBack' | null;
+  /** The jaw just closed on the drawbar eye. */
+  readonly coupled: boolean;
+};
 
 export type EinweiserReadout = {
   /** The cue's corner in the cockpit view `c`; a no-op in the driver's role. */

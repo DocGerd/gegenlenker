@@ -6,7 +6,7 @@ import type {
   TopDownSplit,
   ViewRects,
 } from '../contracts/render';
-import type { SignallingMode, Sight, SignId } from '../contracts/einweiser';
+import type { SignallingMode } from '../contracts/einweiser';
 import type { Role } from '../contracts/exercise';
 import type { SimSnapshot } from '../contracts/sim';
 import { isDrivingInput, type GoalCue } from '../scoring/score';
@@ -25,7 +25,7 @@ import type { SightFlags } from '../render/scene-renderer';
 import type { Ahead } from '../sim/predict';
 import { createCounters } from './counters';
 import { place, query, setHidden } from './dom';
-import { createEinweiserReadout } from './einweiser-readout';
+import { createEinweiserReadout, type EinweiserHud } from './einweiser-readout';
 import { createGaugePanel } from './gauges';
 import { createGearSpeed, placeTargetArrow } from './readouts';
 import { createHitchButton, type HitchAction } from './hitch-button';
@@ -135,16 +135,7 @@ export type HudOptions = PivotOptions & {
   signalling?: SignallingMode;
 };
 
-export type EinweiserHud = {
-  readonly sign: SignId | null;
-  readonly sight: Sight;
-  /** The driver just met a sign it could not read. */
-  readonly unclear: boolean;
-  /** The driver halted, or cut a steering sign's wheel back (a moment after it did). */
-  readonly refusal: 'halted' | 'cutBack' | null;
-  /** The jaw just closed on the drawbar eye. */
-  readonly coupled: boolean;
-};
+export type { EinweiserHud };
 
 export type HudOffers = {
   readonly chase: boolean;
@@ -167,8 +158,8 @@ const COMPACT_WIDTH = 720;
 const COMPACT_WIDTH_WITH_LEVER = 840;
 /**
  * Cockpit heights below which the legend opens to the drive keys only: the full list takes the
- * mirrors' room. At 1280 wide the full list keeps class IV from this height;
- * `e2e/mirrors-layout.spec.ts` pins it.
+ * mirrors' room. At 1280 wide the full list keeps class IV from this height; the e2e test
+ * `class IV gives way to the full key legend` pins it.
  */
 const SHORT_HEIGHT = 740;
 /**
