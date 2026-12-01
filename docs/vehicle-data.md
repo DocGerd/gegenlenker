@@ -244,8 +244,8 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | Hüffermann HPA 24.81 L | underrunGuard.height | 250 mm | typical for the vehicle class, no source found |
 | Hüffermann HPA 24.81 L | underrunGuard.strutOffset | 640 mm | typical for the vehicle class, no source found |
 | Hüffermann HPA 24.81 L | underrunGuard.strutWidth | 100 mm | typical for the vehicle class, no source found |
-| Hüffermann HPA 24.81 L | tailLamp.inset | 250 mm | on the loading ramps, chosen inside UN R48 6.10.4.1's 400 mm; no source found |
-| Hüffermann HPA 24.81 L | tailLamp.width | 540 mm | on the loading ramps, no source found |
+| Hüffermann HPA 24.81 L | tailLamp.inset | 250 mm | on the rear lamp carrier, chosen inside UN R48 6.10.4.1's 400 mm; no source found |
+| Hüffermann HPA 24.81 L | tailLamp.width | 540 mm | on the rear lamp carrier, no source found |
 | Hüffermann HPA 24.81 L | tailLamp.sill | 100 mm | typical for the vehicle class, no source found |
 | Hüffermann HPA 24.81 L | tailLamp.height | 200 mm | typical for the vehicle class, no source found |
 | Hüffermann HPA 24.81 L | mudflap.gap | 100 mm | typical for the vehicle class, no source found |

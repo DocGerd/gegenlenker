@@ -376,7 +376,8 @@ def deck_lafette(p, shape, hues):
         shape.box((x, x + CROSS_WIDTH), (-reach, reach), (deck - CROSS_DEPTH, deck), base)
     guard = p["lafette"]
     bar = guard["lampBar"]
-    shape.box((rear, rear + bar["depth"]), (-hw, hw), (deck, deck + bar["height"]), base)
+    # the frame's depth only: a swap body sets down over the whole deck
+    shape.box((rear, rear + bar["depth"]), (-hw, hw), (z0, deck), base)
     container_locks(p, shape, base, yellow, silver)
     start, end = guard["guardSpan"]
     bars = guard["guardBars"]

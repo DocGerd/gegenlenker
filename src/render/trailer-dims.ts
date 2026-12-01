@@ -227,9 +227,13 @@ export function lowLoaderDeck(spec: TrailerSpec) {
 
 export type LowLoaderDeck = ReturnType<typeof lowLoaderDeck>;
 
-/** The lafette shell's rear lamp bar and white side guard, which carries the side marking. */
+/**
+ * The lafette shell's rear lamp bar and white side guard, which carries the side marking. The bar
+ * spans the frame's depth, underside to deck: nothing at the rear stands above the deck, which the
+ * swap body sets down over.
+ */
 export const LAFETTE = {
-  lampBar: { depth: 0.06, height: 0.4 }, // above the deck
+  lampBar: { depth: 0.06 },
   guardBars: [
     [0.58, 0.68],
     [0.78, 0.88],
@@ -239,6 +243,12 @@ export const LAFETTE = {
   endGap: 0.4, // behind the deck front
   markRelief: [0.01, 0.02], // contour strip and marker lamps off the guard's outer face
 } as const;
+
+/** The centre height of a lafette shell's rear contour, at the lamp bar's foot below its lamps; null for other looks. */
+export function lafetteRearContour(spec: TrailerSpec): number | null {
+  if (TRAILER_LOOKS[spec.id].kind !== 'lafette') return null;
+  return round(bodyFrame(spec).underside + CONTOUR_STRIP / 2 + 0.01);
+}
 
 /** Plan radius about the turntable of the dolly tyres' corners, which sweep as the body turns. */
 export function swingRadius(spec: TurntableTrailerSpec): number {
