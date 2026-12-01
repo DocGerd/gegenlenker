@@ -26,6 +26,9 @@ export const ENVIRONMENT = 'github-pages';
 export const UAT_REF = 'develop';
 export const UAT_DIR = 'uat';
 const MAIN_EVENTS = new Set(['push', 'workflow_dispatch']);
+// GitHub's API answers an occasional 5xx; only those and network errors are retried.
+const REQUEST_ATTEMPTS = 4;
+const REQUEST_BACKOFF_MS = 1_000;
 // A deploy job can report success a moment before its deployment's success status lands.
 const STATUS_ATTEMPTS = 6;
 const STATUS_WAIT_MS = 5000;
@@ -87,6 +90,7 @@ const nextLink = (link: string | null): string | undefined =>
 export const restApi = (
   { token, apiUrl }: { token: string; apiUrl: string },
   fetchFn: typeof fetch = fetch,
+  sleep: (ms: number) => Promise<void> = (ms) => delay(ms),
 ): Api => {
   const headers = {
     Accept: 'application/vnd.github+json',
@@ -94,9 +98,21 @@ export const restApi = (
     'X-GitHub-Api-Version': '2022-11-28',
   };
   const request = async (url: string): Promise<Response> => {
-    const response = await fetchFn(url, { headers });
-    if (!response.ok) throw new Error(`GET ${url}: ${String(response.status)}`);
-    return response;
+    for (let attempt = 1; ; attempt++) {
+      let failure: Error;
+      try {
+        const response = await fetchFn(url, { headers });
+        if (response.ok) return response;
+        failure = new Error(`GET ${url}: ${String(response.status)}`);
+        // A client error is final.
+        if (response.status < 500) throw failure;
+      } catch (error) {
+        if (!(error instanceof TypeError)) throw error;
+        failure = error;
+      }
+      if (attempt === REQUEST_ATTEMPTS) throw failure;
+      await sleep(REQUEST_BACKOFF_MS * 2 ** (attempt - 1));
+    }
   };
   return {
     list: async (path, key) => {

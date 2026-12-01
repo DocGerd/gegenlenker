@@ -36,6 +36,7 @@ interface Workflow {
         name?: string;
         id?: string;
         if?: string;
+        'continue-on-error'?: boolean;
         uses?: string;
         run?: string;
         with?: Record<string, unknown>;
@@ -392,6 +393,29 @@ describe('the UAT pages step', () => {
   });
 });
 
+// `deploy-pages` can still miss the artifact: the first try may fail, then one retry after a pause.
+const expectDeployWithRetry = (
+  steps: { id?: string; if?: string; uses?: string; run?: string; 'continue-on-error'?: boolean }[],
+): void => {
+  expect(steps).toHaveLength(3);
+  expect(steps[0]).toMatchObject({ id: 'deployment', 'continue-on-error': true });
+  expect(steps[0]?.uses).toMatch(/^actions\/deploy-pages@/);
+  const failed = "steps.deployment.outcome == 'failure'";
+  expect(steps[1]).toMatchObject({ if: failed });
+  expect(steps[2]).toMatchObject({ id: 'deployment-retry', if: failed });
+  expect(steps[2]?.uses).toMatch(/^actions\/deploy-pages@/);
+};
+
+it('every job that installs Chromium retries the install and seeds apt first', () => {
+  for (const name of ['e2e', 'webgpu', 'channels']) {
+    const steps = workflow().jobs[name]?.steps ?? [];
+    const install = steps.findIndex((step) => step.run?.includes('playwright install') === true);
+    expect(install, name).toBeGreaterThanOrEqual(0);
+    expect(steps[install]?.run, name).toContain('for attempt in');
+    expect(steps[install - 1]?.name, name).toBe('Seed apt with cached .debs');
+  }
+});
+
 // `deploy-pages` can list artifacts before the upload is visible, and a same-run rerun finds two
 // `github-pages` artifacts (#636).
 it('a UAT deploy clears the run, uploads the assembled tree, waits for it, then deploys', () => {
@@ -407,8 +431,7 @@ it('a UAT deploy clears the run, uploads the assembled tree, waits for it, then 
   expect(steps[assemble + 1]?.uses).toMatch(/^actions\/upload-pages-artifact@/);
   expect(steps[assemble + 1]?.with?.['path']).toBe('${{ runner.temp }}/pages/dist');
   expect(steps[assemble + 2]?.run).toContain('?name=github-pages');
-  expect(steps[assemble + 3]?.uses).toMatch(/^actions\/deploy-pages@/);
-  expect(steps.slice(assemble + 4)).toEqual([]);
+  expectDeployWithRetry(steps.slice(assemble + 3));
 });
 
 it('a production deploy waits for the Pages artifact before deploying', () => {
@@ -418,7 +441,7 @@ it('a production deploy waits for the Pages artifact before deploying', () => {
   const deploy = steps.findIndex((step) => step.uses?.startsWith('actions/deploy-pages@') === true);
   expect(wait).toBeGreaterThanOrEqual(0);
   expect(deploy).toBe(wait + 1);
-  expect(steps.slice(deploy + 1)).toEqual([]);
+  expectDeployWithRetry(steps.slice(deploy));
   expect(job?.permissions).toMatchObject({ actions: 'read' });
 });
 

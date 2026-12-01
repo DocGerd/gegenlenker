@@ -554,6 +554,47 @@ describe('the REST client', () => {
     await expect(shifted.list('/d')).rejects.toThrow(/2 distinct/);
   });
 
+  describe('retries', () => {
+    const flaky = (outcomes: (number | 'network')[]) => {
+      const sleeps: number[] = [];
+      let calls = 0;
+      const api = restApi(
+        { token: 't', apiUrl: 'https://api' },
+        () => {
+          const outcome = outcomes[calls++] ?? 200;
+          if (outcome === 'network') return Promise.reject(new TypeError('fetch failed'));
+          return Promise.resolve(
+            outcome === 200 ? new Response('{"ok":true}') : new Response(null, { status: outcome }),
+          );
+        },
+        (ms) => {
+          sleeps.push(ms);
+          return Promise.resolve();
+        },
+      );
+      return { api, sleeps, calls: () => calls };
+    };
+
+    it('a 5xx and a network error, with a growing backoff', async () => {
+      const { api, sleeps } = flaky([502, 'network', 503, 200]);
+      expect(await api.get('/x')).toEqual({ ok: true });
+      expect(sleeps).toEqual([1000, 2000, 4000]);
+    });
+
+    it('a bounded number of times, then reports the last status', async () => {
+      const { api, calls } = flaky([502, 502, 502, 502, 200]);
+      await expect(api.get('/x')).rejects.toThrow(/: 502$/);
+      expect(calls()).toBe(4);
+    });
+
+    it('never a client error', async () => {
+      const { api, sleeps, calls } = flaky([404, 200]);
+      await expect(api.get('/x')).rejects.toThrow(/: 404$/);
+      expect(calls()).toBe(1);
+      expect(sleeps).toEqual([]);
+    });
+  });
+
   it('downloads an artifact from its redirect without sending the token there', async () => {
     const seen: (string | null)[] = [];
     const api = restApi({ token: 't', apiUrl: 'https://api' }, (input, init) => {
