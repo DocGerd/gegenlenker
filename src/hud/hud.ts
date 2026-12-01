@@ -37,6 +37,7 @@ import type { SightFlags } from '../render/scene-renderer';
 import { aidSwatch, sightSwatch } from './aid-swatches';
 import type { Ahead } from '../sim/predict';
 import { createCounters } from './counters';
+import { place, query, setHidden } from './dom';
 import { createGauge, type Gauge } from './gauges';
 import { SIGHT_CUE_KEY, sightCue, type SightCue } from './sight-cue';
 import { signPictogram } from './sign-pictogram';
@@ -428,16 +429,6 @@ const MARKUP = (
   <button type="button" class="hud-action" data-chrome data-hud="action" data-i18n="pause"></button>
 </div>`;
 
-const query = <T extends Element>(
-  root: ParentNode,
-  name: string,
-  type: abstract new () => T,
-): T => {
-  const el = root.querySelector(`[data-hud="${name}"]`);
-  if (!(el instanceof type)) throw new Error(`hud markup lacks ${name}`);
-  return el;
-};
-
 /** The mirror views, in the order the HUD draws them. */
 const MIRROR_KEYS = [
   'mirrorLeft',
@@ -447,17 +438,6 @@ const MIRROR_KEYS = [
   'front',
   'close',
 ] as const;
-
-const place = (el: HTMLElement, r: Rect): void => {
-  el.style.left = `${r.x}px`;
-  el.style.top = `${r.y}px`;
-  el.style.width = `${r.width}px`;
-  el.style.height = `${r.height}px`;
-};
-
-const setHidden = (el: HTMLElement, hidden: boolean): void => {
-  if (el.hidden !== hidden) el.hidden = hidden;
-};
 
 export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   const abort = new AbortController();
