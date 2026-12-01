@@ -16,6 +16,10 @@ export const SOURCES = {
     'https://storage.mtender.gov.md/get/bb1e0d48-1f75-4a63-936c-a6af847942d0-1769697605097',
   THW_TGM: 'https://www.eurotransport.de/fahrzeuge/lkw/einsatzfahrzeuge-thw-setzt-auf-man/',
   STVZO43: 'https://www.gesetze-im-internet.de/stvzo_2012/__43.html',
+  THW_DLE:
+    'https://www.thw.de/SharedDocs/Ausstattung/DE/Fahrzeuge/anhaenger_drucklufterzeugung.html',
+  THW_CRAILSHEIM_DLE:
+    'https://ov-crailsheim.thw.de/unser-thw-ortsverband/fahrzeuge/lkw-kipper/anhaenger-dle',
   THW_SE:
     'https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/',
 } as const;

@@ -55,7 +55,7 @@ export function bodyFrame(spec: TrailerSpec) {
   const hw = spec.width.value / 2000;
   const track = spec.track.value / 1000;
   const deck = spec.deckHeight.value / 1000;
-  // a closed body on the deck: a swap body, or a light-mast housing
+  // a closed body on the deck: a swap body, a light-mast housing or a compressor canopy
   const isBox = spec.body !== 'low-loader';
   const bodyHeight =
     spec.housingHeight === undefined
@@ -219,6 +219,13 @@ const HUES = {
     contour: hex(REALISM_HUES.contourSide),
   },
   'light-mast': {
+    base: hex(REALISM_HUES.thwBlue),
+    black: hex(REALISM_HUES.chevronBlack),
+    grey: hex(REALISM_HUES.anthracite),
+    silver: hex(REALISM_HUES.whiteAluminium),
+    lens: hex(REALISM_HUES.plateWhite),
+  },
+  compressor: {
     base: hex(REALISM_HUES.thwBlue),
     black: hex(REALISM_HUES.chevronBlack),
     grey: hex(REALISM_HUES.anthracite),

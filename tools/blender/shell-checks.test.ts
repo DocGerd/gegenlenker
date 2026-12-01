@@ -173,6 +173,16 @@ describe.skipIf(!python)('trailer_shell.py light-mast checks', () => {
   });
 });
 
+describe.skipIf(!python)('trailer_shell.py compressor checks', () => {
+  const params = assetByKey('kaeser-m42-thw-trailer').build() as ReturnType<
+    typeof rigidShellParams
+  >;
+
+  it('refuse a canopy too low for its hood', () => {
+    expect(run({ ...params, top: params.deck + 0.2 })).toMatch(/too low for its hood/);
+  });
+});
+
 describe.skipIf(!python)('body_shell.py geometry checks', () => {
   const body = (params: object): string => runScript('body_shell.py', params);
   const arocs = bodyParams('arocs-1835-ak');

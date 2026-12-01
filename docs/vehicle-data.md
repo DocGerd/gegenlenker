@@ -13,6 +13,8 @@ Every numeric vehicle dimension in `src/vehicles/*.ts` is either sourced from ma
 - https://www.eurotransport.de/fahrzeuge/lkw/einsatzfahrzeuge-thw-setzt-auf-man/
 - https://hulpverleningsdiensten.nl/wp-content/uploads/2022/07/A-EMPL-THW-2022-06-23-THW-92-468-MzGW-EMPL-01.pdf
 - https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/
+- https://www.thw.de/SharedDocs/Ausstattung/DE/Fahrzeuge/anhaenger_drucklufterzeugung.html
+- https://ov-crailsheim.thw.de/unser-thw-ortsverband/fahrzeuge/lkw-kipper/anhaenger-dle
 
 ## Estimated parameters
 
@@ -276,6 +278,31 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | AVS DW 50 DE 15 Lichtmast | mudflap.gap | 100 mm | typical for the vehicle class, no source found |
 | AVS DW 50 DE 15 Lichtmast | mudflap.clearance | 150 mm | below the housing frame over 15-inch tyres (render model); no source found |
 | AVS DW 50 DE 15 Lichtmast | mudflap.height | 450 mm | below the housing frame over 15-inch tyres (render model); no source found |
+| Kaeser M42 Drucklufterzeuger | drawbar | 2810 mm | length to eye − rear overhang |
+| Kaeser M42 Drucklufterzeuger | eye.bore | 40 mm | a drawbar eye (owner, #682; https://www.thw-mannheim.de/unser-thw-ortsverband/unsere-fahrzeuge/fgr-r-dle/ lists a coupling changeable between ball and eye), taken as the standard eye of ISO 8755 / DIN 74054; no datasheet found |
+| Kaeser M42 Drucklufterzeuger | eye.thickness | 30 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| Kaeser M42 Drucklufterzeuger | eye.width | 90 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| Kaeser M42 Drucklufterzeuger | eye.heightRange | 300 mm | the jockey wheel's crank travel, taken as UN R55 annex 5 5.3.2's 300 mm; not published |
+| Kaeser M42 Drucklufterzeuger | eye.shank | 500 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| Kaeser M42 Drucklufterzeuger | frontOverhang | 1100 mm | the canopy length less the rear overhang; a 2.1 m canopy and a 1.71 m A-frame drawbar splitting the 3,810 mm length to eye; no source found |
+| Kaeser M42 Drucklufterzeuger | rearOverhang | 1000 mm | axle 0.05 m behind the canopy's middle, so the drawbar carries a support load; a 2.1 m canopy and a 1.71 m A-frame drawbar splitting the 3,810 mm length to eye; no source found |
+| Kaeser M42 Drucklufterzeuger | lengthToEye | 3810 mm | overall length 3,810 mm at https://ov-crailsheim.thw.de/unser-thw-ortsverband/fahrzeuge/lkw-kipper/anhaenger-dle (3,820 mm at https://www.thw-mannheim.de/unser-thw-ortsverband/unsere-fahrzeuge/fgr-r-dle/), taken as eye to body rear; the pages do not say where it is measured |
+| Kaeser M42 Drucklufterzeuger | track | 1150 mm | tyres under the canopy, inside its width; no source found |
+| Kaeser M42 Drucklufterzeuger | deckHeight | 750 mm | canopy floor over the frame and small trailer tyres; no source found |
+| Kaeser M42 Drucklufterzeuger | couplingLimit | 80 ° | mechanical stop near 90°: A-frame meets the truck frame end |
+| Kaeser M42 Drucklufterzeuger | underrunGuard.depth | 50 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | underrunGuard.inset | 100 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | underrunGuard.lowerEdge | 300 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | underrunGuard.height | 150 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | underrunGuard.strutOffset | 400 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | underrunGuard.strutWidth | 100 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | tailLamp.inset | 100 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | tailLamp.width | 360 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | tailLamp.sill | 100 mm | on the canopy's rear face, chosen inside UN R48 6.4.4.2's 1,200 mm; no source found |
+| Kaeser M42 Drucklufterzeuger | tailLamp.height | 200 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | mudflap.gap | 80 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | mudflap.clearance | 120 mm | below the canopy frame over small trailer tyres (render model); no source found |
+| Kaeser M42 Drucklufterzeuger | mudflap.height | 320 mm | below the canopy frame over small trailer tyres (render model); no source found |
 <!-- estimates:end -->
 <!-- prettier-ignore-end -->
 

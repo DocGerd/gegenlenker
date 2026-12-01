@@ -129,7 +129,8 @@ function cases(): Case[] {
         ],
       };
     });
-    return [own, ...trailers];
+    // a trailer too narrow for end-outline lamps has no stalks; lamp-layout.test.ts pins which (6.13.1)
+    return [own, ...trailers.filter((c) => c.lamps.length > 0)];
   });
 }
 

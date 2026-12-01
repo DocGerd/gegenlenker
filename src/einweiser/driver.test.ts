@@ -42,6 +42,12 @@ const STEP_CAP = 60 * 60;
  */
 const CURVE_RUN = { rear: 5, front: 4 };
 const RIGID_REAR_RUN = 3.5;
+/**
+ * How far (m) the rear end must move to his right by then. The Kaeser's trailer turns as far as the
+ * AVS's, but its shorter rear overhang moves the rear end less; a Links sign still moves it the other way.
+ */
+const REAR_SHIFT = (trailer: (typeof trailers)[number] | null): number =>
+  trailer?.id === 'kaeser-m42-thw' ? 0.15 : 0.25;
 /** The full Rechts curve (m of truck travel) a guide who walks with the rear end must hold sight through. */
 const LONG_CURVE_RUN = 8;
 /** How far (m) beyond his start, out to the left, he walks to: the Krone rigs lose sight of a guide who stays inboard of it (#601). */
@@ -163,7 +169,9 @@ describe.each(rigs)('signs for $name', ({ truck, trailer }) => {
       y: Math.sin(from.pose.heading - Math.PI / 2),
     };
     expect(right.y).toBeLessThan(-0.9);
-    expect((end.x - from.end.x) * right.x + (end.y - from.end.y) * right.y).toBeGreaterThan(0.25);
+    expect((end.x - from.end.x) * right.x + (end.y - from.end.y) * right.y).toBeGreaterThan(
+      REAR_SHIFT(trailer),
+    );
     expect(jackknifes).toBe(0);
   });
 
