@@ -172,8 +172,9 @@ export function truckWorkSill(spec: TruckSpec): number {
 }
 
 /**
- * The white half of a stalk lamp at a rear top corner (R48 6.13.2(a), 6.13.9): a lens facing forward
- * on a short bracket standing out beside the body, so the main mirrors see it past the body's side.
+ * The white half of a stalk lamp at a rear top corner (R48 6.13.2(a), combined with the red one as
+ * 6.13.9 allows): a lens facing forward on a short bracket standing out beside the body, so the main
+ * mirrors see it past the body's side (a model choice).
  */
 const REAR_VIEW = { out: 0.06, depth: 0.05, margin: 0.03, lift: 0.02 } as const;
 /** End-outline lamps are excluded from the width, within 100 mm: (EU) 1230/2012 Annex I App. 1 Table II, item 6.1. */

@@ -16,9 +16,9 @@ import { createMirror, mirrorPose } from './mirror';
 import { computeViewports, NO_INSETS } from './viewports';
 
 /*
- * The white halves of the rear stalk lamps (R48 6.13.2(a)) show in the main mirrors, a model choice
- * (R48 6.13.9 asks no mirror visibility): the real mirror cameras on the straight pose, on both screen
- * shapes, with the real shell meshes as occluders.
+ * The white halves of the rear stalk lamps (R48 6.13.2(a)) show in the main mirrors, a model choice:
+ * the real mirror cameras on the straight pose, on both screen shapes, with the real shell meshes as
+ * occluders.
  */
 
 const STRAIGHT: Pose2 = { x: 0, y: 0, heading: 0 };
