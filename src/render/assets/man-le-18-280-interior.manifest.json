@@ -1,9 +1,9 @@
 {
   "scriptSha256": "a91831cc4d9075f152c4e5d3d75d4ebd2b24a3095b7dd5f28b1898c47a66a1df",
   "commonSha256": "1de9bda3d1afc8643e3d931e48e4c2a0813b333bbf57c9f47f6f899e176a193b",
-  "paramsSha256": "c1686b64c2e3428d498a86f33fb109cc3b3abac9678656f2a9723644a4d93b54",
+  "paramsSha256": "831518ca04b430ee530d20443a5c677ee908c121dff9833ba591facd450a6789",
   "blenderVersion": "5.3.0",
   "gltfTransformVersion": "v4.5.1",
-  "glbSha256": "f85129b155afc731cf3346b77f70f28ea9e31bc2ed72d7670b7a456a0514971a",
-  "glbBytes": 35116
+  "glbSha256": "aaf25e4cbc0ba7d007045da27bb71311237a3d530ca4599d4a23dcc5e8fde9ff",
+  "glbBytes": 53404
 }

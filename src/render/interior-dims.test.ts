@@ -73,8 +73,11 @@ describe.each(trucks)('interior of $id', (spec) => {
     expect(Math.min(...rim.map(([x]) => x))).toBeGreaterThan(eye.x);
   });
 
-  it('shades the wheel smooth: a unit normal per vertex that agrees with every face', () => {
-    for (const part of params.meshes.wheel) {
+  it('shades every round part smooth: the wheel and the pads, with a unit normal per vertex that agrees with every face', () => {
+    const round = Object.values(params.meshes).flatMap((m) => m.filter((s) => s.normals));
+    expect(params.meshes.wheel.every((s) => s.normals)).toBe(true);
+    expect(round.length).toBeGreaterThan(params.meshes.wheel.length);
+    for (const part of round) {
       const { normals = [], verts, faces } = part;
       expect(normals, part.hue).toHaveLength(verts.length);
       for (const n of normals) expect(Math.hypot(...n)).toBeCloseTo(1, 3);
