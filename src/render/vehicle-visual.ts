@@ -1553,14 +1553,16 @@ function proceduralRigidTrailer(
   const trailer = new Group();
   trailer.add(res.shadow(blobShadow(blobs, SHADOW_HEIGHT)), plan.mesh, ...tokens, tilt);
   setWeatherFrame(body, { axles: a.rearAxles.map((axle) => axle.x), wheelRadius: radius });
-  // the jockey shell is authored in the body frame: `jockeySlide` undoes the clamp's offset
+  // the jockey shells are authored in the body frame: `jockeyTube` and `jockeySlide` undo the clamp's offset
   const pivot = jockeyPivot(frame);
   const jockeyMount = new Group();
   jockeyMount.name = JOCKEY_NAME;
   jockeyMount.position.set(pivot.x, pivot.z, -pivot.y);
+  const jockeyTube = new Group();
+  jockeyTube.position.set(-pivot.x, -pivot.z, pivot.y);
   const jockeySlide = new Group();
-  jockeySlide.position.set(-pivot.x, -pivot.z, pivot.y);
-  jockeyMount.add(jockeySlide);
+  jockeySlide.position.copy(jockeyTube.position);
+  jockeyMount.add(jockeyTube, jockeySlide);
   body.add(jockeyMount);
   res.attachLampLights([trailerLampLight(spec)], body);
   const glow = res.markerGlow(trailerLamps(spec, 'procedural').lamps);
@@ -1598,6 +1600,7 @@ function proceduralRigidTrailer(
   const bake = (shell: RigidTrailerShell): void => {
     slotShell(shell.trailer, []);
     slotShell(shell.jockey, []);
+    slotShell(shell.jockeyLeg, []);
     const material = res.detailMaterial();
     const parts = [
       applyShell(
@@ -1613,14 +1616,19 @@ function proceduralRigidTrailer(
       ),
     ];
     try {
-      parts.push(
-        applyShell(
-          jockeySlide,
-          shell.jockey,
-          { toAids: [], remove: [], layer: PERSPECTIVE_LAYER },
-          { material, enabled: false },
-        ),
-      );
+      for (const [group, part] of [
+        [jockeyTube, shell.jockey],
+        [jockeySlide, shell.jockeyLeg],
+      ] as const) {
+        parts.push(
+          applyShell(
+            group,
+            part,
+            { toAids: [], remove: [], layer: PERSPECTIVE_LAYER },
+            { material, enabled: false },
+          ),
+        );
+      }
     } catch (error) {
       for (const part of parts) part.dispose();
       throw error;

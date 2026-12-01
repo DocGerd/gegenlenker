@@ -132,8 +132,10 @@ export const RIGID_COUPLER = { length: 0.45, halfWidth: 0.07, halfHeight: 0.06 }
 
 /**
  * The shell A-frame's jockey wheel (Stützrad), render estimates (m): its clamp `behind` the eye on the
- * right arm, tube and wheel sizes, the tube's reach above the clamp, and the crank travel it winds up by
- * before it swings back flat over the arm.
+ * right arm, tube and wheel sizes, the tube's reach above (`crank`) and below (`sleeve`) the clamp, the
+ * leg telescoping out of it (its top `legTop` below the clamp, its `foot` above the wheel), and the
+ * `travel` the leg winds up by before the tube swings back flat over the arm. Telescoping keeps the
+ * stowed crank short of the truck's rails at full lock.
  */
 export const JOCKEY = {
   behind: 0.9,
@@ -141,7 +143,11 @@ export const JOCKEY = {
   wheelRadius: 0.1,
   wheelWidth: 0.06,
   crank: 0.25,
-  travel: 0.3,
+  sleeve: 0.35,
+  legRadius: 0.022,
+  legTop: 0.05,
+  foot: 0.02,
+  travel: 0.25,
 } as const;
 
 /** The jockey wheel's clamp in the body frame: on top of the right arm, beside it; the leg swings about it, along y. */
@@ -163,9 +169,10 @@ export function jockeyPivot(f: RigidFrame) {
 }
 
 /**
- * The jockey leg's pose against its authored one (straight down, the wheel on level ground): `slide` (m)
- * up through the clamp and `swing` (rad) about it, positive raising the wheel ahead. Coupled it is wound
- * up and swung back over the arm; uncoupled it stands on the ground under the pitch `eyeHeight` gives.
+ * The jockey wheel's pose against its authored one (upright, the wheel on level ground): the leg's
+ * `slide` (m) up its tube and the tube's `swing` (rad) about the clamp, positive raising the wheel ahead.
+ * Coupled it is wound up and swung back over the arm; uncoupled it stands on the ground under the pitch
+ * `eyeHeight` gives.
  */
 export function jockeyPose(
   f: RigidFrame,

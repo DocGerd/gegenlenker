@@ -12,8 +12,10 @@ Vertex-coloured meshes, one node each (blender_common.py):
   "drawbar"       in the dolly frame at its rest pitch (the eye at the jaw's height); the renderer
                   pitches it about the hinge axis (`dolly.kink`, `dolly.plateMid`, along Y)
   "trailer-lens"  the shell's own lamp lenses (`lenses`, src/render/lamp-layout.ts), when it has any
-  "jockey"        a rigid trailer's jockey wheel, in the body frame, let down to level ground; the
-                  renderer winds it up and swings it about its clamp (`jockey.pivot`, along Y)
+  "jockey"        a rigid trailer's jockey wheel tube and crank, in the body frame, upright in its
+                  clamp; the renderer swings it about the clamp (`jockey.pivot`, along Y)
+  "jockey-leg"    the leg and wheel telescoping out of that tube, let down to level ground; the
+                  renderer winds it up the tube and swings it with it
 Livery is colours only: no lettering, emblems or maker logos. Kinds: "low-loader" (a machine
 transporter for a wheel loader: a dark plank deck between THW-blue side bands with four wheel troughs
 under galvanised covers, a raised front section and a grated rear section sloping down to tall
@@ -27,7 +29,7 @@ no room at the turntable) and a silver turntable ring: the lower race on the dol
 race under the frame.
 
 A rigid-drawbar trailer ("light-mast": a THW-blue generator housing on a central-axle tandem) exports
-"trailer" (and its lenses) and "jockey" only, in the body frame: the housing with louvred doors between a frame of
+"trailer" (and its lenses), "jockey" and "jockey-leg" only, in the body frame: the housing with louvred doors between a frame of
 rails and posts, the retracted light mast and its floodlight head standing in a well at the housing
 front, the chassis rails, axles and mudguards, and the A-frame drawbar with its eye, overrun
 coupling and the jockey wheel's clamp, at its level pose (the eye at `aFrame.eyeZ`). A "compressor" (a
@@ -785,15 +787,24 @@ def a_frame(p, shape, hues):
 
 
 def jockey(p, shape, hues):
-    """The jockey wheel's leg straight down through its clamp, the wheel on level ground and the crank on
-    top; the renderer winds it up and swings it about the clamp (`jockey.pivot`, along Y)."""
+    """The jockey wheel's tube upright through its clamp, reaching `sleeve` below it, and the crank on top."""
+    j = p["jockey"]
+    black = hues["black"]
+    pv, tube_r = j["pivot"], j["tubeRadius"]
+    jx, jy, top = pv["x"], pv["y"], pv["z"] + j["crank"]
+    shape.tube((jx, jy, pv["z"] - j["sleeve"]), (jx, jy, top), tube_r, black, TUBE_SEGMENTS)
+    shape.box((jx - 0.08, jx + 0.02), (jy - 0.01, jy + 0.01), (top, top + 0.02), black)
+
+
+def jockey_leg(p, shape, hues):
+    """The leg inside that tube, its top `legTop` below the clamp, down to its foot and the wheel on level
+    ground; the renderer winds it up the tube."""
     j = p["jockey"]
     black, silver = hues["black"], hues["silver"]
     pv, tube_r, wheel_r, wheel_w = j["pivot"], j["tubeRadius"], j["wheelRadius"], j["wheelWidth"]
-    jx, jy, top = pv["x"], pv["y"], pv["z"] + j["crank"]
-    shape.tube((jx, jy, 2 * wheel_r), (jx, jy, top), tube_r, black, TUBE_SEGMENTS)
-    shape.box((jx - 0.04, jx + 0.04), (jy - tube_r - 0.01, jy + tube_r + 0.01), (2 * wheel_r - 0.01, 2 * wheel_r + 0.02), black)
-    shape.box((jx - 0.08, jx + 0.02), (jy - 0.01, jy + 0.01), (top, top + 0.02), black)
+    jx, jy = pv["x"], pv["y"]
+    shape.tube((jx, jy, 2 * wheel_r), (jx, jy, pv["z"] - j["legTop"]), j["legRadius"], black, TUBE_SEGMENTS)
+    shape.box((jx - 0.04, jx + 0.04), (jy - tube_r - 0.01, jy + tube_r + 0.01), (2 * wheel_r - 0.01, 2 * wheel_r + j["foot"]), black)
     shape.tube((jx, jy - wheel_w / 2, wheel_r), (jx, jy + wheel_w / 2, wheel_r), wheel_r, black, SEGMENTS)
     shape.tube((jx, jy - wheel_w / 2 - 0.005, wheel_r), (jx, jy + wheel_w / 2 + 0.005, wheel_r), wheel_r / 3, silver, SEGMENTS)
 
@@ -868,12 +879,14 @@ def compressor(params, hues):
     print("trailer: A-frame")
     a_frame(params, body, hues)
     print("trailer: jockey wheel")
-    leg = Shape()
-    jockey(params, leg, hues)
+    tube, leg = Shape(), Shape()
+    jockey(params, tube, hues)
+    jockey_leg(params, leg, hues)
     print("trailer: checks")
     check_rigid(params, body)
+    check_rigid(params, tube, lamps=False)
     check_rigid(params, leg, lamps=False)
-    return [("trailer", body), ("jockey", leg)]
+    return [("trailer", body), ("jockey", tube), ("jockey-leg", leg)]
 
 
 def light_mast(params, hues):
@@ -887,12 +900,14 @@ def light_mast(params, hues):
     print("trailer: A-frame")
     a_frame(params, body, hues)
     print("trailer: jockey wheel")
-    leg = Shape()
-    jockey(params, leg, hues)
+    tube, leg = Shape(), Shape()
+    jockey(params, tube, hues)
+    jockey_leg(params, leg, hues)
     print("trailer: checks")
     check_rigid(params, body)
+    check_rigid(params, tube, lamps=False)
     check_rigid(params, leg, lamps=False)
-    return [("trailer", body), ("jockey", leg)]
+    return [("trailer", body), ("jockey", tube), ("jockey-leg", leg)]
 
 
 def turntable_shells(params, hues):

@@ -33,7 +33,11 @@
     "wheelRadius": 0.1,
     "wheelWidth": 0.06,
     "crank": 0.25,
-    "travel": 0.3,
+    "sleeve": 0.35,
+    "legRadius": 0.022,
+    "legTop": 0.05,
+    "foot": 0.02,
+    "travel": 0.25,
     "pivot": { "x": 2.7, "y": -0.2175, "z": 0.905 }
   },
   "eye": { "bore": 0.04, "thickness": 0.03, "width": 0.09 },
