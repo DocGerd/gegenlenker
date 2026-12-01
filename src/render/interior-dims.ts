@@ -32,7 +32,7 @@ export {
   viewPoint,
 } from './interior/kernel';
 export { PILLAR_DEPTH } from './interior/pillars';
-export { WHEEL } from './interior/wheel';
+export { WHEEL, wheelPivot } from './interior/wheel';
 
 /**
  * The cab behind the forward view, as extra solids of the four meshes: the door lining on to the
