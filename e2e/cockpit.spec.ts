@@ -3,7 +3,7 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { collectThreeProblems } from './three-problems';
 import { en } from '../src/i18n/en';
-import { INTERIOR_SHADER_MARKER } from '../src/render/interior-material';
+import { INTERIOR_GRAIN_MARKER, INTERIOR_SHADER_MARKER } from '../src/render/interior-material';
 import { QUALITY_FLAGS } from '../src/render/quality';
 import {
   bareScreenshot,
@@ -41,10 +41,13 @@ const isGround = (p: number[] | undefined): boolean =>
 const isInterior = (p: number[] | undefined): boolean =>
   p !== undefined && !isSky(p) && !isGround(p);
 
-/** Runs in the page before the app: counts the WebGL 2 shader sources that hold `marker`. */
-function countShaders(marker: string): void {
-  const counted = window as unknown as { __shaders: number };
+type Counted = { __shaders: number; __grained: number };
+
+/** Runs in the page before the app: counts the WebGL 2 shader sources that hold `marker`, and those that also hold `grain`. */
+function countShaders([marker, grain]: readonly [string, string]): void {
+  const counted = window as unknown as Counted;
   counted.__shaders = 0;
+  counted.__grained = 0;
   const source = Object.getOwnPropertyDescriptor(WebGL2RenderingContext.prototype, 'shaderSource')
     ?.value as WebGL2RenderingContext['shaderSource'] | undefined;
   if (source === undefined) throw new Error('no shaderSource to wrap');
@@ -54,8 +57,24 @@ function countShaders(marker: string): void {
     code: string,
   ): void {
     if (code.includes(marker)) counted.__shaders += 1;
+    if (code.includes(marker) && code.includes(grain)) counted.__grained += 1;
     source.call(this, shader, code);
   };
+}
+
+const interiorShaders = (page: Page): Promise<Counted> =>
+  page.evaluate(() => {
+    const { __shaders, __grained } = window as unknown as Counted;
+    return { __shaders, __grained };
+  });
+
+/** Collects the interior check's warnings: a failed build falls back to the plain material and logs no `THREE.` warning. */
+function interiorFailures(page: Page): string[] {
+  const failures: string[] = [];
+  page.on('console', (m) => {
+    if (m.text().includes('Interior shader failed')) failures.push(m.text());
+  });
+  return failures;
 }
 
 /** The two class II and two class IV mirrors and the front mirror, at the default viewport. */
@@ -132,7 +151,11 @@ test(
   { tag: HEAVY },
   async ({ page }) => {
     test.setTimeout(timeoutWithSettles('balanced', 1) + timeoutWithSettles('low', 1));
-    await page.addInitScript(countShaders, INTERIOR_SHADER_MARKER);
+    await page.addInitScript(countShaders, [
+      INTERIOR_SHADER_MARKER,
+      INTERIOR_GRAIN_MARKER,
+    ] as const);
+    const failures = interiorFailures(page);
     await pinnedDrive(page, 'balanced');
 
     await expect(page.locator('.hud[data-interior]')).toHaveCount(1);
@@ -141,10 +164,12 @@ test(
     // Lit by the legacy lights, so no hue is exact: the header and dash are interior, neither sky nor ground.
     const [header, dash] = await cockpitPixels(page, [points.header, points.dash]);
     expect([isInterior(header), isInterior(dash)]).toEqual([true, true]);
-    // The plain fallback passes the probes too: only the Lambert program builds the marker.
-    expect(
-      await page.evaluate(() => (window as unknown as { __shaders: number }).__shaders),
-    ).toBeGreaterThan(0);
+    // The plain fallback passes the probes too: only the Lambert program builds the marker, and
+    // Balanced builds it without the grain.
+    const built = await interiorShaders(page);
+    expect(built.__shaders).toBeGreaterThan(0);
+    expect(built.__grained).toBe(0);
+    expect(failures).toEqual([]);
 
     await page.getByRole('button', { name: en.pause }).click();
     await page
@@ -395,8 +420,16 @@ test(
   async ({ page }) => {
     test.setTimeout(PRESET_TIMEOUT_MS.high);
     const three = collectThreeProblems(page);
+    await page.addInitScript(countShaders, [
+      INTERIOR_SHADER_MARKER,
+      INTERIOR_GRAIN_MARKER,
+    ] as const);
+    const failures = interiorFailures(page);
     await pinnedDrive(page, 'high');
     await expect(page.locator('.hud-legend')).toContainText('Q / E');
+    // High draws the lit interior with the grain
+    expect((await interiorShaders(page)).__grained).toBeGreaterThan(0);
+    expect(failures).toEqual([]);
 
     const forward = await shoot(page, 'cockpit');
     expect(await distinctColours(page, forward), 'forward view').toBeGreaterThan(MIN_DRAWN_COLOURS);
