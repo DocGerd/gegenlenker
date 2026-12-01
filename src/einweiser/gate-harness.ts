@@ -2196,6 +2196,7 @@ const PAIR_TUNING: Readonly<Record<string, Tune>> = {
   'slalom:steering:man-tgm-18-290-gkw:krone-azw-18': { weave: 2.7 },
   'slalom:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { weave: 2.7 },
   'dock-ramp:steering:man-tgm-18-290-gkw:avs-dw-50-de-15': { R: 18 },
+  'dock-ramp:steering:arocs-1835-ak:avs-dw-50-de-15': { R: 18 },
   'slalom:steering:arocs-1835-ak:avs-dw-50-de-15': { weave: 2.7 },
   'slalom:steering:man-tgm-18-290-mzgw:kaeser-m42-thw': { weave: 2.85 },
 };
