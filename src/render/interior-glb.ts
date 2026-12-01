@@ -319,10 +319,23 @@ export function createGlbInterior(
 
   let useLit = false;
   let useLambert = false;
+  let grained = false;
   const current = (): Material => (useLit ? litMaterial() : useLambert ? lambertMaterial() : plain);
-  const litMaterial = (): InteriorNodeMaterial => (lit ??= new InteriorNodeMaterial());
-  const lambertMaterial = (): InteriorLambertMaterial =>
-    (lambert ??= new InteriorLambertMaterial());
+  // the grain is in the program, not a uniform, so a preset without it pays for no noise
+  const litMaterial = (): InteriorNodeMaterial => {
+    if (lit?.grained !== grained) {
+      lit?.dispose();
+      lit = new InteriorNodeMaterial(grained);
+    }
+    return lit;
+  };
+  const lambertMaterial = (): InteriorLambertMaterial => {
+    if (lambert?.grained !== grained) {
+      lambert?.dispose();
+      lambert = new InteriorLambertMaterial(grained);
+    }
+    return lambert;
+  };
 
   /**
    * Lit and sun-shadowed under perspective lighting once the sky map is ready and its program has
@@ -337,11 +350,19 @@ export function createGlbInterior(
     plain.color.setRGB(...look.interior.unlit);
     const on = look.flags.perspectiveLighting;
     const map = on && palette !== undefined ? (env?.texture(palette, look.mode) ?? null) : null;
+    const wasGrained = grained;
+    grained = look.flags.interiorGrain;
     const verdict: InteriorVerdict =
-      map === null ? (env === undefined ? 'ok' : 'pending') : (check?.verdict(map) ?? 'ok');
+      map === null
+        ? env === undefined
+          ? 'ok'
+          : 'pending'
+        : (check?.verdict(map, grained) ?? 'ok');
     const lightable = on && (env === undefined || map !== null);
-    useLit = lightable && (verdict === 'ok' || (verdict === 'pending' && useLit));
-    useLambert = !on && look.flags.interiorGlb && (check?.verdict(null) ?? 'ok') === 'ok';
+    useLit =
+      lightable &&
+      (verdict === 'ok' || (verdict === 'pending' && useLit && grained === wasGrained));
+    useLambert = !on && look.flags.interiorGlb && (check?.verdict(null, grained) ?? 'ok') === 'ok';
     if (useLit) {
       const material = litMaterial();
       setGraded(material, look.grade.on);
