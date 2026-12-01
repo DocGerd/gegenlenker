@@ -320,7 +320,7 @@ export const GEOM = {
     px(declared(controls, '.ctl-steer', 'gap')),
   stopBlock: px(declared(controls, '.ctl .ctl-stop', 'min-height')),
   stopGap: px(declared(controls, '.ctl-pedals', 'gap')),
-  /** The gear column's height: a browser measurement, which `e2e/layout.spec.ts` pins. */
+  /** The gear column's height: a browser measurement, which `e2e/layout-helpers.ts` pins. */
   gearsHeight: numberConst(SOURCE.layoutHelpers, 'GEAR_COLUMN_HEIGHT'),
   /** Where the cockpit label's bottom edge lies; the mirrors keep this much clear below the cockpit's top. */
   cockpitLabel: 32,
