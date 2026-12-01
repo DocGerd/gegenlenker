@@ -235,17 +235,19 @@ function hitsAlong(
 
 /**
  * A ray test for the sweeps below, which cast thousands of rays at the same few parts and mostly
- * expect none to hit: each part's triangles are cached per geometry in groups of `CHUNK` triangles
- * (a solid is contiguous, so a group is compact) with a box each, and a ray works in each part's own
- * frame, so it skips whole groups. Same culling as `Mesh.raycast`; unlike `hits` it names each part
- * once, nearest not first.
+ * expect none to hit: each part's triangles are cached per geometry under a box tree split at the
+ * median centroid down to `LEAF` triangles, and a ray works in each part's own frame, so it skips
+ * whole branches. Same culling as `Mesh.raycast`; unlike `hits` it names each part once, nearest not
+ * first.
  */
-const CHUNK = 8;
-type Soup = {
-  readonly vertices: readonly Vector3[];
+const LEAF = 8;
+type Node = {
   readonly box: Box3;
-  readonly chunks: readonly { readonly box: Box3; readonly from: number; readonly to: number }[];
+  readonly from: number;
+  readonly to: number;
+  readonly kids: readonly Node[];
 };
+type Soup = { readonly vertices: readonly Vector3[]; readonly root: Node };
 const soups = new WeakMap<BufferGeometry, Soup>();
 
 const soupOf = (geometry: BufferGeometry): Soup => {
@@ -254,19 +256,48 @@ const soupOf = (geometry: BufferGeometry): Soup => {
   const position = geometry.getAttribute('position');
   const index = geometry.getIndex();
   const count = index?.count ?? position.count;
+  const list: Vector3[][] = [];
+  for (let i = 0; i < count; i += 3) {
+    list.push(
+      [0, 1, 2].map((k) =>
+        new Vector3().fromBufferAttribute(position, index ? index.getX(i + k) : i + k),
+      ),
+    );
+  }
   const vertices: Vector3[] = [];
-  for (let i = 0; i < count; i++) {
-    vertices.push(new Vector3().fromBufferAttribute(position, index ? index.getX(i) : i));
-  }
-  const chunks = [];
-  for (let from = 0; from < count; from += 3 * CHUNK) {
-    const to = Math.min(from + 3 * CHUNK, count);
-    chunks.push({ box: new Box3().setFromPoints(vertices.slice(from, to)), from, to });
-  }
-  const soup = { vertices, box: new Box3().setFromPoints(vertices), chunks };
+  const centre = (t: readonly Vector3[]): Vector3 =>
+    (t[0] as Vector3)
+      .clone()
+      .add(t[1] as Vector3)
+      .add(t[2] as Vector3);
+  const build = (part: Vector3[][]): Node => {
+    const from = vertices.length;
+    const box = new Box3().setFromPoints(part.flat());
+    if (part.length <= LEAF) {
+      for (const t of part) vertices.push(...t);
+      return { box, from, to: vertices.length, kids: [] };
+    }
+    const size = new Box3().setFromPoints(part.map(centre)).getSize(new Vector3());
+    const axis = size.x >= size.y && size.x >= size.z ? 'x' : size.y >= size.z ? 'y' : 'z';
+    const sorted = part
+      .map((t) => ({ t, at: centre(t)[axis] }))
+      .sort((a, b) => a.at - b.at)
+      .map(({ t }) => t);
+    const half = sorted.length >> 1;
+    const kids = [build(sorted.slice(0, half)), build(sorted.slice(half))];
+    return { box, from, to: vertices.length, kids };
+  };
+  const soup = { vertices, root: build(list) };
   soups.set(geometry, soup);
   return soup;
 };
+
+/** Whether `leaf` holds for a leaf's vertex range that the ray's boxes lead to. */
+const walk = (ray: Ray, node: Node, leaf: (from: number, to: number) => boolean): boolean =>
+  ray.intersectsBox(node.box) &&
+  (node.kids.length === 0
+    ? leaf(node.from, node.to)
+    : node.kids.some((kid) => walk(ray, kid, leaf)));
 
 type Sight = {
   readonly name: string;
@@ -294,10 +325,8 @@ function crossing(camera: PerspectiveCamera, meshes: readonly Mesh[]) {
     const names: string[] = [];
     for (const { name, soup, inverse, side } of sights) {
       local.set(origin, direction).applyMatrix4(inverse);
-      if (!local.intersectsBox(soup.box)) continue;
       const { vertices } = soup;
-      const found = soup.chunks.some(({ box, from, to }) => {
-        if (!local.intersectsBox(box)) return false;
+      const found = walk(local, soup.root, (from, to) => {
         for (let i = from; i < to; i += 3) {
           const [a, b, c] = [vertices[i], vertices[i + 1], vertices[i + 2]] as [
             Vector3,
@@ -611,7 +640,7 @@ describe.each(CASES)(
           if (shot.wide !== null) wides++;
           if (shot.close !== null) closes++;
           const { camera, interior, cockpit } = shot;
-          const parts = drawn(interior);
+          const at = crossingAt(camera, drawn(interior));
           for (const rect of rectsOf(shot)) {
             const [x, y] = rectToNdc(cockpit, rect, 0.5, 0.5);
             // class V is drawn over the headliner: it lies under the route's own cover, nowhere else
@@ -621,7 +650,7 @@ describe.each(CASES)(
             )
               continue;
             expect(
-              hits(camera, parts, x, y).filter((name) => !underMirror.includes(name)),
+              at(x, y).filter((name) => !underMirror.includes(name)),
               `${w}x${h}`,
             ).toEqual([]);
           }
@@ -670,13 +699,13 @@ describe.each(CASES)(
       it('keeps every part off the lower three quarters of each class II mirror rect', () => {
         for (const [w, h] of [...windows, ...tight]) {
           const { camera, interior, cockpit, left, right } = shootRoute(w, h);
-          const parts = drawn(interior);
+          const at = crossingAt(camera, drawn(interior));
           for (const rect of [left, right]) {
             // just inside: the header's edge is a chord polyline, a hair below its curve
             for (const u of [0, 0.5, 1]) {
               const [x, y] = rectToNdc(cockpit, rect, u, 0.26);
               expect(
-                hits(camera, parts, x, y).filter((name) => !underMirror.includes(name)),
+                at(x, y).filter((name) => !underMirror.includes(name)),
                 `${w}x${h} u=${u}`,
               ).toEqual([]);
             }

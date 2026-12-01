@@ -61,24 +61,46 @@ const WINDOWS: readonly (readonly [number, number])[] = [
 ];
 
 /**
- * A part's front faces in three space as flat vertex triples, in groups of `CHUNK` triangles with a box
- * each (a solid is contiguous, so a group is compact): the ray tests walk plain vectors, not
- * `Raycaster`, which rebuilds the ray in each mesh's frame for every ray.
+ * A part's front faces in three space as flat vertex triples, under a box tree split at the median
+ * centroid down to `LEAF` triangles: the ray tests walk plain vectors, not `Raycaster`, which rebuilds
+ * the ray in each mesh's frame for every ray, and the baked interior's faces are cut too finely for a
+ * flat list of boxes.
  */
-const CHUNK = 8;
-type Part = {
+const LEAF = 8;
+type Node = {
   readonly box: Box3;
-  readonly triangles: readonly Vector3[];
-  readonly chunks: readonly { readonly box: Box3; readonly from: number; readonly to: number }[];
+  readonly from: number;
+  readonly to: number;
+  readonly kids: readonly Node[];
 };
+type Part = { readonly triangles: readonly Vector3[]; readonly root: Node };
 
-const partOf = (triangles: Vector3[]): Part => {
-  const chunks = [];
-  for (let from = 0; from < triangles.length; from += 3 * CHUNK) {
-    const to = Math.min(from + 3 * CHUNK, triangles.length);
-    chunks.push({ box: new Box3().setFromPoints(triangles.slice(from, to)), from, to });
-  }
-  return { box: new Box3().setFromPoints(triangles), triangles, chunks };
+const partOf = (flat: readonly Vector3[]): Part => {
+  const triangles: Vector3[] = [];
+  const build = (list: (readonly Vector3[])[]): Node => {
+    const from = triangles.length;
+    const box = new Box3().setFromPoints(list.flat());
+    if (list.length <= LEAF) {
+      for (const t of list) triangles.push(...t);
+      return { box, from, to: triangles.length, kids: [] };
+    }
+    const centre = (t: readonly Vector3[]): Vector3 =>
+      (t[0] as Vector3)
+        .clone()
+        .add(t[1] as Vector3)
+        .add(t[2] as Vector3);
+    const size = new Box3().setFromPoints(list.map(centre)).getSize(new Vector3());
+    const axis = size.x >= size.y && size.x >= size.z ? 'x' : size.y >= size.z ? 'y' : 'z';
+    const sorted = list
+      .map((t) => ({ t, at: centre(t)[axis] }))
+      .sort((a, b) => a.at - b.at)
+      .map(({ t }) => t);
+    const half = sorted.length >> 1;
+    const kids = [build(sorted.slice(0, half)), build(sorted.slice(half))];
+    return { box, from, to: triangles.length, kids };
+  };
+  const list = Array.from({ length: flat.length / 3 }, (_, i) => flat.slice(3 * i, 3 * i + 3));
+  return { triangles, root: build(list) };
 };
 
 const meshPart = (mesh: Mesh): Part => {
@@ -125,14 +147,19 @@ const solidPart = (solids: readonly Solid[]): Part => {
 const ray = new Ray();
 const hit = new Vector3();
 
+/** Calls `leaf` with each leaf's triangle range the ray's boxes lead to, until it returns true. */
+const walk = (node: Node, leaf: (from: number, to: number) => boolean): boolean => {
+  if (!ray.intersectsBox(node.box)) return false;
+  if (node.kids.length === 0) return leaf(node.from, node.to);
+  return node.kids.some((kid) => walk(kid, leaf));
+};
+
 /** The distance to the nearest front face along the ray, or null. */
 const nearest = (parts: readonly Part[], origin: Vector3, direction: Vector3): number | null => {
   ray.set(origin, direction);
   let best: number | null = null;
-  for (const { box, triangles, chunks } of parts) {
-    if (!ray.intersectsBox(box)) continue;
-    for (const { box: chunkBox, from, to } of chunks) {
-      if (!ray.intersectsBox(chunkBox)) continue;
+  for (const { triangles, root } of parts) {
+    walk(root, (from, to) => {
       for (let i = from; i < to; i += 3) {
         if (
           ray.intersectTriangle(
@@ -147,7 +174,8 @@ const nearest = (parts: readonly Part[], origin: Vector3, direction: Vector3): n
         const distance = origin.distanceTo(hit);
         if (best === null || distance < best) best = distance;
       }
-    }
+      return false;
+    });
   }
   return best;
 };
@@ -155,10 +183,8 @@ const nearest = (parts: readonly Part[], origin: Vector3, direction: Vector3): n
 /** Whether the ray meets any front face; stops at the first. */
 const hits = (parts: readonly Part[], origin: Vector3, direction: Vector3): boolean => {
   ray.set(origin, direction);
-  for (const { box, triangles, chunks } of parts) {
-    if (!ray.intersectsBox(box)) continue;
-    for (const { box: chunkBox, from, to } of chunks) {
-      if (!ray.intersectsBox(chunkBox)) continue;
+  return parts.some(({ triangles, root }) =>
+    walk(root, (from, to) => {
       for (let i = from; i < to; i += 3) {
         if (
           ray.intersectTriangle(
@@ -171,9 +197,9 @@ const hits = (parts: readonly Part[], origin: Vector3, direction: Vector3): bool
         )
           return true;
       }
-    }
-  }
-  return false;
+      return false;
+    }),
+  );
 };
 
 /** The body-frame direction at NDC (x, y) of a camera looking `yaw` to the left and `elevation` above the horizon, degrees. */
