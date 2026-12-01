@@ -23,7 +23,7 @@ import type { MessageKey } from '../i18n/en';
 import { SIGN_NAME } from '../i18n/sign-names';
 import { isFormField } from '../input/keyboard';
 import { CHROME_SELECTOR } from './chrome-selector';
-import { goalCueTexts } from './goal-cue';
+import { createGoalCueView } from './goal-cue';
 import {
   hasTopDown,
   messageColumn,
@@ -498,10 +498,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   const signSlots = [...hud.querySelectorAll<HTMLElement>('[data-sign]')];
   const action = query(hud, 'action', HTMLElement);
   const goalCue = query(hud, 'goalCue', HTMLElement);
-  const goalDistance = document.createElement('span');
-  goalDistance.setAttribute('aria-hidden', 'true');
-  const goalState = document.createElement('span');
-  goalCue.append(goalDistance, goalState);
+  const goalCueView = createGoalCueView(goalCue);
   const goal = query(hud, 'goal', HTMLElement);
   if (opts.exercise !== null) {
     query(hud, 'goalTitle', HTMLElement).textContent = opts.exercise.title;
@@ -940,9 +937,6 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   let shownStep: HitchStep | null | undefined;
   /** A gear other than P has been selected: the start hint is done. */
   let started = false;
-  let shownGoal = '';
-  let shownGoalState = '';
-  let shownDistance = '';
 
   let shownSign: SignId | null = null;
   let shownCue: SightCue | null = null;
@@ -1217,27 +1211,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
       arrow.style.transform = `translate(${x}px, ${y}px) rotate(${deg}deg)`;
     },
     setGoal(cue) {
-      if (cue.state === 'away') {
-        if (shownGoalState === 'away') return;
-        shownGoalState = 'away';
-        setHidden(goalCue, true);
-        return;
-      }
-      const { state, distance } = goalCueTexts(cue);
-      // Only the state span is announced; rewriting it per frame would read the cue out continuously.
-      if (state !== shownGoal) {
-        shownGoal = state;
-        goalState.textContent = state;
-      }
-      if (distance !== shownDistance) {
-        shownDistance = distance;
-        goalDistance.textContent = distance;
-      }
-      if (cue.state !== shownGoalState) {
-        shownGoalState = cue.state;
-        goalCue.dataset['goal'] = cue.state;
-      }
-      setHidden(goalCue, false);
+      goalCueView.set(cue);
     },
     setEinweiser(state) {
       if (signName === null) return;
