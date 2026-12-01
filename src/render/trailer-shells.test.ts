@@ -9,6 +9,8 @@ import { truckAnchors } from '../vehicles/anchors';
 import { trailerById, turntableTrailerById, truckById } from '../vehicles/registry';
 import { resolveCombination } from '../vehicles/resolve';
 import { createSimulation } from '../sim/simulation';
+import { RAIL_HALF_GAP, RAIL_WIDTH } from './body-dims';
+import { FRAME_TOP, RAIL_BOTTOM } from './cab-dims';
 import { createMirror } from './mirror';
 import { REALISM_HUES } from './realism-hues';
 import {
@@ -34,9 +36,10 @@ import {
   TOP_DOWN_LAYERS,
 } from './seams';
 import {
+  ARM_WIDTH,
   DRAWBAR_SHELL,
+  JOCKEY,
   drawbarPitch,
-  LAFETTE,
   lowLoaderDeck,
   PLATE_RADIUS,
   SWING_MARGIN,
@@ -48,6 +51,7 @@ import {
 import { trailerDetail } from './vehicle-detail';
 import {
   HINGE_NAME,
+  JOCKEY_NAME,
   proceduralTrailer,
   TILT_NAME,
   TWIN_NAME,
@@ -68,7 +72,15 @@ const RIGID_IDS = TRAILER_IDS.filter((id) => trailerById(id).joint === 'rigid');
 const MIN_VERTICES = { trailer: 600, dolly: 250, drawbar: 500 } as const;
 /** Meshopt quantisation moves positions by a couple of millimetres. */
 const TOLERANCE = 5e-3;
+/** A mudguard's outer radius over its tyre's: `MUDGUARD` gap and thickness in `trailer_shell.py`. */
+const MUDGUARD_REACH = 0.04;
 const COLOUR_TOLERANCE = 1 / 255;
+/** How far the jockey leg reaches up into its tube at the least. */
+const LEG_OVERLAP = 0.05;
+/** Above the jockey tube's radius, so no stowed face can slip between vertices into a rail. */
+const RAIL_CLEARANCE = 0.05;
+/** A lafette's container lock heads (`LOCK_CASTING`, `LOCK_HEAD` in trailer_shell.py), the only parts above its deck. */
+const LOCK_TOP = 0.13;
 
 /** Plan distance from (tx, 0) to the segment p-q, in three space (x, z). */
 function planDistance(tx: number, p: Vector3, q: Vector3): number {
@@ -87,7 +99,7 @@ describe.each(TURNTABLE_IDS)('trailer shell asset of %s', (id) => {
   it('keeps the trailer inside its footprint and fills it', async () => {
     const { mesh } = (await load(id)).trailer;
     const box = new Box3().setFromObject(mesh);
-    const top = params.lowLoader?.rampTop ?? f.deck + LAFETTE.lampBar.height;
+    const top = params.lowLoader?.rampTop ?? f.deck + LOCK_TOP;
     expect(mesh.geometry.getAttribute('position').count).toBeGreaterThanOrEqual(
       MIN_VERTICES.trailer,
     );
@@ -102,6 +114,23 @@ describe.each(TURNTABLE_IDS)('trailer shell asset of %s', (id) => {
     expect(box.max.y).toBeLessThanOrEqual(top + TOLERANCE);
     expect(box.max.y).toBeCloseTo(top, 2);
   });
+
+  it.runIf(TRAILER_LOOKS[id].kind === 'lafette')(
+    'keeps its rear end at or below the deck, for the swap body set down over it',
+    async () => {
+      const { mesh } = (await load(id)).trailer;
+      mesh.updateWorldMatrix(true, false);
+      const positions = mesh.geometry.getAttribute('position');
+      const point = new Vector3();
+      let top = -Infinity;
+      for (let i = 0; i < positions.count; i++) {
+        point.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld);
+        if (point.x <= f.a.rearX + 1) top = Math.max(top, point.y);
+      }
+      expect(top).toBeCloseTo(f.deck, 2);
+      expect(top).toBeLessThanOrEqual(f.deck + TOLERANCE);
+    },
+  );
 
   it.runIf(TRAILER_LOOKS[id].kind === 'low-loader')(
     'folds the ramps up to every cockpit eye, and runs from the sloped rear deck up to the raised front',
@@ -719,8 +748,21 @@ describe.each(RIGID_IDS)('rigid trailer shell of %s', (id) => {
     expect(box.min.x).toBeCloseTo(f.a.rearX, 2);
     expect(box.max.x).toBeLessThanOrEqual(eyeRim + TOLERANCE);
     expect(box.max.x).toBeCloseTo(eyeRim, 2);
-    expect(Math.max(-box.min.z, box.max.z)).toBeLessThanOrEqual(f.hw + TOLERANCE);
-    expect(Math.max(-box.min.z, box.max.z)).toBeCloseTo(f.hw, 2);
+    expect(Math.max(-box.min.z, box.max.z)).toBeLessThanOrEqual(f.outerHw + TOLERANCE);
+    expect(Math.max(-box.min.z, box.max.z)).toBeCloseTo(f.outerHw, 2);
+    // only mudguards over outboard wheels pass the housing's half width, which the housing fills
+    const arch = f.radius + MUDGUARD_REACH + TOLERANCE;
+    const v = new Vector3();
+    const position = mesh.geometry.getAttribute('position');
+    let housing = 0;
+    for (let i = 0; i < position.count; i++) {
+      v.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
+      if (v.y > f.deck) housing = Math.max(housing, Math.abs(v.z));
+      if (Math.abs(v.z) <= f.hw + TOLERANCE) continue;
+      expect(f.a.rearAxles.some((axle) => Math.abs(v.x - axle.x) <= arch)).toBe(true);
+      expect(v.y).toBeLessThanOrEqual(f.radius + arch);
+    }
+    expect(housing).toBeCloseTo(f.hw, 2);
     expect(box.min.y).toBeGreaterThan(0);
     expect(box.max.y).toBeLessThanOrEqual(top + TOLERANCE);
     expect(box.max.y).toBeCloseTo(top, 2);
@@ -767,6 +809,131 @@ describe.each(RIGID_IDS)('rigid trailer shell of %s', (id) => {
     expect(stateOf(visual.object)).toEqual(before);
     expect(d.attached).toEqual([]);
     visual.dispose();
+  });
+
+  describe('jockey wheel', () => {
+    const base = createSimulation(
+      resolveCombination(truckById(TRUCK_IDS[0]), spec),
+      { truck: { x: 0, y: 0, heading: 0 } },
+      () => null,
+    ).snapshot();
+    const range = spec.eye.heightRange.value / 1000;
+    const parked = (eyeHeight: number): SimSnapshot => ({
+      ...base,
+      hitch: {
+        coupled: false,
+        eye: base.coupling,
+        eyeHeight,
+        jawOpen: true,
+        strike: null,
+        couplingSpeed: null,
+        checked: false,
+        connected: false,
+        next: null,
+        faults: { unchecked: 0, unconnected: 0 },
+      },
+    });
+    const rig = async () => {
+      const d = deferred(await parseAnyTrailerShell(glb(id)));
+      const visual = proceduralTrailer(spec, palette, d.shells);
+      visual.setLook(lookFor(BALANCED, 'day'));
+      d.apply();
+      const pivot = visual.object.getObjectByName(JOCKEY_NAME);
+      if (pivot === undefined) throw new Error('no jockey pivot');
+      const [tube, leg] = pivot.children.map((group) => meshesIn(group));
+      if (tube?.length !== 1 || leg?.length !== 1) throw new Error('jockey lacks its tube or leg');
+      /** The meshes' box in `frame` (three axes). */
+      const boxIn = (meshes: readonly Mesh[], frame: Object3D): Box3 => {
+        visual.object.updateMatrixWorld(true);
+        const box = new Box3();
+        for (const mesh of meshes) {
+          const toFrame = frame.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
+          const position = mesh.geometry.getAttribute('position');
+          for (let i = 0; i < position.count; i++) {
+            box.expandByPoint(new Vector3().fromBufferAttribute(position, i).applyMatrix4(toFrame));
+          }
+        }
+        return box;
+      };
+      return { visual, pivot, tube, leg, both: [...tube, ...leg], boxIn };
+    };
+
+    it('stands on the ground uncoupled at every eye height, and stows over the A-frame coupled', async () => {
+      const { visual, both, boxIn } = await rig();
+      for (const mesh of both) expect(mesh.layers.mask).toBe(1 << PERSPECTIVE_LAYER);
+      for (const dz of [-range, -range / 3, 0, range / 3, range]) {
+        visual.update(parked(f.a.eye.z + dz));
+        const { min } = boxIn(both, visual.object);
+        expect(min.y, `eye ${dz.toFixed(2)} m off rest`).toBeGreaterThanOrEqual(-TOLERANCE);
+        expect(min.y, `eye ${dz.toFixed(2)} m off rest`).toBeLessThanOrEqual(TOLERANCE);
+      }
+      visual.update(base);
+      const stowed = boxIn(both, bodyOf(visual));
+      expect(stowed.min.y).toBeGreaterThanOrEqual(f.underside);
+      expect(stowed.min.x).toBeGreaterThan(f.a.frontX);
+      expect(stowed.max.x).toBeLessThan(f.a.eye.x);
+      expect(Math.max(-stowed.min.z, stowed.max.z)).toBeLessThan(f.armSpread + ARM_WIDTH / 2);
+      visual.dispose();
+    });
+
+    it('keeps the leg in its tube and the foot below it, parked at every eye height and wound up', async () => {
+      const { visual, pivot, tube, leg, boxIn } = await rig();
+      const poses = [-range, 0, range].map((dz) => parked(f.a.eye.z + dz));
+      for (const snapshot of [...poses, base]) {
+        visual.update(snapshot);
+        const sleeve = boxIn(tube, pivot);
+        const { min, max } = boxIn(leg, pivot);
+        expect(max.y).toBeLessThanOrEqual(JOCKEY.crank);
+        expect(max.y).toBeGreaterThanOrEqual(sleeve.min.y + LEG_OVERLAP);
+        expect(min.y + 2 * JOCKEY.wheelRadius + JOCKEY.foot).toBeLessThanOrEqual(sleeve.min.y);
+      }
+      visual.dispose();
+    });
+
+    it.each(TRUCK_IDS)(
+      'stows clear of the chassis rails of %s, folded either way up to the coupling limit',
+      async (truckId) => {
+        const { visual, both } = await rig();
+        const truck = truckById(truckId);
+        const a = truckAnchors(truck);
+        const combination = resolveCombination(truck, spec);
+        const rails = [1, -1].map(
+          (side) =>
+            new Box3(
+              new Vector3(a.rearX, RAIL_BOTTOM, side * RAIL_HALF_GAP - RAIL_WIDTH / 2),
+              new Vector3(a.frontX, FRAME_TOP, side * RAIL_HALF_GAP + RAIL_WIDTH / 2),
+            ),
+        );
+        for (const step of [0, 5, 10, 15, 20]) {
+          for (const sign of [-1, 1]) {
+            const couplingAngle = sign * (combination.couplingLimit - (step * Math.PI) / 180);
+            const snapshot = createSimulation(
+              combination,
+              { truck: { x: 0, y: 0, heading: 0 }, couplingAngle },
+              () => null,
+            ).snapshot();
+            expect(snapshot.coupling.x).toBeCloseTo(a.coupling.x, 9);
+            visual.update(snapshot);
+            visual.object.updateMatrixWorld(true);
+            let clearance = Infinity;
+            for (const mesh of both) {
+              const position = mesh.geometry.getAttribute('position');
+              for (let i = 0; i < position.count; i++) {
+                const point = new Vector3()
+                  .fromBufferAttribute(position, i)
+                  .applyMatrix4(mesh.matrixWorld);
+                for (const rail of rails)
+                  clearance = Math.min(clearance, rail.distanceToPoint(point));
+              }
+            }
+            expect(clearance, `coupling angle ${couplingAngle.toFixed(3)}`).toBeGreaterThanOrEqual(
+              RAIL_CLEARANCE,
+            );
+          }
+        }
+        visual.dispose();
+      },
+    );
   });
 });
 
@@ -841,6 +1008,31 @@ describe('parseTrailerShell', () => {
     await expect(parseTrailerShell(glbOf(names))).rejects.toThrow(
       'expected [dolly, drawbar, trailer]',
     );
+  });
+});
+
+describe('parseAnyTrailerShell', () => {
+  const RIGID_NAMES = 'expected [jockey, jockey-leg, trailer]';
+  it('reads a glb without a dolly as a rigid trailer with its jockey wheel', async () => {
+    const shell = await parseAnyTrailerShell(
+      glbOf(['jockey', 'jockey-leg', 'trailer', 'trailer-lens']),
+    );
+    if (isTurntableShell(shell)) throw new Error('a rigid trailer expected');
+    expect([shell.trailer.mesh.name, shell.jockey.mesh.name, shell.jockeyLeg.mesh.name]).toEqual([
+      'trailer',
+      'jockey',
+      'jockey-leg',
+    ]);
+  });
+
+  it.each([
+    ['no jockey wheel', ['trailer'], RIGID_NAMES],
+    ['no jockey leg', ['trailer', 'jockey'], RIGID_NAMES],
+    ['only a jockey wheel', ['jockey', 'jockey-leg'], RIGID_NAMES],
+    ['an extra mesh', ['trailer', 'jockey', 'jockey-leg', 'extra'], RIGID_NAMES],
+    ['a dolly and a jockey wheel', ['trailer', 'dolly', 'drawbar', 'jockey'], 'expected [dolly'],
+  ])('rejects a glb with %s', async (_label, names, message) => {
+    await expect(parseAnyTrailerShell(glbOf(names))).rejects.toThrow(message);
   });
 });
 

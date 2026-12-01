@@ -52,7 +52,11 @@ export const DRAWBAR_SHELL = {
 /** What a body needs whatever its joint. Body frame: the effective rear axle is the origin. */
 export function bodyFrame(spec: TrailerSpec) {
   const a = trailerAnchors(spec);
-  const hw = spec.width.value / 2000;
+  // a light-mast housing stands between its wheels, narrower than the overall width
+  const outerHw = spec.width.value / 2000;
+  const hw = (spec.housingWidth ?? spec.width).value / 2000;
+  const look: TrailerLook = TRAILER_LOOKS[spec.id];
+  const wheelWidth = look.wheelWidth ?? TRAILER_WHEEL_WIDTH;
   const track = spec.track.value / 1000;
   const deck = spec.deckHeight.value / 1000;
   // a closed body on the deck: a swap body, a light-mast housing or a compressor canopy
@@ -70,7 +74,7 @@ export function bodyFrame(spec: TrailerSpec) {
     radius - AXLE_HALF_THICKNESS,
     radius + AXLE_HALF_THICKNESS,
   ];
-  return { a, hw, track, deck, isBox, bodyHeight, underside, radius, axleZ };
+  return { a, hw, outerHw, track, wheelWidth, deck, isBox, bodyHeight, underside, radius, axleZ };
 }
 
 /**
@@ -127,6 +131,65 @@ export function rigidPitch(f: RigidFrame, eyeHeight: number): number {
   return elevation(eyeHeight) - elevation(f.a.eye.z);
 }
 
+/** The shell A-frame's overrun coupling body behind the eye block (m): length, half width, half height. */
+export const RIGID_COUPLER = { length: 0.45, halfWidth: 0.07, halfHeight: 0.06 } as const;
+
+/**
+ * The shell A-frame's jockey wheel (Stützrad), render estimates (m): its clamp `behind` the eye on the
+ * right arm, tube and wheel sizes, the tube's reach above (`crank`) and below (`sleeve`) the clamp, the
+ * leg telescoping out of it (its top `legTop` below the clamp, its `foot` above the wheel), and the
+ * `travel` the leg winds up by before the tube swings back flat over the arm. Telescoping keeps the
+ * stowed crank short of the truck's rails at full lock.
+ */
+export const JOCKEY = {
+  behind: 0.9,
+  tubeRadius: 0.03,
+  wheelRadius: 0.1,
+  wheelWidth: 0.06,
+  crank: 0.25,
+  sleeve: 0.35,
+  legRadius: 0.022,
+  legTop: 0.05,
+  foot: 0.02,
+  travel: 0.25,
+} as const;
+
+/** The jockey wheel's clamp in the body frame: on top of the right arm, beside it; the leg swings about it, along y. */
+export function jockeyPivot(f: RigidFrame) {
+  const r = ARM_HEIGHT / 2;
+  const end = {
+    x: f.a.eye.x - EYE_BLOCK.back - RIGID_COUPLER.length + r,
+    y: RIGID_COUPLER.halfWidth - r,
+  };
+  const x = f.a.eye.x - JOCKEY.behind;
+  const t = (x - f.armStart) / (end.x - f.armStart);
+  const armY = f.armSpread + t * (end.y - f.armSpread);
+  const armZ = f.armZ + t * (f.a.eye.z - f.armZ);
+  return {
+    x: round(x),
+    y: round(-(armY + r + JOCKEY.tubeRadius + 0.01)),
+    z: round(armZ + r + JOCKEY.tubeRadius),
+  };
+}
+
+/**
+ * The jockey wheel's pose against its authored one (upright, the wheel on level ground): the leg's
+ * `slide` (m) up its tube and the tube's `swing` (rad) about the clamp, positive raising the wheel ahead.
+ * Coupled it is wound up and swung back over the arm; uncoupled it stands on the ground under the pitch
+ * `eyeHeight` gives.
+ */
+export function jockeyPose(
+  f: RigidFrame,
+  coupled: boolean,
+  eyeHeight: number,
+): { slide: number; swing: number } {
+  if (coupled) return { slide: JOCKEY.travel, swing: -Math.PI / 2 };
+  const pitch = rigidPitch(f, eyeHeight);
+  const x = jockeyPivot(f).x;
+  const centre = f.radius + (JOCKEY.wheelRadius - f.radius - x * Math.sin(pitch)) / Math.cos(pitch);
+  return { slide: centre - JOCKEY.wheelRadius, swing: 0 };
+}
+
 /**
  * The pitch (rad, positive raises the eye) about the drawbar's hinge (`kink`, `plateMid`, lateral)
  * that puts the eye at `eyeHeight`; 0 at the eye's rest height. The bar is rigid, so off that height
@@ -175,9 +238,13 @@ export function lowLoaderDeck(spec: TrailerSpec) {
 
 export type LowLoaderDeck = ReturnType<typeof lowLoaderDeck>;
 
-/** The lafette shell's rear lamp bar and white side guard, which carries the side marking. */
+/**
+ * The lafette shell's rear lamp bar and white side guard, which carries the side marking. The bar
+ * spans the frame's depth, underside to deck: nothing at the rear stands above the deck, which the
+ * swap body sets down over.
+ */
 export const LAFETTE = {
-  lampBar: { depth: 0.06, height: 0.4 }, // above the deck
+  lampBar: { depth: 0.06 },
   guardBars: [
     [0.58, 0.68],
     [0.78, 0.88],
@@ -187,6 +254,12 @@ export const LAFETTE = {
   endGap: 0.4, // behind the deck front
   markRelief: [0.01, 0.02], // contour strip and marker lamps off the guard's outer face
 } as const;
+
+/** The centre height of a lafette shell's rear contour, at the lamp bar's foot below its lamps; null for other looks. */
+export function lafetteRearContour(spec: TrailerSpec): number | null {
+  if (TRAILER_LOOKS[spec.id].kind !== 'lafette') return null;
+  return round(bodyFrame(spec).underside + CONTOUR_STRIP / 2 + 0.01);
+}
 
 /** Plan radius about the turntable of the dolly tyres' corners, which sweep as the body turns. */
 export function swingRadius(spec: TurntableTrailerSpec): number {
@@ -320,6 +393,7 @@ export function rigidShellParams(
     schema: 4,
     kind: look.kind,
     width: metres(spec.width),
+    housingWidth: round(2 * f.hw),
     rearX: round(a.rearX),
     frontX: round(a.frontX),
     deck: round(f.deck),
@@ -328,7 +402,7 @@ export function rigidShellParams(
     track: round(f.track),
     wheelRadius: round(f.radius),
     axleZ: f.axleZ.map(round),
-    wheelWidth: TRAILER_WHEEL_WIDTH,
+    wheelWidth: f.wheelWidth,
     axleHalf: AXLE_HALF_THICKNESS,
     rearAxleXs: a.rearAxles.map((axle) => round(axle.x)),
     rail: { halfGap: RAIL_HALF_GAP, width: RAIL_WIDTH },
@@ -345,7 +419,9 @@ export function rigidShellParams(
       eyeX: round(a.eye.x),
       eyeZ: round(a.eye.z),
       eyeBlock: EYE_BLOCK,
+      coupler: RIGID_COUPLER,
     },
+    jockey: { ...JOCKEY, pivot: jockeyPivot(f) },
     eye: {
       bore: metres(spec.eye.bore),
       thickness: metres(spec.eye.thickness),

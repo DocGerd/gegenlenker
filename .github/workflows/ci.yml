@@ -301,11 +301,16 @@ jobs:
   # Advisory: not in `check.needs`. The Einweiser gate (`docs/einweiser-spike.md` §9) drives every
   # exercise x vehicle pair with a scripted Einweiser; it reports, but does not hold a merge.
   # Skipped on push, and on a PR that leaves its import closure alone (`tools/ci-changes.ts`).
+  # Each shard runs whole `gate-slice-*` files: keep the slice count a multiple of the shard count.
   einweiser-gate:
     if: github.event_name != 'push' && needs.changes.outputs.gate == 'true'
     needs: [changes, lint, unit]
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -316,7 +321,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:gate
+      - run: pnpm test:gate --shard=${{ matrix.shard }}/4
 
   # The UAT build shares the production origin and scope prefix: the production dist with a UAT build
   # inside `uat/` proves each channel leaves the other's pages, keys and caches alone. Unlike e2e it

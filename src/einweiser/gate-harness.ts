@@ -1,9 +1,10 @@
 /**
- * Test-only: the Einweiser gate (`docs/einweiser-spike.md` §9, PR 2) that the per-exercise
- * `gate-*.test.ts` files share. A scripted, `walkStep`-only Einweiser guides the AI driver.
+ * Test-only: the Einweiser gate (`docs/einweiser-spike.md` §9, PR 2) that the
+ * `gate-slice-*.test.ts` files share. A scripted, `walkStep`-only Einweiser guides the AI driver.
  */
 import {
   HOLD_STEPS,
+  SIGNALLING_MODES,
   type EinweiserFault,
   type EinweiserResult,
   type SignallingMode,
@@ -311,7 +312,7 @@ export function trailerYaw(p: RigParams, s: SimSnapshot): number {
  * Length scale (m) of the reverse tracking LQR (estimates): a solo truck sets its rear curvature directly
  * by steering, while a trailer's builds up through the turntable, a rigid one's through the coupling alone.
  */
-const TRACK_LENGTH = { trailer: 6, rigid: 4, solo: 1.5 } as const;
+const TRACK_LENGTH = { trailer: 6, rigid: 2, solo: 1.5 } as const;
 const rigKind = (p: RigParams): keyof typeof TRACK_LENGTH =>
   !hasTrailer(p) ? 'solo' : hasTurntable(p) ? 'trailer' : 'rigid';
 /** Each sign is judged this long (s) after it would act. */
@@ -2181,7 +2182,7 @@ const COUPLINGS: Partial<Record<ExerciseId, Coupling>> = {
 
 /**
  * Pairs whose legs depart from the default geometry, by `exercise:mode:truck:trailer` (GKW and MzGW, #685;
- * the Kaeser): the defaults dead-end in `place`/`walk` for them, and neighbouring values often do too, so
+ * the rigid trailers, #703): the defaults dead-end in `place`/`walk` for them, and neighbouring values often do too, so
  * re-sweep a value rather than nudge it.
  */
 const PAIR_TUNING: Readonly<Record<string, Tune>> = {
@@ -2194,39 +2195,74 @@ const PAIR_TUNING: Readonly<Record<string, Tune>> = {
   'slalom:tail:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { weave: 3.4 },
   'slalom:steering:man-tgm-18-290-gkw:krone-azw-18': { weave: 2.7 },
   'slalom:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { weave: 2.7 },
-  // single points (neighbouring values fail for some pairs): the rigid retune is #703
-  'dock-ramp:tail:arocs-1835-ak:kaeser-m42-thw': { R: 13 },
-  'dock-ramp:tail:man-tgm-18-290-gkw:kaeser-m42-thw': { R: 18 },
-  'dock-ramp:tail:man-tgm-18-290-mzgw:kaeser-m42-thw': { R: 14 },
-  'reverse-bay:tail:man-tgm-18-290-mzgw:kaeser-m42-thw': { R: 16 },
-  'slalom:steering:man-tgm-18-290-mzgw:kaeser-m42-thw': { weave: 2.8 },
+  'dock-ramp:steering:man-tgm-18-290-gkw:avs-dw-50-de-15': { R: 18 },
+  'slalom:steering:arocs-1835-ak:avs-dw-50-de-15': { weave: 2.7 },
+  'slalom:steering:man-tgm-18-290-mzgw:kaeser-m42-thw': { weave: 2.85 },
 };
 
-/** Every truck with every trailer. */
-export const GATE_PAIRS = trucks.flatMap((t) =>
-  trailers.map((r) => ({ truck: t.id, trailer: r.id })),
+/** Exercises that start without a parked trailer: the gate drives them solo and, like the coupling ones, with each trailer. */
+const SOLO_EXERCISES = EXERCISE_IDS.filter((id) => exerciseById(id).parkedTrailer === undefined);
+const PAIR_EXERCISES = EXERCISE_IDS.filter(
+  (id) => SOLO_EXERCISES.includes(id) || COUPLINGS[id] !== undefined,
 );
-/** Every exercise with every truck solo. */
-export const GATE_SOLO = EXERCISE_IDS.filter(
-  (exercise) => exerciseById(exercise).parkedTrailer === undefined,
-).flatMap((exercise) => trucks.map((t) => ({ exercise, truck: t.id })));
+/** Known gate failures, by `exercise:mode:truck:trailer` (`solo` for no trailer): each must still fail. */
+const GATE_PINNED: ReadonlySet<string> = new Set<string>();
+
+export type GateCase = {
+  readonly name: string;
+  readonly exercise: ExerciseId;
+  readonly mode: SignallingMode;
+  readonly truck: TruckId;
+  /** Null: the truck solo. */
+  readonly trailer: TrailerId | null;
+  readonly pinned: boolean;
+};
+/** Every exercise with every truck and trailer and solo, in both signalling modes; the exercise varies fastest so each slice mixes them. */
+const GATE_CASES: readonly GateCase[] = SIGNALLING_MODES.flatMap((mode) =>
+  trucks.flatMap(({ id: truck }) =>
+    [...trailers.map((r) => r.id), null].flatMap((trailer) =>
+      (trailer === null ? SOLO_EXERCISES : PAIR_EXERCISES).map((exercise) => ({
+        name: `${exercise} (${mode}): ${truck} ${trailer === null ? 'solo' : `with ${trailer}`}`,
+        exercise,
+        mode,
+        truck,
+        trailer,
+        pinned: GATE_PINNED.has(`${exercise}:${mode}:${truck}:${trailer ?? 'solo'}`),
+      })),
+    ),
+  ),
+);
+/**
+ * The cases of the slice file at `url` (`import.meta.url`) among the file `names` beside it: vitest runs a
+ * file's cases one after another, so the gate runs as `gate-slice-<i>.test.ts` files that split every case
+ * between them, and CI shards those across jobs. Adding a slice file splits the cases finer.
+ */
+export function gateSlice(url: string, names: readonly string[]): GateCase[] {
+  const index = (name: string): number => Number(/gate-slice-(\d+)\.test\.ts$/.exec(name)?.[1]);
+  const slices = names
+    .map(index)
+    .filter(Number.isInteger)
+    .sort((a, b) => a - b);
+  const slice = index(url);
+  if (!slices.every((n, k) => n === k) || !slices.includes(slice))
+    throw new Error(`gate slices must be numbered 0 to ${String(slices.length - 1)}: ${url}`);
+  return GATE_CASES.filter((_, k) => k % slices.length === slice);
+}
 /** A case runs for minutes of sim time: well past vitest's default timeout. */
 export const GATE_TIMEOUT = 300_000;
 /** A passing case; the tests compare the whole outcome so a failure prints `phase`, `position` and `angle`. */
-export const GATE_PASS = { reached: true, faults: {}, contacts: 0, jackknifes: 0 } as const;
-/** Cases whose LEGS and POLICY are not yet tuned (`exercise:mode:truck:trailer`); pinned as failing until they are. */
-const GATE_UNTUNED: ReadonlySet<string> = new Set([
-  'dock-ramp:steering:man-tgm-18-290-gkw:avs-dw-50-de-15',
-  'dock-ramp:tail:man-tgm-18-290-gkw:avs-dw-50-de-15',
-  'dock-ramp:tail:man-tgm-18-290-mzgw:avs-dw-50-de-15',
-  'reverse-bay:tail:man-tgm-18-290-mzgw:avs-dw-50-de-15',
-  'slalom:steering:arocs-1835-ak:avs-dw-50-de-15',
-]);
-export const gateUntuned = (
-  exercise: string,
-  mode: string,
-  truck: string,
-  trailer: string,
-): boolean => GATE_UNTUNED.has(`${exercise}:${mode}:${truck}:${trailer}`);
+const GATE_PASS = { reached: true, faults: {}, contacts: 0, jackknifes: 0 } as const;
+
+/** Runs `c` and returns what a pass must equal: a coupling run must also have closed the jaw gently. */
+export function judgeGate(
+  c: GateCase,
+  scoring: GateScoring & { readonly COUPLING_SPEED: number },
+): { actual: object; expected: object } {
+  const outcome = runGate(c.exercise, c.truck, c.trailer, scoring, c.mode);
+  if (COUPLINGS[c.exercise] === undefined)
+    return { actual: outcome, expected: { ...outcome, ...GATE_PASS } };
+  const gentle = (outcome.couplingSpeed ?? Infinity) <= scoring.COUPLING_SPEED;
+  return { actual: { ...outcome, gentle }, expected: { ...outcome, ...GATE_PASS, gentle: true } };
+}
 export const GATE_HINT =
   'the gate Einweiser no longer guides this pair: its LEGS and POLICY (gate-harness.ts) are tuned to the vehicle params, the sight geometry, the layouts and the driver, so a change to any of them can need a retune';

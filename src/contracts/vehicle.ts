@@ -111,6 +111,7 @@ type TrailerBase = {
   readonly rampHeight?: Param; // folded loading ramps' top above the road; low-loaders only
   readonly swapBodyHeight?: Param; // above the deck; box bodies only
   readonly housingHeight?: Param; // housing top above the road (mast stowed); light-mast and compressor bodies only
+  readonly housingWidth?: Param; // across the housing walls, where the wheels stand outboard of it; light-mast only
   readonly couplingLimit: Param;
   readonly underrunGuard: {
     readonly depth: Param;

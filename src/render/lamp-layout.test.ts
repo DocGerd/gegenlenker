@@ -3,8 +3,9 @@ import { TRAILER_IDS, TRUCK_IDS, type TrailerSpec } from '../contracts/vehicle';
 import { trailerAnchors, truckAnchors } from '../vehicles/anchors';
 import { trailerById, truckById, turntableTrailerById } from '../vehicles/registry';
 import { BOX_TOP, FLOOR_TOP, TARP_TOP, TIPPER_RIM, TIPPER_SHELL } from './body-dims';
-import { CAB_LENGTH, FRAME_TOP, round } from './cab-dims';
+import { CAB_LENGTH, FRAME_TOP } from './cab-dims';
 import {
+  type Box3,
   type Lamp,
   LAMP_COLOURS,
   type LampFn,
@@ -14,15 +15,7 @@ import {
 } from './lamp-layout';
 import { TRAILER_LOOKS, TRUCK_LOOKS } from './livery';
 import { REALISM_HUES as HUE } from './realism-hues';
-import {
-  LAFETTE,
-  lowLoaderDeck,
-  RAMP_GAP,
-  RAMP_HEIGHT,
-  RAMP_WIDTH,
-  SWAP_BODY_HEIGHT,
-  trailerFrame,
-} from './trailer-dims';
+import { lowLoaderDeck, SWAP_BODY_HEIGHT, trailerFrame } from './trailer-dims';
 
 /*
  * UN R48 (06 series, Supplement 10), https://eur-lex.europa.eu/eli/reg/2019/57/oj/eng, for an N3
@@ -41,6 +34,8 @@ type Vehicle = {
   readonly windscreenTop?: number;
   /** The top of the body at its rear corners, above the ground (6.13.4.2). */
   readonly rearTop: number;
+  /** Rear work floodlights: a low-loader has nothing to carry them below its ramps' top. */
+  readonly work: boolean;
   /** In one frame, the combination straight. */
   readonly lamps: readonly Lamp[];
 };
@@ -64,18 +59,22 @@ function truckVehicle(id: (typeof TRUCK_IDS)[number], cabLength: number): Vehicl
       tarp: TARP_TOP,
       box: BOX_TOP,
     }[TRUCK_LOOKS[id].body.kind],
+    work: true,
     lamps: truckLamps(spec, cabLength).lamps,
   };
 }
 
-/** A trailer body's rear top: the swap body or housing, a lafette's lamp bar, a low-loader's carrier or ramps. */
-function trailerRearTop(spec: TrailerSpec, variant: 'procedural' | 'shell'): number {
+/**
+ * A trailer body's rear top: the housing, a swap-body carrier's deck (the trailer drives out from
+ * under its swap body), a low-loader's lamp carrier (its ramps carry no lamps), or the swap body.
+ */
+function trailerRearTop(spec: TrailerSpec): number {
   const deck = spec.deckHeight.value / 1000;
   if (spec.housingHeight !== undefined) return spec.housingHeight.value / 1000;
   const kind = TRAILER_LOOKS[spec.id].kind;
-  if (variant === 'shell' && kind === 'lafette') return deck + LAFETTE.lampBar.height;
-  if (variant === 'shell' && kind === 'low-loader') return lowLoaderDeck(spec).carrierTop + 0.01;
-  return deck + (spec.body === 'box' ? SWAP_BODY_HEIGHT : RAMP_HEIGHT);
+  if (kind === 'lafette') return deck;
+  if (kind === 'low-loader') return lowLoaderDeck(spec).carrierTop + 0.01;
+  return deck + SWAP_BODY_HEIGHT;
 }
 
 function trailerVehicle(
@@ -100,7 +99,8 @@ function trailerVehicle(
     halfWidth: spec.width.value / 2000,
     front: turntableX + a.eye.x,
     rear: a.rearX,
-    rearTop: trailerRearTop(spec, variant),
+    rearTop: trailerRearTop(spec),
+    work: TRAILER_LOOKS[id].kind !== 'low-loader',
     lamps: trailerLamps(spec, variant).lamps.map(shift),
   };
 }
@@ -319,7 +319,7 @@ describe.each(vehicles)('R48 lamps of $name', (v) => {
   });
 
   // 6.13.2(a): two more white lamps visible from the front, as close to the rear as practicable
-  // (6.13.4.3), beside the red end-outline lamps; 6.13.9 asks that the main mirrors show them.
+  // (6.13.4.3), beside the red end-outline lamps; rear-outline-mirror.test.ts checks the mirrors show them.
   it('fit a white stalk lens facing forward at each rear top corner (6.13.2(a), 6.13.4)', () => {
     const lamps = v.lamps.filter(isRearView);
     expect(lamps.map((l) => l.side).sort()).toEqual(outlined(v) ? [-1, 1] : []);
@@ -361,7 +361,11 @@ describe.each(vehicles)('R48 lamps of $name', (v) => {
     }
   });
 
-  it('fit a pair of work floodlights above the reversing lamps', () => {
+  it('fit a pair of work floodlights above the reversing lamps, where the rear can carry them', () => {
+    if (!v.work) {
+      expect(withFn(v, 'work')).toEqual([]);
+      return;
+    }
     const { left, right } = pair(v, 'work');
     const reversing = pair(v, 'reversing');
     for (const l of [left, right]) {
@@ -407,36 +411,41 @@ describe('work floodlight mounts', () => {
   const work = (id: (typeof TRAILER_IDS)[number], variant: 'procedural' | 'shell') =>
     trailerLamps(trailerById(id), variant).lamps.filter((l) => l.fns.includes('work'));
 
-  it('stand the low-loader shell lenses on the folded ramps, under their top', () => {
-    const spec = trailerById('hueffermann-hpa-24-81-l');
-    const deck = lowLoaderDeck(spec);
-    for (const l of work('hueffermann-hpa-24-81-l', 'shell')) {
-      const [y0, y1] = l.box[1];
-      const [ramp0, ramp1] =
-        l.side > 0 ? [RAMP_GAP, RAMP_GAP + RAMP_WIDTH] : [-RAMP_GAP - RAMP_WIDTH, -RAMP_GAP];
-      expect(y0, l.id).toBeGreaterThanOrEqual(ramp0);
-      expect(y1, l.id).toBeLessThanOrEqual(ramp1);
-      expect(l.box[2][1], l.id).toBeLessThan(deck.rampTop);
-      expect(l.box[2][0], l.id).toBeGreaterThan(deck.rearDeck);
-    }
-  });
+  it.each(['procedural', 'shell'] as const)(
+    'keep the swap-body carrier rear (%s) at or below the deck, which its swap body sets down over',
+    (variant) => {
+      const spec = turntableTrailerById('krone-azw-18');
+      const { a, deck } = trailerFrame(spec);
+      const { lamps, brackets } = trailerLamps(spec, variant);
+      expect(work('krone-azw-18', variant)).toHaveLength(2);
+      // the procedural swap body carries the side marking and its markers along its own sides
+      const rear: [string, Box3][] = [
+        ...lamps
+          .filter((l) => variant === 'shell' || l.facing === 'rear' || l.facing === 'front')
+          .filter((l) => l.part === 'trailer')
+          .map((l): [string, Box3] => [l.id, l.box]),
+        ...brackets
+          .filter((b) => b.part === 'trailer')
+          .map((b): [string, Box3] => [`bracket ${JSON.stringify(b.box)}`, b.box]),
+      ].filter(([, box]) => box[0][0] < a.rearX + 1);
+      for (const [name, box] of rear) expect(box[2][1], name).toBeLessThanOrEqual(deck + EPS);
+    },
+  );
 
-  it('stand the lafette shell lenses on posts above its lamp bar', () => {
-    const spec = turntableTrailerById('krone-azw-18');
-    const { brackets } = trailerLamps(spec, 'shell');
-    const barTop = trailerFrame(spec).deck + LAFETTE.lampBar.height;
-    for (const l of work('krone-azw-18', 'shell')) {
-      const post = brackets.find(
-        (b) =>
-          b.part === 'trailer' &&
-          b.box[2][0] === round(barTop) &&
-          b.box[1][0] < l.box[1][1] &&
-          b.box[1][1] > l.box[1][0],
+  it.each(['procedural', 'shell'] as const)(
+    'keep the low-loader rear (%s) at or below its lamp carrier, off the folded ramps',
+    (variant) => {
+      const spec = turntableTrailerById('hueffermann-hpa-24-81-l');
+      const { a } = trailerFrame(spec);
+      const top = lowLoaderDeck(spec).carrierTop + 0.01;
+      const { lamps, brackets } = trailerLamps(spec, variant);
+      const rear = [...lamps, ...brackets].filter(
+        (l) => l.part === 'trailer' && l.box[0][0] < a.rearX + 1,
       );
-      expect(post, l.id).toBeDefined();
-      expect(post?.box[2][1] ?? 0, l.id).toBeGreaterThan(l.box[2][0] - 1e-6);
-    }
-  });
+      expect(rear.length).toBeGreaterThan(0);
+      for (const l of rear) expect(l.box[2][1], JSON.stringify(l)).toBeLessThanOrEqual(top + EPS);
+    },
+  );
 
   it('keep every work lamp out of the glb: detail seat, no shell lens', () => {
     for (const id of TRAILER_IDS) {

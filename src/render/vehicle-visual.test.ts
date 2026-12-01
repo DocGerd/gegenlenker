@@ -109,9 +109,15 @@ function detailHalfWidth(root: Object3D): number {
   return Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z));
 }
 
+const widened = <T extends { width: Param }>(spec: T, mm: number): T => ({
+  ...spec,
+  width: { ...spec.width, value: spec.width.value + mm },
+});
+
 function expectDetailFollowsWidth<T extends { width: Param }>(
   spec: T,
   make: (spec: T) => Object3D,
+  widen: (spec: T, mm: number) => T = widened,
 ): void {
   const topDown = new Camera();
   topDown.layers.enable(AIDS_LAYER);
@@ -124,7 +130,7 @@ function expectDetailFollowsWidth<T extends { width: Param }>(
   expect(narrow).toBeGreaterThanOrEqual(half);
   expect(narrow).toBeLessThan(half + 0.1);
   // small enough that the 1.5 m Kaeser stays below the 1.80 m end-outline lamp threshold
-  const wide = make({ ...spec, width: { ...spec.width, value: spec.width.value + 200 } });
+  const wide = make(widen(spec, 200));
   expect(detailHalfWidth(wide)).toBeCloseTo(narrow + 0.1, 5);
 }
 
@@ -153,7 +159,15 @@ describe('perspective detail', () => {
   });
 
   it.each(TRAILER_IDS)('stays off the top-down camera and follows the width Param (%s)', (id) => {
-    expectDetailFollowsWidth(trailerById(id), (s) => proceduralTrailer(s, palette).object);
+    // past a housing, the wheels' mudguards make the width, so the track widens with it
+    expectDetailFollowsWidth(
+      trailerById(id),
+      (s) => proceduralTrailer(s, palette).object,
+      (s, mm) =>
+        s.housingWidth === undefined
+          ? widened(s, mm)
+          : { ...widened(s, mm), track: { ...s.track, value: s.track.value + mm } },
+    );
   });
 });
 

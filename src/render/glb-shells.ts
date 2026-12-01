@@ -75,8 +75,12 @@ export type TrailerShell = {
   readonly drawbar: Shell;
 };
 
-/** A rigid trailer's asset holds one group: its drawbar is part of the body. */
-export type RigidTrailerShell = { readonly trailer: Shell };
+/** A rigid trailer's asset holds the body, its drawbar included, and the jockey wheel's tube that swings on it with the leg that telescopes out of it. */
+export type RigidTrailerShell = {
+  readonly trailer: Shell;
+  readonly jockey: Shell;
+  readonly jockeyLeg: Shell;
+};
 
 export type AnyTrailerShell = TrailerShell | RigidTrailerShell;
 
@@ -183,11 +187,15 @@ export function trailerShellFrom(meshes: readonly Mesh[]): TrailerShell {
   return { trailer: find('trailer'), dolly: find('dolly'), drawbar: find('drawbar') };
 }
 
-/** The rigid trailer's one group among already decoded meshes. */
+/** The rigid trailer's body, jockey tube and jockey leg among already decoded meshes. */
 export function rigidTrailerShellFrom(meshes: readonly Mesh[]): RigidTrailerShell {
-  const trailer = groupMeshes(meshes, ['trailer']).get('trailer');
-  if (trailer === undefined) throw new Error('rigid trailer shell lacks "trailer"');
-  return { trailer };
+  const groups = groupMeshes(meshes, ['trailer', 'jockey', 'jockey-leg']);
+  const trailer = groups.get('trailer');
+  const jockey = groups.get('jockey');
+  const jockeyLeg = groups.get('jockey-leg');
+  if (trailer === undefined || jockey === undefined || jockeyLeg === undefined)
+    throw new Error('rigid trailer shell lacks "trailer", "jockey" or "jockey-leg"');
+  return { trailer, jockey, jockeyLeg };
 }
 
 /** Decodes a trailer asset of either kind. */
