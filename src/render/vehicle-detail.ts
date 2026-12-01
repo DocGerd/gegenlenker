@@ -29,7 +29,7 @@ import {
   truckLamps,
   truckSideRun,
 } from './lamp-layout';
-import type { LowLoaderDeck } from './trailer-dims';
+import { lafetteRearContour, type LowLoaderDeck } from './trailer-dims';
 import { PLATE_TEXT, REALISM_HUES as HUE } from './realism-hues';
 import { box, merge, wheelGeometry } from './vehicle-geometry';
 import { detailedWheel, drumReach } from './wheel-detail';
@@ -516,8 +516,10 @@ export function trailerDetail(p: TrailerDetailParams): {
   const rearContour = (sink: Sink, z: number): void => {
     sink.box(rear, [-(hw - STRIP), hw - STRIP], [z - STRIP / 2, z + STRIP / 2], HUE.contourRear);
   };
-  // the lower rear contour stays with a bare chassis: it sits on the lamp carrier
-  rearContour(flat, run.zc);
+  // the lower rear contour stays with a bare chassis on its lamp carrier; a lafette's drops to its lamp bar
+  const barContour = lafetteRearContour(p.spec);
+  rearContour(barContour === null ? flat : replaced, run.zc);
+  if (barContour !== null) rearContour(shellOnly, barContour);
   if (deck !== null) {
     sideMarking(shellOnly, trailerSideRun(p.spec, 'shell'), hw);
     rearContour(shellOnly, deck.contourZ);

@@ -36,7 +36,6 @@ import {
 import {
   DRAWBAR_SHELL,
   drawbarPitch,
-  LAFETTE,
   lowLoaderDeck,
   PLATE_RADIUS,
   SWING_MARGIN,
@@ -69,6 +68,8 @@ const MIN_VERTICES = { trailer: 600, dolly: 250, drawbar: 500 } as const;
 /** Meshopt quantisation moves positions by a couple of millimetres. */
 const TOLERANCE = 5e-3;
 const COLOUR_TOLERANCE = 1 / 255;
+/** A lafette's container lock heads (`LOCK_CASTING`, `LOCK_HEAD` in trailer_shell.py), the only parts above its deck. */
+const LOCK_TOP = 0.13;
 
 /** Plan distance from (tx, 0) to the segment p-q, in three space (x, z). */
 function planDistance(tx: number, p: Vector3, q: Vector3): number {
@@ -87,7 +88,7 @@ describe.each(TURNTABLE_IDS)('trailer shell asset of %s', (id) => {
   it('keeps the trailer inside its footprint and fills it', async () => {
     const { mesh } = (await load(id)).trailer;
     const box = new Box3().setFromObject(mesh);
-    const top = params.lowLoader?.rampTop ?? f.deck + LAFETTE.lampBar.height;
+    const top = params.lowLoader?.rampTop ?? f.deck + LOCK_TOP;
     expect(mesh.geometry.getAttribute('position').count).toBeGreaterThanOrEqual(
       MIN_VERTICES.trailer,
     );
@@ -102,6 +103,23 @@ describe.each(TURNTABLE_IDS)('trailer shell asset of %s', (id) => {
     expect(box.max.y).toBeLessThanOrEqual(top + TOLERANCE);
     expect(box.max.y).toBeCloseTo(top, 2);
   });
+
+  it.runIf(TRAILER_LOOKS[id].kind === 'lafette')(
+    'keeps its rear end at or below the deck, for the swap body set down over it',
+    async () => {
+      const { mesh } = (await load(id)).trailer;
+      mesh.updateWorldMatrix(true, false);
+      const positions = mesh.geometry.getAttribute('position');
+      const point = new Vector3();
+      let top = -Infinity;
+      for (let i = 0; i < positions.count; i++) {
+        point.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld);
+        if (point.x <= f.a.rearX + 1) top = Math.max(top, point.y);
+      }
+      expect(top).toBeCloseTo(f.deck, 2);
+      expect(top).toBeLessThanOrEqual(f.deck + TOLERANCE);
+    },
+  );
 
   it.runIf(TRAILER_LOOKS[id].kind === 'low-loader')(
     'folds the ramps up to every cockpit eye, and runs from the sloped rear deck up to the raised front',
