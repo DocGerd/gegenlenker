@@ -3,6 +3,7 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { collectThreeProblems } from './three-problems';
 import { en } from '../src/i18n/en';
+import { INTERIOR_SHADER_MARKER } from '../src/render/interior-material';
 import { QUALITY_FLAGS } from '../src/render/quality';
 import {
   bareScreenshot,
@@ -39,6 +40,23 @@ const isGround = (p: number[] | undefined): boolean =>
 /** Neither sky nor yard ground: what the cab interior's dark and grey surfaces draw in the probes. */
 const isInterior = (p: number[] | undefined): boolean =>
   p !== undefined && !isSky(p) && !isGround(p);
+
+/** Runs in the page before the app: counts the WebGL 2 shader sources that hold `marker`. */
+function countShaders(marker: string): void {
+  const counted = window as unknown as { __shaders: number };
+  counted.__shaders = 0;
+  const source = Object.getOwnPropertyDescriptor(WebGL2RenderingContext.prototype, 'shaderSource')
+    ?.value as WebGL2RenderingContext['shaderSource'] | undefined;
+  if (source === undefined) throw new Error('no shaderSource to wrap');
+  WebGL2RenderingContext.prototype.shaderSource = function (
+    this: WebGL2RenderingContext,
+    shader: WebGLShader,
+    code: string,
+  ): void {
+    if (code.includes(marker)) counted.__shaders += 1;
+    source.call(this, shader, code);
+  };
+}
 
 /** The two class II and two class IV mirrors and the front mirror, at the default viewport. */
 const DEFAULT_MIRRORS = 5;
@@ -114,6 +132,7 @@ test(
   { tag: HEAVY },
   async ({ page }) => {
     test.setTimeout(timeoutWithSettles('balanced', 1) + timeoutWithSettles('low', 1));
+    await page.addInitScript(countShaders, INTERIOR_SHADER_MARKER);
     await pinnedDrive(page, 'balanced');
 
     await expect(page.locator('.hud[data-interior]')).toHaveCount(1);
@@ -122,6 +141,10 @@ test(
     // Lit by the legacy lights, so no hue is exact: the header and dash are interior, neither sky nor ground.
     const [header, dash] = await cockpitPixels(page, [points.header, points.dash]);
     expect([isInterior(header), isInterior(dash)]).toEqual([true, true]);
+    // The plain fallback passes the probes too: only the Lambert program builds the marker.
+    expect(
+      await page.evaluate(() => (window as unknown as { __shaders: number }).__shaders),
+    ).toBeGreaterThan(0);
 
     await page.getByRole('button', { name: en.pause }).click();
     await page
