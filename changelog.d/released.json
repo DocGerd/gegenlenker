@@ -1,5 +1,101 @@
 [
   {
+    "version": "1.8.0",
+    "date": "2026-12-01",
+    "entries": [
+      {
+        "id": "683.added",
+        "category": "added",
+        "prs": [683],
+        "en": "The MAN TGM 18.290 4x4 GKW, a box-body THW truck, can be driven solo and with each trailer."
+      },
+      {
+        "id": "687.added",
+        "category": "added",
+        "prs": [687],
+        "en": "The MAN TGM 18.290 4x4 MzGW, a tarp-platform THW truck, can be driven solo and with each trailer."
+      },
+      {
+        "id": "696.added",
+        "category": "added",
+        "prs": [696],
+        "en": "The AVS DW 50 DE 15, a THW single-axle light-mast generator trailer on a rigid drawbar, can be towed behind each truck; reversing, its rear first swings the opposite way to the turntable trailers."
+      },
+      {
+        "id": "697.fixed",
+        "category": "fixed",
+        "prs": [697],
+        "en": "The truck's coupling head swivels with the drawbar instead of staying rigid while the trailer swings."
+      },
+      {
+        "id": "699.changed",
+        "category": "changed",
+        "prs": [699],
+        "en": "The cockpit view at the default graphics quality shows the 3D cab interior with the steering wheel, and lets you look around with Q / E and by dragging."
+      },
+      {
+        "id": "700.added",
+        "category": "added",
+        "prs": [700],
+        "en": "The cab interior has a realistic steering wheel with a smooth rim, spokes, padded hub, column and stalks."
+      },
+      {
+        "id": "701.added",
+        "category": "added",
+        "prs": [701],
+        "en": "The wheels of the truck, dolly and trailers look like real wheels, with tread lugs, dished rims, hand holes and wheel nuts, and roll and steer as you drive."
+      },
+      {
+        "id": "702.changed",
+        "category": "changed",
+        "prs": [702],
+        "en": "The cab interior has padded sun visors hung from the header, a sloped header with seal and seam strips and rounded A-pillar trim, instead of a black slab and a flat grey band."
+      },
+      {
+        "id": "704.added",
+        "category": "added",
+        "prs": [704],
+        "en": "The Kaeser M42, a THW compressor trailer on a single axle and a rigid drawbar, can be towed behind each truck."
+      },
+      {
+        "id": "706.added",
+        "category": "added",
+        "prs": [706],
+        "en": "The steering wheel in the cab turns with the steering."
+      },
+      {
+        "id": "707.added",
+        "category": "added",
+        "prs": [707],
+        "en": "The cab interior has door cards with armrest, window switches, handle and map pocket, window seals, a B-pillar trim and shaped seats with belts when you glance sideways."
+      },
+      {
+        "id": "708.added",
+        "category": "added",
+        "prs": [708],
+        "en": "The cab interior has a realistic dashboard: a rounded dash top, a hooded instrument cluster with dials, display and warning lamps, a centre console with vents, radio and switches, and a framed glovebox."
+      },
+      {
+        "id": "716.fixed",
+        "category": "fixed",
+        "prs": [716],
+        "en": "The Krone AZW 18 no longer shows lamps high at its rear, where its swap body sits, and the Hüffermann low-loader no longer has lamps on its folded ramps."
+      },
+      {
+        "id": "717.added",
+        "category": "added",
+        "prs": [717],
+        "en": "On the High graphics setting the cab interior has distinct surfaces: grained plastics, fabric seats and headliner, a rubber floor and metal trim; on Balanced and High the steering wheel rim is darker, and at night the dials, display and switch symbols glow instead of a single orange strip."
+      },
+      {
+        "id": "725.added",
+        "category": "added",
+        "prs": [725],
+        "en": "The cab interior shows soft contact shadows where the dash meets the windscreen, around the instrument binnacle, along the door cards and around the seats."
+      }
+    ]
+  },
+  {
     "version": "1.7.0",
     "date": "2026-11-30",
     "entries": [
