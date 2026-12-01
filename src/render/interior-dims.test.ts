@@ -14,9 +14,10 @@ import {
   VIEW_FOV_DEG,
   VIEW_PITCH_DEG,
   viewCoords,
+  WHEEL,
   wheelPivot,
 } from './interior-dims';
-import { add, anchorsOf, cross, dot, sub } from './interior/kernel';
+import { add, anchorsOf, cross, dot, mul, sub } from './interior/kernel';
 
 describe('the camera and cone copies', () => {
   it('equal the cockpit camera and the flat overlay', () => {
@@ -86,14 +87,32 @@ describe.each(trucks)('interior of $id', (spec) => {
     }
   });
 
-  it('turns the wheel about its centre, on an axis normal to the rim', () => {
+  it('turns the wheel about its centre, on an axis normal to the rim that points at the driver', () => {
     const { centre, axis } = wheelPivot(anchorsOf(spec));
     expect(Math.hypot(...axis)).toBeCloseTo(1, 9);
+    expect(dot(axis, sub(eyePoint, centre))).toBeGreaterThan(0);
     const [rim] = params.meshes.wheel;
-    const reach = (rim?.verts ?? []).map((v) => Math.hypot(...sub(v, centre)));
-    for (const v of rim?.verts ?? [])
-      expect(Math.abs(dot(sub(v, centre), axis))).toBeLessThan(0.0171);
-    expect(Math.max(...reach)).toBeCloseTo(0.21, 3);
+    const verts = rim?.verts ?? [];
+    for (const v of verts)
+      expect(Math.abs(dot(sub(v, centre), axis))).toBeLessThanOrEqual(WHEEL.tubeRadius + 1e-6);
+    expect(Math.max(...verts.map((v) => Math.hypot(...sub(v, centre))))).toBeCloseTo(
+      WHEEL.radius,
+      3,
+    );
+  });
+
+  it('gives the rim normals that point away from the tube, not into it', () => {
+    const { centre, axis } = wheelPivot(anchorsOf(spec));
+    const { verts = [], normals = [] } = params.meshes.wheel[0] ?? {};
+    verts.forEach((v, i) => {
+      const offset = sub(v, centre);
+      const inPlane = sub(offset, mul(axis, dot(offset, axis)));
+      const tubeCentre = add(
+        centre,
+        mul(inPlane, (WHEEL.radius - WHEEL.tubeRadius) / Math.hypot(...inPlane)),
+      );
+      expect(dot(normals[i] as Vec3, sub(v, tubeCentre)), `vertex ${String(i)}`).toBeGreaterThan(0);
+    });
   });
 
   it('puts the door tops against the cab sides', () => {

@@ -21,7 +21,7 @@ import {
 export const WHEEL = {
   depth: 0.5,
   topNdc: -0.545,
-  radius: 0.21,
+  radius: 0.23,
   tubeRadius: 0.017,
   tilt: rad(40),
   segments: 56,
