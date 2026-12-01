@@ -5,7 +5,7 @@ import type { ControlVector, SimSnapshot } from '../contracts/sim';
 import type { RigParams } from '../contracts/vehicle';
 import { createSimulation } from '../sim/simulation';
 import { truckAnchors } from '../vehicles/anchors';
-import { trailerById, truckById } from '../vehicles/registry';
+import { truckById, turntableTrailerById } from '../vehicles/registry';
 import { maxRoadWheelAngle, resolveCombination } from '../vehicles/resolve';
 import { RIGID_KINDS, rigidParams, rigidSpec } from '../vehicles/rigid-fixture';
 import { TRUCK_WHEEL_RADIUS } from './cab-dims';
@@ -20,7 +20,7 @@ const palette = Object.fromEntries(Object.keys(KEYS).map((k) => [k, 0x808080])) 
 const HIGH = lookFor(QUALITY_FLAGS.high, 'day');
 const START = { truck: { x: 0, y: 0, heading: 0 } };
 const truck = truckById('man-tgm-18-290-gkw');
-const trailer = trailerById('krone-azw-18');
+const trailer = turntableTrailerById('krone-azw-18');
 
 const heading = (angle: number) => ({ x: 0, y: 0, heading: angle });
 const wheelSets = (root: Object3D): Mesh[] => {
