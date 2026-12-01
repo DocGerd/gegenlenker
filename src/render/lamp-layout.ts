@@ -637,7 +637,8 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
       });
     }
     if (outboard) {
-      // within 150 mm of the overall width (6.9.4), which only the front mudguard reaches
+      // within 150 mm of the overall width (6.9.4.1), which only the front mudguard reaches; the
+      // THW-SE photos show the lamps inboard on the chassis, so this mount is a compliance choice
       const ax = Math.max(...a.rearAxles.map((axle) => axle.x));
       const reach = f.radius + MUDGUARD_LAMP.reach;
       const dx = MUDGUARD_LAMP.along * reach;
@@ -831,13 +832,7 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
         hue: HUE.tailLamp,
       });
     }
-    // past a narrow housing, the stalks reach out to the overall width, where the mirrors see them
-    if (outboard) {
-      const edge = outerHw - (hw - outline.edge);
-      rearViewLamps(sink, 'trailer', a.rearX, outerHw, edge, outline.z, edge - outline.edge);
-    } else {
-      rearViewLamps(sink, 'trailer', a.rearX, hw, outline.edge, outline.z);
-    }
+    rearViewLamps(sink, 'trailer', a.rearX, hw, outline.edge, outline.z);
   }
   // a low, narrow body (a compressor canopy) takes them nearer its top and inside its width
   const flush = (x: number, top: number, below: number = WORK_LAMP.belowTop): void => {

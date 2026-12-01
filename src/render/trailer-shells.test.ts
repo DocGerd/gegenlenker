@@ -722,6 +722,7 @@ describe.each(RIGID_IDS)('rigid trailer shell of %s', (id) => {
     expect(box.max.x).toBeLessThanOrEqual(eyeRim + TOLERANCE);
     expect(box.max.x).toBeCloseTo(eyeRim, 2);
     expect(Math.max(-box.min.z, box.max.z)).toBeLessThanOrEqual(f.outerHw + TOLERANCE);
+    expect(Math.max(-box.min.z, box.max.z)).toBeCloseTo(f.outerHw, 2);
     // only mudguards over outboard wheels pass the housing's half width, which the housing fills
     const arch = f.radius + MUDGUARD_REACH + TOLERANCE;
     const v = new Vector3();
