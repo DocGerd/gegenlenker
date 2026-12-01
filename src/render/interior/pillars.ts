@@ -1,5 +1,4 @@
 import { FRAME_TOP } from '../cab-dims';
-import { sweep } from './header';
 import type { InteriorStyle } from './interior-style';
 import {
   type Anchors,
@@ -12,6 +11,7 @@ import {
   ROOF_TOP,
   SKIN_GAP,
   type Solid,
+  sweep,
   type Vec3,
 } from './kernel';
 
@@ -49,7 +49,7 @@ function fillet(before: Point2, at: Point2, after: Point2): Point2[] {
   return [a, bend(1 / 3), bend(2 / 3), b];
 }
 
-/** Both A-pillars: trim with rounded edges from the dash to a headliner-covered head,  */
+/** Both A-pillars: trim with rounded edges from the dash up to a headliner-covered head under the roof lining. */
 export function pillars(a: Anchors, style: InteriorStyle): Solid[] {
   const bottom = a.sill - 0.1;
   const top = CEILING;

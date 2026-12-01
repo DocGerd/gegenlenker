@@ -1,25 +1,20 @@
-import type { RealismHueKey } from '../realism-hues';
 import type { InteriorStyle } from './interior-style';
 import {
   add,
   type Anchors,
   box,
   CEILING,
-  cross,
-  dot,
   EYE_PLANE_LAP,
   FACE,
-  mean,
   mul,
   PITCH,
+  polygon,
   ROOF_TOP,
   SKIN_GAP,
-  solid,
   type Solid,
-  sub,
+  sweep,
   TAN_V,
   type Vec3,
-  viewCoords,
 } from './kernel';
 
 /**
@@ -27,17 +22,8 @@ import {
  * and back over `run` metres into the flat headliner.
  */
 export const HEADER = { bottomNdc: 0.86, run: 0.42 } as const;
-/**
- * The driver's sun visor, folded down no further than `bottomNdc` at `depth` metres along the view
- * axis (the reach of the old slab), `thickness` of padding. Metres right and left of the eye.
- */
-export const VISOR = {
-  bottomNdc: 0.72,
-  depth: 0.7,
-  thickness: 0.032,
-  right: 0.03,
-  left: 0.39,
-} as const;
+/** The driver's sun visor: `thickness` of padding, spanning metres right and left of the eye. */
+export const VISOR = { thickness: 0.032, right: 0.03, left: 0.39 } as const;
 
 /** Metres from the visor's hinge to its free edge, and the rod's radius. */
 const VISOR_LENGTH = 0.22;
@@ -51,54 +37,6 @@ const STRIP_PROUD = 0.004;
 /** Metres the visor's pad stands proud of its piping, and the piping's width. */
 const PAD_PROUD = 0.006;
 const PIPING = 0.012;
-
-const along = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
-
-/** Outward-facing faces of a convex solid, whose caps may have collinear leading vertices. */
-function outward(verts: readonly Vec3[], faces: readonly (readonly number[])[]): number[][] {
-  const centre = mean(verts);
-  return faces.map((face) => {
-    const points = face.map((i) => verts[i] as Vec3);
-    let normal: Vec3 = [0, 0, 0];
-    points.forEach((p, i) => {
-      normal = add(normal, cross(p, points[(i + 1) % points.length] as Vec3));
-    });
-    return dot(normal, sub(mean(points), centre)) < 0 ? [...face].reverse() : [...face];
-  });
-}
-
-/**
- * The convex `ring` swept by `by`: a prism whose sides are planar. `hidden` lists faces nothing sees
- * from the cab: 0 and 1 are the caps at the start and the end, 2 + i the side on edge i of the ring.
- */
-export function sweep(
-  hue: RealismHueKey,
-  ring: readonly Vec3[],
-  by: Vec3,
-  hidden: readonly number[] = [],
-): Solid {
-  const n = ring.length;
-  const verts = [...ring, ...ring.map((p) => add(p, by))].map((p): Vec3 => [
-    Math.round(p[0] * 1e4) / 1e4,
-    Math.round(p[1] * 1e4) / 1e4,
-    Math.round(p[2] * 1e4) / 1e4,
-  ]);
-  const faces = [along(n), along(n).map((i) => n + i)];
-  for (let i = 0; i < n; i++) faces.push([i, (i + 1) % n, n + ((i + 1) % n), n + i]);
-  return solid(
-    hue,
-    verts,
-    outward(verts, faces).filter((_, i) => !hidden.includes(i)),
-  );
-}
-
-/** A regular polygon of `sides` corners and `radius` in the plane through `centre` spanned by `u` and `v`. */
-export function polygon(centre: Vec3, u: Vec3, v: Vec3, radius: number, sides: number): Vec3[] {
-  return along(sides).map((i) => {
-    const angle = (2 * Math.PI * (i + 0.5)) / sides;
-    return add(centre, add(mul(u, radius * Math.cos(angle)), mul(v, radius * Math.sin(angle))));
-  });
-}
 
 type Point2 = readonly [number, number];
 
@@ -127,23 +65,21 @@ const place = (f: Frame, [u, v]: Point2, k: number): Vec3 =>
 
 /**
  * One padded sun visor hung from a hinge rod along the header: the piping body with a fabric pad
- * on each face and the rod with its brackets. `fold` is the angle of its free edge below the
- * horizontal behind the hinge; negative lies it back against a header that slopes up.
+ * on each face and the rod with its brackets. It lies stowed along a header that slopes up by `lean`.
  */
 function visor(
   style: InteriorStyle,
   hinge: Vec3,
   centre: number,
   width: readonly [number, number],
-  fold: number,
+  lean: number,
   crownZ: number,
 ): Solid[] {
-  const d: Vec3 = [-Math.cos(fold), 0, -Math.sin(fold)];
   const frame: Frame = {
     origin: [hinge[0], centre, hinge[2]],
     y: [0, 1, 0],
-    d,
-    n: [-Math.sin(fold), 0, Math.cos(fold)],
+    d: [-Math.cos(lean), 0, Math.sin(lean)],
+    n: [Math.sin(lean), 0, Math.cos(lean)],
   };
   const [y0, y1] = [width[0] - centre, width[1] - centre];
   const t = VISOR.thickness;
@@ -162,7 +98,7 @@ function visor(
   parts.push(
     sweep(style.header.piping, around(width[0] - 0.03), [0, width[1] - width[0] + 0.06, 0]),
   );
-  for (const y of [width[0] - 0.03, width[1] + 0.03 - 0.02]) {
+  for (const y of [width[0] - 0.03, width[1] + 0.01]) {
     // a bracket from the rod up into the crown
     parts.push(
       box(
@@ -176,7 +112,7 @@ function visor(
   return parts;
 }
 
-/** The shade band over the windscreen, the roof lining behind it and the sun visors under it. */
+/** The sloped crown over the windscreen with the roof lining behind it, and both sun visors stowed against the slope. */
 export function header(a: Anchors, style: InteriorStyle): Solid[] {
   const [ex, ey] = a.eye;
   const ceiling = CEILING;
@@ -237,29 +173,10 @@ export function header(a: Anchors, style: InteriorStyle): Solid[] {
   const crownZ = slope(hingeX);
   const hinge: Vec3 = [hingeX, 0, crownZ - ROD_RADIUS - 0.002];
   const lean = Math.atan2(ceiling - bottom, lip - back);
-  const driver = {
-    centre: ey + (VISOR.left - VISOR.right) / 2,
-    span: [ey - VISOR.right, ey + VISOR.left] as const,
-  };
-  // the driver's visor folds down as far as the old slab reached and no lower, measured in the view
-  let fold = (3 * Math.PI) / 180;
-  for (let degrees = 75; degrees > 3; degrees--) {
-    const angle = (degrees * Math.PI) / 180;
-    const low = visor(style, hinge, driver.centre, driver.span, angle, crownZ);
-    const lowest = Math.min(
-      ...low.flatMap((s) =>
-        s.verts.map((p) => viewCoords(a.eye, p).up / (viewCoords(a.eye, p).depth * TAN_V)),
-      ),
-    );
-    if (lowest >= VISOR.bottomNdc) {
-      fold = angle;
-      break;
-    }
-  }
-  parts.push(...visor(style, hinge, driver.centre, driver.span, fold, crownZ));
-  // the passenger's lies stowed against the slope
-  const [m0, m1] = driver.span;
-  parts.push(...visor(style, hinge, -driver.centre, [-m1, -m0], -lean, crownZ));
+  // both visors lie stowed against the slope: nothing hangs in the forward view or beside the mirrors
+  const [m0, m1] = [ey - VISOR.right, ey + VISOR.left];
+  for (const span of [[m0, m1] as const, [-m1, -m0] as const])
+    parts.push(...visor(style, hinge, (span[0] + span[1]) / 2, span, lean, crownZ));
   return parts;
 }
 
