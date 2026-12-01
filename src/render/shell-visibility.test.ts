@@ -162,7 +162,7 @@ describe.each(TRUCK_IDS)('mirror frustums on the straight pose: %s', (id) => {
 /**
  * Share of the trailer shell's surface each mirror frames at the straight pose, per trailer, set well
  * below the measured share of every pairing. The narrow Kaeser sits mostly between the two mirrors'
- * fields, as a real one does; a shell 1 m too far forward or 0.5 m off centre still falls below its floor.
+ * fields, as a real one does; a shell 0.5 m off centre still falls below its floor.
  */
 const TRAILER_FLOOR: Record<TrailerId, number> = {
   'krone-azw-18': 0.1,
