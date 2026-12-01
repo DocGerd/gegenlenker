@@ -183,8 +183,8 @@ const articulated = (sign: number): KinematicState => ({
 describe.each(TRUCK_IDS.flatMap((t) => TRAILER_IDS.map((r) => [t, r] as const)))(
   'mirror frustums on the trailer shell: %s with %s',
   (truck, trailer) => {
-    // a trailer narrower than the truck hides behind it when straight; articulated, it shows
-    it.skipIf(trailerById(trailer).width.value < truckById(truck).width.value)(
+    // a trailer up to 2.10 m wide hides behind the truck when straight; articulated, it shows
+    it.skipIf(trailerById(trailer).width.value <= 2100)(
       'frame the trailer shell at the straight pose',
       async () => {
         const { trailer: shell } = await readTrailer(trailer);

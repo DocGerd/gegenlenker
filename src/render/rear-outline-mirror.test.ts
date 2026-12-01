@@ -109,7 +109,7 @@ function cases(): Case[] {
       pose: STRAIGHT,
       occluders: async () => [await bodyOf(truck)],
     };
-    // end-outline lamps are optional up to 2.10 m wide (R48 6.13.2), and such a trailer hides behind the truck
+    // end-outline lamps are mandatory only above 2.10 m wide (R48 6.13.2); a narrower trailer hides behind the truck
     const trailers = TRAILER_IDS.filter((id) => trailerById(id).width.value > 2100).map(
       (id: TrailerId): Case => {
         const at = joints(resolveCombination(spec, trailerById(id)), {
