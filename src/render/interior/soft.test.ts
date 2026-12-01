@@ -67,4 +67,9 @@ describe('pillow', () => {
     expect(Math.min(...open.verts.map((v) => v[2]))).toBeGreaterThan(CENTRE[2] - HALF[2] + 0.005);
     expect(open.verts.length).toBeLessThan(verts.length);
   });
+
+  it('refuses a radius or half size of zero, which has no normals', () => {
+    expect(() => pillow('anthracite', CENTRE, AXES, HALF, 0)).toThrow();
+    expect(() => pillow('anthracite', CENTRE, AXES, [0.3, 0, 0.05], 0.03)).toThrow();
+  });
 });

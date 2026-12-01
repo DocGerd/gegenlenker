@@ -4,6 +4,7 @@ import type { InteriorStyle } from './interior-style';
 import {
   type Anchors,
   B_PILLAR,
+  BODY_AXES,
   box,
   EYE_PLANE_LAP,
   FACE,
@@ -58,25 +59,15 @@ const DOOR_CARD = {
 } as const;
 
 /**
- * The window seal runs this far from the cab's skin to this far, in a groove `groove` deep sunk in the
- * door top: the mirrors' lines of sight graze the door top, so nothing may stand above it. The rail's
- * seal hangs `rail` under the roof lining and the B-pillar's and A-pillar's stand `edge` off their faces.
+ * The window seal lies between `from` and `to` metres inside the cab's skin, in a groove `groove` deep
+ * sunk in the door top: the mirrors' lines of sight graze the door top, so nothing may stand above it.
+ * The rail's seal hangs `rail` under the roof lining and the B-pillar's stands `edge` off its front face.
  */
 const SEAL = { from: 0.075, to: 0.025, groove: 0.02, rail: 0.03, edge: 0.012 } as const;
 /** Metres the B-pillar's cover stands off the post. */
 const COVER_PROUD = 0.012;
 
-/** The body frame's axes, for pillows that lie along the door: length, across the cab, up. */
-const AXES_FLAT: readonly [Vec3, Vec3, Vec3] = [
-  [1, 0, 0],
-  [0, 1, 0],
-  [0, 0, 1],
-];
-
-/** The span between two metres off the cab's centre line, on `side`. */
-const off = (side: 1 | -1, from: number, to: number): [number, number] => lane(side, from, to);
-
-/** Both door cards: a lighter upper panel, the armrest with its switches, the pull handle and the map pocket, and the window seals ahead of the eye plane. */
+/** Both door cards: a lighter upper panel, the armrest with its switches, the pull handle and the map pocket. */
 export function doorCards(a: Anchors, style: InteriorStyle): Solid[] {
   const [ex, , ez] = a.eye;
   const back = doorBack(a);
@@ -88,7 +79,7 @@ export function doorCards(a: Anchors, style: InteriorStyle): Solid[] {
   const pocketBottom = DOOR_BOTTOM + DOOR_CARD.pocket.overDoorBottom;
   const parts: Solid[] = [];
   for (const side of [-1, 1] as const) {
-    const strip = (proud: number): [number, number] => off(side, a.inner - proud, a.inner);
+    const strip = (proud: number): [number, number] => lane(side, a.inner - proud, a.inner);
     const [y0, y1] = strip(0.008);
     const ring = (z: (x: number) => number): Vec3[] => [
       [panel[0], y0, z(panel[0])],
@@ -122,7 +113,7 @@ export function doorCards(a: Anchors, style: InteriorStyle): Solid[] {
       pillow(
         style.doors.armrest,
         [(arm[0] + arm[1]) / 2, proudCentre(DOOR_CARD.armrestProud), (armTop + armBottom) / 2],
-        AXES_FLAT,
+        BODY_AXES,
         [(arm[1] - arm[0]) / 2, DOOR_CARD.armrestProud / 2, DOOR_CARD.armrestHeight / 2],
         0.03,
         [onDoor, 'z-', 'x-'],
@@ -170,7 +161,7 @@ export function doorCards(a: Anchors, style: InteriorStyle): Solid[] {
       pillow(
         style.doors.pull,
         [(handle[0] + handle[1]) / 2, side * (a.inner - DOOR_CARD.handle.proud), handleZ],
-        AXES_FLAT,
+        BODY_AXES,
         [(handle[1] - handle[0]) / 2, DOOR_CARD.handle.radius, DOOR_CARD.handle.radius],
         DOOR_CARD.handle.radius,
         [onDoor, 'x-'],
@@ -197,7 +188,7 @@ export function doors(a: Anchors, style: InteriorStyle): Solid[] {
   const back = doorBack(a);
   return ([-1, 1] as const).flatMap((side) => {
     const column = (hue: RealismHueKey, from: number, to: number, drop: number): Solid => {
-      const y = off(side, from, to);
+      const y = lane(side, from, to);
       const ring = (x: number, z: number): Vec3[] => [
         [x, y[0], z],
         [x, y[1], z],
@@ -232,7 +223,7 @@ export function doorLinings(a: Anchors, style: InteriorStyle): Solid[] {
   for (const side of [-1, 1] as const) {
     const lining = lane(side, a.inner, outer);
     const skin = [side > 0 ? FACE.y1 : FACE.y0]; // the side facing the cab's skin
-    const glassLane = off(side, a.half - SEAL.from, a.half - SEAL.to);
+    const glassLane = lane(side, a.half - SEAL.from, a.half - SEAL.to);
     if (back > bPillar) {
       // the door on to the B-pillar, level with the forward door where they meet
       parts.push(box(hue, [bPillar, back], lining, [DOOR_BOTTOM, doorTop(a, back)], skin));

@@ -1,12 +1,5 @@
 import type { RealismHueKey } from '../realism-hues';
-import { add, cross, dot, mul, solid, type Solid, sub, type Vec3 } from './kernel';
-
-/** Normals go into the params at 4 decimals: zero or at least 1e-4, as the glb build requires. */
-const fixed = (v: Vec3): Vec3 => [
-  Math.round(v[0] * 1e4) / 1e4 + 0,
-  Math.round(v[1] * 1e4) / 1e4 + 0,
-  Math.round(v[2] * 1e4) / 1e4 + 0,
-];
+import { add, type Corner, mul, type Solid, Surface, type Vec3 } from './kernel';
 
 const clamp = (v: number, limit: number): number => Math.max(-limit, Math.min(limit, v));
 
@@ -22,8 +15,9 @@ export type Face = `${'x' | 'y' | 'z'}${'-' | '+'}`;
 /**
  * A box with rounded edges and a smooth normal per vertex: a pad, bolster or bar. It is centred at
  * `centre`, has half sizes `half` along the orthonormal `axes`, and its edges are rounded by `radius`
- * (at most the smallest half size). Faces named in `omit` (`x-` for the one at the low end of the
- * first axis, `z+` for the top, and so on) are left out where nothing sees them.
+ * (at most the smallest half size; all above 0). Faces named in `omit` (`x-` for the one at the low end
+ * of the first axis, `z+` for the top, and so on) are left out where nothing sees them: the eye never
+ * stands on their outer side, which `interior-look-around.test.ts` checks.
  */
 export function pillow(
   hue: RealismHueKey,
@@ -34,15 +28,11 @@ export function pillow(
   omit: readonly Face[] = [],
 ): Solid {
   const r = Math.min(radius, ...half);
-  const verts: Vec3[] = [];
-  const normals: Vec3[] = [];
-  const faces: number[][] = [];
-  const index = new Map<string, number>();
-  const toWorld = (local: Vec3): Vec3 =>
-    add(centre, add(mul(axes[0], local[0]), add(mul(axes[1], local[1]), mul(axes[2], local[2]))));
+  if (!(r > 0)) throw new Error(`pillow needs a radius and half sizes above 0, got ${radius}`);
+  const surface = new Surface(hue);
   const direction = (local: Vec3): Vec3 =>
     add(mul(axes[0], local[0]), add(mul(axes[1], local[1]), mul(axes[2], local[2])));
-  const vertex = (s: readonly number[]): number => {
+  const corner = (s: readonly number[]): Corner => {
     const c = s.map((v, m) => clamp(v, (half[m] as number) - r));
     const d = s.map((v, m) => v - (c[m] as number));
     const length = Math.hypot(...d);
@@ -56,26 +46,7 @@ export function pillow(
       (c[1] as number) + r * n[1],
       (c[2] as number) + r * n[2],
     ];
-    const world = toWorld(p);
-    const normal = fixed(direction(n));
-    const key = `${world.map((v) => v.toFixed(5)).join()}|${normal.join()}`;
-    let i = index.get(key);
-    if (i === undefined) {
-      i = verts.push(world) - 1;
-      normals.push(normal);
-      index.set(key, i);
-    }
-    return i;
-  };
-  const tri = (a: number, b: number, c: number): void => {
-    const [p, q, s] = [verts[a] as Vec3, verts[b] as Vec3, verts[c] as Vec3];
-    const geometric = cross(sub(q, p), sub(s, p));
-    if (Math.hypot(...geometric) < 1e-12) return;
-    const facing = dot(
-      geometric,
-      add(normals[a] as Vec3, add(normals[b] as Vec3, normals[c] as Vec3)),
-    );
-    faces.push(facing >= 0 ? [a, b, c] : [a, c, b]);
+    return { p: add(centre, direction(p)), n: direction(n) };
   };
   for (let k = 0; k < 3; k++) {
     const [i, j] = [(k + 1) % 3, (k + 2) % 3];
@@ -83,12 +54,12 @@ export function pillow(
     const vs = grid(half[j] as number, r);
     for (const sign of [-1, 1] as const) {
       if (omit.includes(`${'xyz'[k] as 'x'}${sign < 0 ? '-' : '+'}`)) continue;
-      const at = (u: number, v: number): number => {
+      const at = (u: number, v: number): Corner => {
         const s = [0, 0, 0];
         s[k] = sign * (half[k] as number);
         s[i] = u;
         s[j] = v;
-        return vertex(s);
+        return corner(s);
       };
       for (let a = 0; a + 1 < us.length; a++) {
         for (let b = 0; b + 1 < vs.length; b++) {
@@ -99,11 +70,11 @@ export function pillow(
             number,
           ];
           const [p00, p10, p11, p01] = [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)];
-          tri(p00, p10, p11);
-          tri(p00, p11, p01);
+          surface.tri(p00, p10, p11);
+          surface.tri(p00, p11, p01);
         }
       }
     }
   }
-  return { ...solid(hue, verts, faces), normals };
+  return surface.solid();
 }

@@ -8,10 +8,10 @@ Run inside Blender with runpy.run_path(<this file>, init_globals={...}):
 
 The geometry is derived in src/render/interior-dims.ts and only exported here: every mesh in the
 params is a list of solids (vertices, faces, hue key, optional per-vertex normals) whose faces wind
-counter-clockwise seen from the front. A solid with normals (the wheel) shades smooth; one without
-shades flat. Four vertex-coloured meshes in the sim body frame (blender_common.py):
-"interior" (dashboard with binnacle, door tops), "wheel", "header" (shade band, roof lining, visor)
-and "pillars" (both A-pillars).
+counter-clockwise seen from the front. A solid with normals (the wheel, the round pads of doors and
+seats) shades smooth; one without shades flat. Four vertex-coloured meshes in the sim body frame
+(blender_common.py): "interior" (dashboard with binnacle, doors, seats, the cab around them),
+"wheel", "header" (shade band, roof lining, visor) and "pillars" (both A-pillars).
 
 Tested Blender version: 5.3.0 (bpy.app.version_string is printed and recorded in the manifest).
 """

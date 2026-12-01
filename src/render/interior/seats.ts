@@ -1,6 +1,15 @@
 import type { RealismHueKey } from '../realism-hues';
 import type { InteriorStyle } from './interior-style';
-import { type Anchors, box, FACE, FLOOR_TOP, hexahedron, type Solid, type Vec3 } from './kernel';
+import {
+  type Anchors,
+  BODY_AXES,
+  box,
+  FACE,
+  FLOOR_TOP,
+  hexahedron,
+  type Solid,
+  type Vec3,
+} from './kernel';
 import { type Face, pillow } from './soft';
 
 /**
@@ -30,11 +39,6 @@ const BACK_AXES: readonly [Vec3, Vec3, Vec3] = [
   [1 / LEAN_LENGTH, 0, SEAT_LEAN / LEAN_LENGTH],
   [0, 1, 0],
   [-SEAT_LEAN / LEAN_LENGTH, 0, 1 / LEAN_LENGTH],
-];
-const FLAT_AXES: readonly [Vec3, Vec3, Vec3] = [
-  [1, 0, 0],
-  [0, 1, 0],
-  [0, 0, 1],
 ];
 
 /** One place: its centre line `y`, half width `w`, the cushion's top and x span, and where the backrest's front face stands at the cushion's top. */
@@ -166,7 +170,7 @@ function place(p: Place, style: InteriorStyle): Solid[] {
     pillow(
       s.cushion,
       [(x0 + x1) / 2, y, cushion - 0.05],
-      FLAT_AXES,
+      BODY_AXES,
       [(x1 - x0) / 2, w, 0.05],
       0.04,
       ['z-', ...wall],
@@ -184,7 +188,7 @@ function place(p: Place, style: InteriorStyle): Solid[] {
       pillow(
         s.bolster,
         [(x0 + 0.05 + x1 - 0.02) / 2, edge, cushion + 0.005],
-        FLAT_AXES,
+        BODY_AXES,
         [(x1 - x0 - 0.07) / 2, bolster, 0.025],
         0.025,
         ['z-', ...hidden],
