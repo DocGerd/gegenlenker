@@ -21,6 +21,13 @@ export type InteriorStyle = {
     readonly armrest: RealismHueKey;
     readonly pull: RealismHueKey;
     readonly pocket: RealismHueKey;
+    /** The window seals and the pocket's cavity: rubber. */
+    readonly seal: RealismHueKey;
+    readonly standoff: RealismHueKey;
+    readonly switchPlate: RealismHueKey;
+    readonly switchKey: RealismHueKey;
+    /** The B-pillar's trim cover. */
+    readonly cover: RealismHueKey;
     /** The look-around door, sill and quarter panels. */
     readonly lining: RealismHueKey;
   };
@@ -58,6 +65,11 @@ export type InteriorStyle = {
     readonly insert: RealismHueKey;
     readonly back: RealismHueKey;
     readonly headrest: RealismHueKey;
+    readonly bolster: RealismHueKey;
+    readonly post: RealismHueKey;
+    readonly webbing: RealismHueKey;
+    readonly tongue: RealismHueKey;
+    readonly release: RealismHueKey;
   };
 };
 
@@ -79,6 +91,11 @@ const SHARED: InteriorStyle = {
     armrest: 'anthracite',
     pull: 'whiteAluminium',
     pocket: 'chevronBlack',
+    seal: 'chevronBlack',
+    standoff: 'chevronBlack',
+    switchPlate: 'chevronBlack',
+    switchKey: 'headliner',
+    cover: 'headliner',
     lining: 'anthracite',
   },
   header: {
@@ -102,6 +119,11 @@ const SHARED: InteriorStyle = {
     insert: 'headliner',
     back: 'anthracite',
     headrest: 'anthracite',
+    bolster: 'anthracite',
+    post: 'chevronBlack',
+    webbing: 'chevronBlack',
+    tongue: 'whiteAluminium',
+    release: 'coneRed',
   },
 };
 

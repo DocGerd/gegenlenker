@@ -125,6 +125,74 @@ export function solid(
   return { hue, verts: verts.map(rounded), faces };
 }
 
+export const unit = (v: Vec3): Vec3 => mul(v, 1 / Math.hypot(...v));
+/** Normals go into the params at 4 decimals: zero or at least 1e-4, as the glb build requires. */
+const fixed = (v: Vec3): Vec3 => [
+  Math.round(v[0] * 1e4) / 1e4 + 0,
+  Math.round(v[1] * 1e4) / 1e4 + 0,
+  Math.round(v[2] * 1e4) / 1e4 + 0,
+];
+const key = (p: Vec3, n: Vec3): string =>
+  `${p.map((c) => c.toFixed(6)).join()}|${fixed(unit(n)).join()}`;
+
+export type Corner = { readonly p: Vec3; readonly n: Vec3 };
+
+/** Triangles with a smooth normal per vertex, welded where position and normal agree. */
+export class Surface {
+  private readonly verts: Vec3[] = [];
+  private readonly normals: Vec3[] = [];
+  private readonly faces: number[][] = [];
+  private readonly index = new Map<string, number>();
+
+  private readonly hue: RealismHueKey;
+
+  constructor(hue: RealismHueKey) {
+    this.hue = hue;
+  }
+
+  private vertex({ p, n }: Corner): number {
+    const k = key(p, n);
+    let i = this.index.get(k);
+    if (i === undefined) {
+      i = this.verts.push(p) - 1;
+      this.normals.push(fixed(unit(n)));
+      this.index.set(k, i);
+    }
+    return i;
+  }
+
+  /** A triangle wound so that it faces the way its corner normals do; degenerate ones are dropped. */
+  tri(c0: Corner, c1: Corner, c2: Corner): void {
+    const geometric = cross(sub(c1.p, c0.p), sub(c2.p, c0.p));
+    if (Math.hypot(...geometric) < 1e-12) return;
+    const [i, j, k] = [this.vertex(c0), this.vertex(c1), this.vertex(c2)];
+    const facing = dot(geometric, add(c0.n, add(c1.n, c2.n)));
+    this.faces.push(facing >= 0 ? [i, j, k] : [i, k, j]);
+  }
+
+  /** Quads between two rings of equal length, closed round. */
+  band(lower: readonly Corner[], upper: readonly Corner[]): void {
+    const m = lower.length;
+    for (let j = 0; j < m; j++) {
+      const [a, b] = [lower[j] as Corner, lower[(j + 1) % m] as Corner];
+      const [c, d] = [upper[(j + 1) % m] as Corner, upper[j] as Corner];
+      this.tri(a, b, c);
+      this.tri(a, c, d);
+    }
+  }
+
+  solid(): Solid {
+    return { ...solid(this.hue, this.verts, this.faces), normals: this.normals };
+  }
+}
+
+/** The body frame's axes, for solids that lie along the cab. */
+export const BODY_AXES: readonly [Vec3, Vec3, Vec3] = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+];
+
 const CUBE_FACES = [
   [0, 1, 2, 3],
   [4, 5, 6, 7],

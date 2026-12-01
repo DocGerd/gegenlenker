@@ -103,6 +103,10 @@ const meshPart = (mesh: Mesh): Part => {
   return partOf(found);
 };
 
+/** The same triangles wound the other way: the faces a ray meets from inside a part. */
+const backOf = ({ triangles }: Part): Part =>
+  partOf(triangles.map((_, i) => triangles[i - (i % 3) + ((3 - (i % 3)) % 3)] as Vector3));
+
 const solidPart = (solids: readonly Solid[]): Part => {
   const found: Vector3[] = [];
   for (const { verts, faces } of solids) {
@@ -272,6 +276,27 @@ describe.each(trucks)('cab interior for looking around, $id', (spec) => {
     expect(checked).toBeGreaterThan(0);
     // the side window is open to the look-around, so some rays do leave
     expect(glass).toBeGreaterThan(0);
+  });
+
+  it('never shows the inside of a part: the nearest face along every ray faces the eye', () => {
+    const inside = shell.map(backOf);
+    let checked = 0;
+    for (let yaw = -LOOK_YAW; yaw <= LOOK_YAW; yaw += YAW_STEP) {
+      for (const elevation of AXIS_ELEVATIONS) {
+        for (const ndc of LOOK_GRID) {
+          const d = toThree(direction(ndc, yaw, elevation, widest));
+          const behind = nearest(inside, origin, d);
+          checked++;
+          if (behind === null) continue;
+          const front = nearest(shell, origin, d);
+          expect(
+            front !== null && front <= behind + 1e-4,
+            `yaw ${yaw}, axis ${elevation}, ndc ${ndc.join(', ')}: a face left out shows the inside of a part`,
+          ).toBe(true);
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 
   it('opens the side window back to the rear edge of the shell glass and no further', () => {
