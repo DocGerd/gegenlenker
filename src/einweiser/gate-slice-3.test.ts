@@ -9,7 +9,8 @@ for (const c of gateSlice(import.meta.url, readdirSync(new URL('.', import.meta.
     c.name,
     () => {
       const { actual, expected } = judgeGate(c, { ...score, createEinweiserTracker });
-      expect(actual, GATE_HINT).toEqual(expected);
+      if (c.pinned) expect(actual).not.toEqual(expected);
+      else expect(actual, GATE_HINT).toEqual(expected);
     },
     GATE_TIMEOUT,
   );

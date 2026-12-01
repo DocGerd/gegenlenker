@@ -311,7 +311,6 @@ export function trailerYaw(p: RigParams, s: SimSnapshot): number {
 /**
  * Length scale (m) of the reverse tracking LQR (estimates): a solo truck sets its rear curvature directly
  * by steering, while a trailer's builds up through the turntable, a rigid one's through the coupling alone.
- * Rigid at 4 stopped a few decimetres off to the side of the dock and the bay (#703).
  */
 const TRACK_LENGTH = { trailer: 6, rigid: 2, solo: 1.5 } as const;
 const rigKind = (p: RigParams): keyof typeof TRACK_LENGTH =>
@@ -2198,17 +2197,16 @@ const PAIR_TUNING: Readonly<Record<string, Tune>> = {
   'slalom:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { weave: 2.7 },
   'dock-ramp:steering:man-tgm-18-290-gkw:avs-dw-50-de-15': { R: 18 },
   'slalom:steering:arocs-1835-ak:avs-dw-50-de-15': { weave: 2.7 },
-  // passes from 2.75 to 2.95, not at 2.7 or 3
   'slalom:steering:man-tgm-18-290-mzgw:kaeser-m42-thw': { weave: 2.85 },
 };
 
-/** Exercises the gate drives with a trailer, and solo (those that start without one parked). */
+/** Exercises that start without a parked trailer: the gate drives them solo and, like the coupling ones, with each trailer. */
+const SOLO_EXERCISES = EXERCISE_IDS.filter((id) => exerciseById(id).parkedTrailer === undefined);
 const PAIR_EXERCISES = EXERCISE_IDS.filter(
-  (id) => LEGS[id] !== undefined || COUPLINGS[id] !== undefined,
+  (id) => SOLO_EXERCISES.includes(id) || COUPLINGS[id] !== undefined,
 );
-const SOLO_EXERCISES = EXERCISE_IDS.filter(
-  (id) => LEGS[id] !== undefined && exerciseById(id).parkedTrailer === undefined,
-);
+/** Known gate failures, by `exercise:mode:truck:trailer` (`solo` for no trailer): each must still fail. */
+const GATE_PINNED: ReadonlySet<string> = new Set<string>();
 
 export type GateCase = {
   readonly name: string;
@@ -2217,6 +2215,7 @@ export type GateCase = {
   readonly truck: TruckId;
   /** Null: the truck solo. */
   readonly trailer: TrailerId | null;
+  readonly pinned: boolean;
 };
 /** Every exercise with every truck and trailer and solo, in both signalling modes; the exercise varies fastest so each slice mixes them. */
 const GATE_CASES: readonly GateCase[] = SIGNALLING_MODES.flatMap((mode) =>
@@ -2228,6 +2227,7 @@ const GATE_CASES: readonly GateCase[] = SIGNALLING_MODES.flatMap((mode) =>
         mode,
         truck,
         trailer,
+        pinned: GATE_PINNED.has(`${exercise}:${mode}:${truck}:${trailer ?? 'solo'}`),
       })),
     ),
   ),
