@@ -460,7 +460,7 @@ export type TrailerDetailParams = {
   readonly axleTop: number;
   /** The `wheelDetail` wheels, and spring hangers on the axle beams, in place of the discs. */
   readonly wheelDetail: boolean;
-  /** The low-loader shell's deck, which the marking, rear contour and tail lamps follow with the shell on. */
+  /** The low-loader's deck: the shell's marking follows its sloped rear; both variants' rear contour sits on its lamp carrier. */
   readonly shellDeck: LowLoaderDeck | null;
 };
 
