@@ -81,9 +81,11 @@ describe('tyre profile', () => {
 describe('detailed wheel', () => {
   it(`revolves the tyre in ${String(WHEEL_LOOK.segments)} segments, two triangles a quad`, () => {
     const [tyre] = detailedWheel(OPTIONS[0] as WheelOptions);
-    expect(tyre?.getAttribute('position').count).toBe(
-      WHEEL_LOOK.segments * (tyreProfile(R, W).length - 1) * 6,
-    );
+    if (tyre === undefined) throw new Error('no tyre');
+    const rows = tyreProfile(R, W).length - 1;
+    expect(triangles(tyre)).toBe(WHEEL_LOOK.segments * rows * 2);
+    // only the flat-shaded quads at the lugs keep vertices of their own
+    expect(tyre.getAttribute('position').count).toBeLessThan(WHEEL_LOOK.segments * rows * 5);
   });
 
   it('notches every other tread column down to the lug depth', () => {

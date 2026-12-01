@@ -116,8 +116,8 @@ Vehicle detail, yard props (fence grid, hall cladding and roofs, containers, mas
 | `plateInk`        | `#0a0a0a` | plate text, fictional only (`GL-GL 2026`)                                    |
 | `plateEuBlue`     | `#003399` | plate EU band                                                                |
 | `plateEuStar`     | `#ffcc00` | plate EU stars                                                               |
-| `anthracite`      | `#293133` | glass, bumper, hubs; yard and industrial family, RAL 7016                    |
-| `whiteAluminium`  | `#a5a5a5` | trailer and dolly rims, truck nut ring; yard and industrial family, RAL 9006 |
+| `anthracite`      | `#293133` | glass, bumper, hubs, truck rims, tread; yard and industrial family, RAL 7016 |
+| `whiteAluminium`  | `#a5a5a5` | trailer and dolly rims, truck nuts; yard and industrial family, RAL 9006     |
 | `containerBlue`   | `#1e4a8a` | shipping container                                                           |
 | `containerRed`    | `#9a2d22` | shipping container                                                           |
 | `containerGreen`  | `#2f6b4a` | shipping container                                                           |

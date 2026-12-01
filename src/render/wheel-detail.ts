@@ -30,11 +30,11 @@ export const WHEEL_LOOK = {
   dish: 0.12, // rim disc inset from the bead plane
   dishRim: 0.54, // where the dish reaches the disc face
   flange: { out: 0.05, in: 0.01, lift: 0.014 }, // rim lip: radius past and inside the bead, m off the bead plane
-  boss: { outer: 0.36, lift: 0.03 }, // hub boss: radius, height off the disc face
+  boss: { outer: 0.4, lift: 0.03 }, // hub boss: radius, height off the disc face
   cap: 0.18, // hub cap radius
   capHeight: 0.16, // from the disc face
-  nuts: { count: 10, at: 0.27, radius: 0.045, height: 0.035 },
-  holes: { count: 5, at: 0.46, radius: 0.06, relief: 0.004 }, // relief in m off the disc face
+  nuts: { count: 10, at: 0.335, radius: 0.045, height: 0.035 }, // 10 studs on a 335 mm circle of a 1.0 m tyre
+  holes: { count: 5, at: 0.48, radius: 0.05, relief: 0.004 }, // relief in m off the disc face
   valve: { radius: 0.02, height: 0.07 },
   drum: 0.42,
   drumDepth: 0.2, // inboard of the bead plane
@@ -73,8 +73,8 @@ function lathe(points: readonly ProfilePoint[]): BufferGeometry {
 
 /**
  * The tyre as a lathe of `points` whose odd columns drop at the notched points (the lugs). Quads that
- * touch a notched point are shaded flat so the lugs and groove walls keep their edges; the sidewall
- * stays smooth. Triangles and ordering follow `LatheGeometry`.
+ * touch a notched point are shaded flat, with vertices of their own, so the lugs and groove walls keep
+ * their edges; the smooth sidewall quads share theirs. Triangles and ordering follow `LatheGeometry`.
  */
 function tyreLathe(points: readonly ProfilePoint[], notch: Color): BufferGeometry {
   const segments = WHEEL_LOOK.segments;
@@ -91,6 +91,8 @@ function tyreLathe(points: readonly ProfilePoint[], notch: Color): BufferGeometr
   const position: number[] = [];
   const normal: number[] = [];
   const color: number[] = [];
+  const index: number[] = [];
+  const shared = new Map<number, number>();
   type Corner = readonly [column: number, point: number];
   const emit = (corners: readonly Corner[], flat: boolean): void => {
     const placed = corners.map(([i, j]) => {
@@ -99,6 +101,7 @@ function tyreLathe(points: readonly ProfilePoint[], notch: Color): BufferGeometr
       const r = point.r - WHEEL_LOOK.lugDepth * dropped;
       const phi = (2 * Math.PI * i) / segments;
       return {
+        key: (i % segments) * points.length + j,
         phi,
         j,
         p: new Vector3(r * Math.sin(phi), point.h, r * Math.cos(phi)),
@@ -108,9 +111,16 @@ function tyreLathe(points: readonly ProfilePoint[], notch: Color): BufferGeometr
     const [a, b, c] = placed as [(typeof placed)[0], (typeof placed)[0], (typeof placed)[0]];
     const face = new Vector3().subVectors(b.p, a.p).cross(new Vector3().subVectors(c.p, a.p));
     face.normalize();
-    for (const { phi, j, p, c: hue } of placed) {
+    for (const { key, phi, j, p, c: hue } of placed) {
+      const known = flat ? undefined : shared.get(key);
+      if (known !== undefined) {
+        index.push(known);
+        continue;
+      }
       const s = smooth[j] as Vector2;
       const n = flat ? face : new Vector3(s.x * Math.sin(phi), s.y, s.x * Math.cos(phi));
+      if (!flat) shared.set(key, position.length / 3);
+      index.push(position.length / 3);
       position.push(p.x, p.y, p.z);
       normal.push(n.x, n.y, n.z);
       color.push(hue.r, hue.g, hue.b);
@@ -141,7 +151,7 @@ function tyreLathe(points: readonly ProfilePoint[], notch: Color): BufferGeometr
     .setAttribute('position', new Float32BufferAttribute(position, 3))
     .setAttribute('normal', new Float32BufferAttribute(normal, 3))
     .setAttribute('color', new Float32BufferAttribute(color, 3))
-    .setIndex(Array.from({ length: position.length / 3 }, (_, k) => k));
+    .setIndex(index);
 }
 
 /** Tyre profile from the inboard bead over the tread to the outboard bead. */
