@@ -150,7 +150,7 @@ function shootWith<I extends CockpitInterior>(
   const turn = interior.looksAround === true ? head : HEAD_REST;
   placeCockpitCamera(camera, pose, truckAnchors(spec).eye, cockpit, turn);
   scene.updateMatrixWorld();
-  interior.place({ camera, heading, cockpit, mirrorLeft, mirrorRight });
+  interior.place({ camera, heading, steer: 0, cockpit, mirrorLeft, mirrorRight });
   const wide = wideLeft === null || wideRight === null ? null : ([wideLeft, wideRight] as const);
   return { camera, interior, cockpit, left: mirrorLeft, right: mirrorRight, front, wide, close };
 }
@@ -1022,13 +1022,16 @@ describe.each(trucks)('glb interior steering wheel of $id', (spec) => {
   };
   const rim = (shot: Shot<GlbInterior>): Mesh[] =>
     drawn(shot.interior).filter((m) => m.name === 'wheel');
+  /** The turning wheel and the column and stalks that stand still. */
+  const wheelParts = (shot: Shot<GlbInterior>): Mesh[] =>
+    drawn(shot.interior).filter((m) => m.name.startsWith('wheel'));
   const cone = MathUtils.degToRad(CLEAR_CONE_DEG);
 
   it('stays out of the sight cone and the lines of sight to each mirror rect', () => {
     for (const [w, h] of windows) {
       const shot = shootGlb(w, h);
-      const wheel = rim(shot);
-      expect(wheel).toHaveLength(1);
+      const wheel = wheelParts(shot);
+      expect(wheel).toHaveLength(2);
       for (let az = -cone; az <= cone + 1e-9; az += cone / 6) {
         for (let el = -cone; el <= cone + 1e-9; el += cone / 6) {
           expect(hitsAlong(shot.camera, wheel, az, el), `${w}x${h} cone`).toEqual([]);

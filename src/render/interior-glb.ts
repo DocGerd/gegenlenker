@@ -8,6 +8,7 @@ import {
   MeshBasicMaterial,
   Quaternion,
   Uint32BufferAttribute,
+  Vector3,
 } from 'three';
 import type { ScenePalette } from '../contracts/render';
 import type { TruckId, TruckSpec } from '../contracts/vehicle';
@@ -23,7 +24,9 @@ import manUrl from './assets/man-le-18-280-interior.glb?url';
 import gkwUrl from './assets/man-tgm-18-290-gkw-interior.glb?url';
 import mzgwUrl from './assets/man-tgm-18-290-mzgw-interior.glb?url';
 import { COCKPIT_PITCH } from './cockpit-camera';
-import type { InteriorMeshName } from './interior-dims';
+import { SLOT_ATTRIBUTE } from './lamp-lens';
+import { anchorsOf } from './interior/kernel';
+import { type InteriorMeshName, wheelPivot } from './interior-dims';
 import {
   type InteriorCheck,
   InteriorLambertMaterial,
@@ -32,7 +35,7 @@ import {
 } from './interior-material';
 import type { Look } from './look';
 import { INTERIOR_LAYER, type CockpitInterior } from './seams';
-import { bakeGeometry, type Shells } from './glb-shells';
+import { type BakePart, bakeGeometry, type Shells } from './glb-shells';
 import { setGraded } from './grade';
 import type { VehicleEnvironment } from './vehicle-pbr';
 
@@ -78,28 +81,99 @@ export function interiorShellFrom(meshes: readonly Mesh[]): InteriorShell {
 
 /** One source mesh's slice of the merged geometry: its vertices, and its triangles in the index. */
 export type InteriorPartRange = {
-  readonly name: InteriorMeshName;
+  readonly name: InteriorMeshName | 'wheel-column';
   readonly vertexStart: number;
   readonly vertexCount: number;
   readonly indexStart: number;
   readonly indexCount: number;
 };
 
+/** What the steering wheel turns about, in the frame of the shell's node matrices (three space). */
+export type WheelAxis = { readonly centre: Vector3; readonly axis: Vector3 };
+
+/** The wheel's pivot from the body frame (x, y, z) into the glb's frame (x, z, -y). */
+export function wheelAxis(truck: TruckSpec): WheelAxis {
+  const { centre, axis } = wheelPivot(anchorsOf(truck));
+  return {
+    centre: new Vector3(centre[0], centre[2], -centre[1]),
+    axis: new Vector3(axis[0], axis[2], -axis[1]),
+  };
+}
+
+/**
+ * Metres behind the wheel's centre (against its axis) from which its mesh is the column shroud and the
+ * two stalks, which stand still while the rim, spokes and hub turn. The hub ends 0.09 m behind the
+ * centre, the stalks lie 0.123 to 0.147 m behind it.
+ */
+const STILL_BEHIND = 0.095;
+
 /** The merged geometry of a shell with each part's range, baked once per shell. */
-type Merged = { readonly geometry: BufferGeometry; readonly ranges: readonly InteriorPartRange[] };
+type Merged = {
+  readonly geometry: BufferGeometry;
+  readonly ranges: readonly InteriorPartRange[];
+  /** The part of the wheel that turns, in the same frame. */
+  readonly wheel: BufferGeometry;
+};
 
 const merges = new WeakMap<InteriorShell, Merged>();
 const rangesOf = new WeakMap<BufferGeometry, readonly InteriorPartRange[]>();
 
-/** The four meshes as one geometry in the frame of the shell's node matrices; they share a material and never move apart. */
-function mergedGeometry(shell: InteriorShell): Merged {
+/** The triangles of `baked` that `keep` takes by centroid, with only the vertices they use. */
+function subset(baked: BufferGeometry, keep: (centroid: Vector3) => boolean): BufferGeometry {
+  const index = baked.getIndex();
+  if (index === null) throw new Error('a baked interior part has an index');
+  const names = ['position', 'normal', 'color', SLOT_ATTRIBUTE].filter((n) =>
+    baked.hasAttribute(n),
+  );
+  const sizes = names.map((n) => baked.getAttribute(n).itemSize);
+  const remap = new Map<number, number>();
+  const picked: number[] = [];
+  const corner = new Vector3();
+  const centroid = new Vector3();
+  const position = baked.getAttribute('position');
+  for (let i = 0; i < index.count; i += 3) {
+    centroid.set(0, 0, 0);
+    for (let k = 0; k < 3; k++)
+      centroid.add(corner.fromBufferAttribute(position, index.getX(i + k)));
+    if (!keep(centroid.divideScalar(3))) continue;
+    for (let k = 0; k < 3; k++) {
+      const v = index.getX(i + k);
+      if (!remap.has(v)) remap.set(v, remap.size);
+      picked.push(remap.get(v) as number);
+    }
+  }
+  const out = new BufferGeometry().setIndex(new Uint32BufferAttribute(picked, 1));
+  names.forEach((name, n) => {
+    const size = sizes[n] as number;
+    const from = baked.getAttribute(name).array as Float32Array;
+    const array = new Float32Array(remap.size * size);
+    for (const [old, now] of remap)
+      array.set(from.subarray(old * size, (old + 1) * size), now * size);
+    out.setAttribute(name, new Float32BufferAttribute(array, size));
+  });
+  return out;
+}
+
+/**
+ * The meshes as one geometry in the frame of the shell's node matrices; they share a material and never
+ * move apart. The wheel's turning part is its own geometry, the rest of its mesh (column, stalks) joins them.
+ */
+function mergedGeometry(shell: InteriorShell, pivot: WheelAxis): Merged {
   const cached = merges.get(shell);
   if (cached !== undefined) return cached;
-  const parts = NAMES.map((name) => {
+  const placed = (name: InteriorMeshName): BakePart => {
     const mesh = shell[name];
     mesh.updateWorldMatrix(true, false);
-    return { name, geometry: mesh.geometry, matrix: mesh.matrixWorld };
-  });
+    return { geometry: mesh.geometry, matrix: mesh.matrixWorld };
+  };
+  const whole = bakeGeometry([placed('wheel')]);
+  const behind = (c: Vector3): number => -c.clone().sub(pivot.centre).dot(pivot.axis);
+  const wheel = subset(whole, (c) => behind(c) <= STILL_BEHIND);
+  const still = subset(whole, (c) => behind(c) > STILL_BEHIND);
+  const parts = NAMES.map((name) => ({
+    name,
+    ...(name === 'wheel' ? { name: 'wheel-column' as const, geometry: still } : placed(name)),
+  }));
   const geometry = bakeGeometry(parts);
   const ranges: InteriorPartRange[] = [];
   let vertexStart = 0;
@@ -111,7 +185,7 @@ function mergedGeometry(shell: InteriorShell): Merged {
     vertexStart += vertexCount;
     indexStart += indexCount;
   }
-  const merged = { geometry, ranges };
+  const merged = { geometry, ranges, wheel };
   merges.set(shell, merged);
   rangesOf.set(geometry, ranges);
   return merged;
@@ -220,6 +294,10 @@ export function createGlbInterior(
   let lambert: InteriorLambertMaterial | null = null;
   let look: Look | null = null;
   const meshes: Mesh[] = [];
+  const pivot = wheelAxis(truck);
+  const turns = truck.steering.lockToLockTurns.value;
+  let wheelMesh: Mesh | null = null;
+  const turn = new Quaternion();
   let attached = false;
   let wanted = false;
   let drawn = false;
@@ -262,13 +340,21 @@ export function createGlbInterior(
     }
   };
 
-  const place = (shell: InteriorShell): Mesh => {
-    const mesh = new Mesh(mergedGeometry(shell).geometry, current());
-    mesh.name = 'interior-merged';
-    mesh.layers.set(INTERIOR_LAYER);
-    mesh.castShadow = false;
-    meshes.push(mesh);
-    return mesh;
+  const place = (shell: InteriorShell): Mesh[] => {
+    const { geometry, wheel } = mergedGeometry(shell, pivot);
+    const made = [
+      ['interior-merged', geometry],
+      ['wheel', wheel],
+    ] as const;
+    return made.map(([name, shape]) => {
+      const mesh = new Mesh(shape, current());
+      mesh.name = name;
+      mesh.layers.set(INTERIOR_LAYER);
+      mesh.castShadow = false;
+      meshes.push(mesh);
+      if (name === 'wheel') wheelMesh = mesh;
+      return mesh;
+    });
   };
 
   const sync = (): void => {
@@ -294,11 +380,12 @@ export function createGlbInterior(
   const clear = (): void => {
     frame.clear();
     meshes.length = 0;
+    wheelMesh = null;
   };
 
   const attach = (shell: InteriorShell): void => {
     clear();
-    frame.add(place(shell));
+    frame.add(...place(shell));
     attached = true;
     apply();
   };
@@ -330,7 +417,13 @@ export function createGlbInterior(
     place(view) {
       if (flat.object.visible) flat.place(view);
       if (!drawn) return;
-      const { camera, heading } = view;
+      const { camera, heading, steer } = view;
+      if (wheelMesh !== null) {
+        // positive steer is left: counter-clockwise for the driver, who looks down the axis against its direction
+        turn.setFromAxisAngle(pivot.axis, Math.max(-1, Math.min(1, steer)) * turns * Math.PI);
+        wheelMesh.quaternion.copy(turn);
+        wheelMesh.position.copy(pivot.centre).sub(pivot.centre.clone().applyQuaternion(turn));
+      }
       standing.position.copy(camera.position);
       standing.rotation.set(0, heading, 0);
       standing.updateMatrixWorld(true);

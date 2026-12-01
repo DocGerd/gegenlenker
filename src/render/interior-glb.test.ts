@@ -1,6 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Box3, DataTexture, Group, MeshBasicMaterial, type Texture, Vector3 } from 'three';
+import {
+  Box3,
+  DataTexture,
+  Group,
+  Matrix4,
+  type Mesh,
+  MeshBasicMaterial,
+  type Texture,
+  Vector3,
+} from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { describe, expect, it, vi } from 'vitest';
 import type { Rect } from '../contracts/render';
@@ -18,7 +27,9 @@ import {
   interiorParts,
   type InteriorShell,
   interiorShellFrom,
+  wheelAxis,
 } from './interior-glb';
+import { WHEEL } from './interior-dims';
 import { NIGHT_AMBIENT, NIGHT_TINT } from './light-rig';
 import { INTERIOR_BACKLIGHT, lookFor } from './look';
 import {
@@ -128,7 +139,14 @@ describe.each(trucks)('interior of $id on the presets', (spec) => {
       const camera = createCockpitCamera();
       placeCockpitCamera(camera, pose, anchors.eye, cockpit as Rect);
       scene.updateMatrixWorld();
-      interior.place({ camera, heading, cockpit: cockpit as Rect, mirrorLeft, mirrorRight });
+      interior.place({
+        camera,
+        heading,
+        steer: 0,
+        cockpit: cockpit as Rect,
+        mirrorLeft,
+        mirrorRight,
+      });
       truck.updateMatrixWorld(true);
       const inverse = truck.matrixWorld.clone().invert();
       for (const merged of interior.meshes) {
@@ -162,38 +180,164 @@ describe.each(trucks)('interior of $id on the presets', (spec) => {
 });
 
 describe.each(trucks)('merged interior of $id', (spec) => {
-  it('draws as one mesh that holds each source part, placed as its node places it', async () => {
+  it('draws as a merged mesh and the wheel that turns, each placed as its node places it', async () => {
     const shell = await glb(spec.id);
     const interior = createGlbInterior(spec);
     interior.attach(shell);
     interior.setLook(lookFor(QUALITY_FLAGS.high, 'day'));
-    expect(interior.meshes).toHaveLength(1);
-    const [merged] = interior.meshes;
-    if (merged === undefined) throw new Error('no mesh');
+    expect(interior.meshes.map((m) => m.name)).toEqual(['interior-merged', 'wheel']);
+    const [merged, turning] = interior.meshes;
+    if (merged === undefined || turning === undefined) throw new Error('no mesh');
     interior.object.updateMatrixWorld(true);
-    const parts = interiorParts(merged);
-    expect(parts.map((p) => p.name).sort()).toEqual(['header', 'interior', 'pillars', 'wheel']);
+    const parts = [...interiorParts(merged), turning];
+    expect(parts.map((p) => p.name).sort()).toEqual([
+      'header',
+      'interior',
+      'pillars',
+      'wheel',
+      'wheel-column',
+    ]);
+    const boxOf = (part: Mesh): Box3 =>
+      new Box3().setFromObject(part, true).applyMatrix4(part.matrixWorld.clone().invert());
+    const indices = (m: Mesh): number =>
+      m.geometry.getIndex()?.count ?? m.geometry.getAttribute('position').count;
+    for (const source of Object.values(shell)) source.updateWorldMatrix(true, false);
     for (const part of parts) {
+      if (part.name.startsWith('wheel')) continue;
       const source = shell[part.name as keyof InteriorShell];
-      source.updateWorldMatrix(true, false);
-      const want = new Box3().setFromObject(source, true);
-      const got = new Box3()
-        .setFromObject(part, true)
-        .applyMatrix4(part.matrixWorld.clone().invert());
       expect(part.geometry.getAttribute('position').count, part.name).toBe(
         source.geometry.getAttribute('position').count,
       );
-      expect(part.geometry.getIndex()?.count, part.name).toBe(
-        source.geometry.getIndex()?.count ?? source.geometry.getAttribute('position').count,
-      );
+      expect(indices(part), part.name).toBe(indices(source));
       // the node matrices undo the optimiser's quantisation, so the bound is the part's own to a hair
-      for (const [a, b] of [
+      const want = new Box3().setFromObject(source, true);
+      const got = boxOf(part);
+      for (const [x, y] of [
         [got.min, want.min],
         [got.max, want.max],
       ] as const) {
-        expect(a.distanceTo(b), part.name).toBeLessThan(2e-3);
+        expect(x.distanceTo(y), part.name).toBeLessThan(2e-3);
       }
     }
+    // the wheel's mesh is split in two: the turning part, and the column and stalks that stand still
+    const wheelParts = parts.filter((p) => p.name.startsWith('wheel'));
+    expect(wheelParts.reduce((sum, p) => sum + indices(p), 0)).toBe(indices(shell.wheel));
+    const whole = wheelParts.reduce((box, p) => box.union(boxOf(p)), new Box3());
+    const want = new Box3().setFromObject(shell.wheel, true);
+    expect(whole.min.distanceTo(want.min)).toBeLessThan(2e-3);
+    expect(whole.max.distanceTo(want.max)).toBeLessThan(2e-3);
+  });
+});
+
+describe.each(trucks)('steering wheel of $id', (spec) => {
+  const turns = spec.steering.lockToLockTurns.value;
+  const { centre, axis } = wheelAxis(spec);
+  const anchors = truckAnchors(spec);
+  const { cockpit, mirrorLeft, mirrorRight } = computeViewports(1350, 600, { mode: 'drive' });
+
+  const setup = async () => {
+    const interior = createGlbInterior(spec);
+    interior.attach(await glb(spec.id));
+    interior.setLook(lookFor(QUALITY_FLAGS.high, 'day'));
+    const camera = createCockpitCamera();
+    placeCockpitCamera(camera, { x: 0, y: 0, heading: 0 }, anchors.eye, cockpit as Rect);
+    const turning = interior.meshes.find((m) => m.name === 'wheel');
+    if (turning === undefined) throw new Error('no wheel');
+    const steer = (value: number): Mesh => {
+      interior.place({
+        camera,
+        heading: 0,
+        steer: value,
+        cockpit: cockpit as Rect,
+        mirrorLeft,
+        mirrorRight,
+      });
+      return turning;
+    };
+    return { interior, turning, steer };
+  };
+
+  const positions = (mesh: Mesh): Vector3[] => {
+    const position = mesh.geometry.getAttribute('position');
+    return Array.from({ length: position.count }, (_, i) =>
+      new Vector3().fromBufferAttribute(position, i),
+    );
+  };
+
+  /** The rim's farthest vertex from the centre, where the wheel is straight. */
+  const rimPoint = (mesh: Mesh): Vector3 =>
+    positions(mesh).reduce((a, b) => (b.distanceTo(centre) > a.distanceTo(centre) ? b : a));
+
+  /** Counter-clockwise radians the wheel has turned as the driver sees it, in (-pi, pi]. */
+  const turned = (mesh: Mesh, from: Vector3): number => {
+    const before = from.clone().sub(centre);
+    const after = from.clone().applyMatrix4(mesh.matrix).sub(centre);
+    return Math.atan2(new Vector3().crossVectors(before, after).dot(axis), before.dot(after));
+  };
+
+  it('stays straight with the steering, and turns anticlockwise for the driver to the left', async () => {
+    const { steer, turning } = await setup();
+    const from = rimPoint(turning);
+    expect(turned(steer(0), from)).toBeCloseTo(0, 9);
+    expect(turned(steer(0.05), from)).toBeGreaterThan(0);
+    expect(turned(steer(-0.05), from)).toBeLessThan(0);
+  });
+
+  it('turns by the steering times half the lock-to-lock turns, full lock being half of them each way', async () => {
+    const { steer, turning } = await setup();
+    const from = rimPoint(turning);
+    // a quarter turn at the steering that is half a turn of the wheel from straight
+    expect(turned(steer(0.5 / turns), from)).toBeCloseTo(Math.PI / 2, 6);
+    expect(turned(steer(-0.5 / turns), from)).toBeCloseTo(-Math.PI / 2, 6);
+    for (const full of [1, -1]) {
+      const angle = full * turns * Math.PI;
+      const got = turned(steer(full), from);
+      expect(Math.cos(got), `${full}`).toBeCloseTo(Math.cos(angle), 6);
+      expect(Math.sin(got), `${full}`).toBeCloseTo(Math.sin(angle), 6);
+    }
+  });
+
+  it('takes no more than full lock', async () => {
+    const { steer } = await setup();
+    for (const full of [1, -1]) {
+      const lock = steer(full).matrix.clone();
+      expect(steer(3 * full).matrix.equals(lock), `${full}`).toBe(true);
+    }
+  });
+
+  it('turns about its centre: the hub and the axis stay, the rim keeps its place in the plane', async () => {
+    const { steer, turning } = await setup();
+    const from = rimPoint(turning);
+    const onAxis = centre.clone().addScaledVector(axis, 0.3);
+    for (const value of [-1, -0.37, 0.2, 1]) {
+      const { matrix } = steer(value);
+      expect(centre.clone().applyMatrix4(matrix).distanceTo(centre), `${value}`).toBeLessThan(1e-9);
+      expect(onAxis.clone().applyMatrix4(matrix).distanceTo(onAxis), `${value}`).toBeLessThan(1e-9);
+      const after = from.clone().applyMatrix4(matrix).sub(centre);
+      const before = from.clone().sub(centre);
+      expect(after.length()).toBeCloseTo(before.length(), 9);
+      expect(after.dot(axis)).toBeCloseTo(before.dot(axis), 9);
+    }
+  });
+
+  it('is built about that pivot, and leaves the column and stalks still', async () => {
+    const { interior, turning } = await setup();
+    const own = positions(turning);
+    // the rim is round about the centre, and the hub lies behind it
+    const middle = new Box3().setFromPoints(own).getCenter(new Vector3()).sub(centre);
+    expect(middle.addScaledVector(axis, -middle.dot(axis)).length()).toBeLessThan(5e-3);
+    expect(Math.max(...own.map((p) => p.distanceTo(centre)))).toBeCloseTo(WHEEL.radius, 2);
+    const merged = interior.meshes.find((m) => m.name === 'interior-merged');
+    if (merged === undefined) throw new Error('no merged mesh');
+    const still = interiorParts(merged).find((m) => m.name === 'wheel-column');
+    if (still === undefined) throw new Error('no column');
+    const kept = positions(still).map((p) => p.sub(centre));
+    expect(Math.max(...kept.map((p) => p.dot(axis)))).toBeLessThan(-0.08);
+    // the stalks reach out of the shroud
+    expect(
+      Math.max(...kept.map((p) => p.addScaledVector(axis, -p.dot(axis)).length())),
+    ).toBeGreaterThan(0.1);
+    expect(merged.matrix.equals(new Matrix4())).toBe(true);
   });
 });
 
