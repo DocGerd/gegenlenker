@@ -48,30 +48,31 @@ const REJECTED = [
 ];
 
 for (const { name, shader, attachment, dependent } of CASES) {
-  test(`WGSL the GPU rejects fails the ${name} and keeps the app drawing`, async ({
-    page,
-    allow,
-  }) => {
-    test.setTimeout(PRESET_TIMEOUT_MS.high + 2 * 2 * WEBGPU_SETTLE_DEADLINE_MS.high);
-    for (const pattern of REJECTED) allow(pattern);
-    await page.addInitScript(corruptModules, shader);
-    await startPinnedDrive(
-      page,
-      { preset: 'high', lighting: 'day' },
-      exerciseEntry('straight-reverse'),
-      '?backend=webgpu',
-      undefined,
-      {
-        [attachment.marker]: (v) => v === 'failed',
-        ...(dependent === null ? {} : { [dependent]: (v) => v === '' }),
-      },
-    );
+  test(
+    `WGSL the GPU rejects fails the ${name} and keeps the app drawing`,
+    { tag: '@fallback' },
+    async ({ page, allow }) => {
+      test.setTimeout(PRESET_TIMEOUT_MS.high + 2 * 2 * WEBGPU_SETTLE_DEADLINE_MS.high);
+      for (const pattern of REJECTED) allow(pattern);
+      await page.addInitScript(corruptModules, shader);
+      await startPinnedDrive(
+        page,
+        { preset: 'high', lighting: 'day' },
+        exerciseEntry('straight-reverse'),
+        '?backend=webgpu',
+        undefined,
+        {
+          [attachment.marker]: (v) => v === 'failed',
+          ...(dependent === null ? {} : { [dependent]: (v) => v === '' }),
+        },
+      );
 
-    const html = page.locator('html');
-    await expect(html).toHaveAttribute('data-render-backend', 'webgpu');
-    await expect(html).not.toHaveAttribute('data-render-fallback');
-    expect(await distinctColours(page, await shoot(page, 'cockpit'))).toBeGreaterThan(
-      MIN_DRAWN_COLOURS,
-    );
-  });
+      const html = page.locator('html');
+      await expect(html).toHaveAttribute('data-render-backend', 'webgpu');
+      await expect(html).not.toHaveAttribute('data-render-fallback');
+      expect(await distinctColours(page, await shoot(page, 'cockpit'))).toBeGreaterThan(
+        MIN_DRAWN_COLOURS,
+      );
+    },
+  );
 }
