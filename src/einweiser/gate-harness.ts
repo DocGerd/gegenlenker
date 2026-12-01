@@ -2210,7 +2210,6 @@ export const GATE_TIMEOUT = 300_000;
 export const GATE_PASS = { reached: true, faults: {}, contacts: 0, jackknifes: 0 } as const;
 /** Cases whose LEGS and POLICY are not yet tuned (`exercise:mode:truck:trailer`); pinned as failing until they are. */
 const GATE_UNTUNED: ReadonlySet<string> = new Set([
-  // the rigid AVS: its rear swings the other way and faster than the turntable rigs' the LEGS were tuned on
   'dock-ramp:steering:man-tgm-18-290-gkw:avs-dw-50-de-15',
   'dock-ramp:tail:man-tgm-18-290-gkw:avs-dw-50-de-15',
   'dock-ramp:tail:man-tgm-18-290-mzgw:avs-dw-50-de-15',
