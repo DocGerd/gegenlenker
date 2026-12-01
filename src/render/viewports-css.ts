@@ -11,7 +11,7 @@ const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/
 export const SOURCE = {
   viewports: read('./viewports.ts'),
   hudTs: read('../hud/hud.ts'),
-  layoutSpec: read('../../e2e/layout.spec.ts'),
+  layoutHelpers: read('../../e2e/layout-helpers.ts'),
   tokens: withoutComments(read('../styles/tokens.css')),
   controls: withoutComments(read('../input/controls.css')),
   hud: withoutComments(read('../hud/hud.css')),
@@ -320,8 +320,8 @@ export const GEOM = {
     px(declared(controls, '.ctl-steer', 'gap')),
   stopBlock: px(declared(controls, '.ctl .ctl-stop', 'min-height')),
   stopGap: px(declared(controls, '.ctl-pedals', 'gap')),
-  /** The gear column's height: a browser measurement, which `e2e/layout.spec.ts` pins. */
-  gearsHeight: numberConst(SOURCE.layoutSpec, 'GEAR_COLUMN_HEIGHT'),
+  /** The gear column's height: a browser measurement, which `e2e/layout-helpers.ts` pins. */
+  gearsHeight: numberConst(SOURCE.layoutHelpers, 'GEAR_COLUMN_HEIGHT'),
   /** Where the cockpit label's bottom edge lies; the mirrors keep this much clear below the cockpit's top. */
   cockpitLabel: 32,
   labelBottom:

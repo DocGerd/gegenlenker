@@ -57,7 +57,7 @@ export const MESSAGE_GAP = 8;
  * Narrowest toast column: the widest unbreakable word of a toast or goal cue ("Gegenrichtung", 99 px
  * at 14 px Geist, measured; the longer compounds break at their soft hyphen), the toast's padding and
  * borders (41 px, warn border included) and the 32 px its `max-width` leaves. `viewports.test.ts` pins
- * the word, `layout.spec.ts` the fit.
+ * the word, the `e2e/*layout.spec.ts` specs the fit.
  */
 export const MIN_MESSAGE_WIDTH = 99 + 41 + 32;
 /**
@@ -119,7 +119,7 @@ export const wordPx = (word: string): number => 8 * word.replaceAll(SOFT_HYPHEN,
 export const SPACE_PX = 4;
 const MESSAGE_LINE = 22;
 const MESSAGE_BOX = 18;
-/** Height of the gear column with its lamp row, as `layout.spec.ts` measures it. */
+/** Height of the gear column with its lamp row, as `e2e/layout-helpers.ts` measures it. */
 const GEARS_HEIGHT = 274.5;
 /** CSS px between a class II mirror and the class IV mirror under it: both HUD frames (6 px each) and a margin. */
 export const WIDE_GAP_PX = 16;

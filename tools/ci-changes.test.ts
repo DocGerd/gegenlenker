@@ -24,7 +24,7 @@ describe('classify', () => {
       'src/sim/simulation.ts',
       'changelog.d/12.fix.md',
       'changelog.d/released.json',
-      'e2e/layout.spec.ts',
+      'e2e/layout-helpers.ts',
       'tools/changelog.ts',
       'public/favicon.svg',
       'package.json',

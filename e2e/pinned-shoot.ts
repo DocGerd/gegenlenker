@@ -28,7 +28,7 @@ export type Shot =
 /**
  * Tag of the tests that are slow on software GL: they draw Balanced or High, compare presets, or
  * step many frames. Playwright shards by test count, so CI runs them apart from the rest and from
- * the layout spec, whose tests are many and alike (`.github/workflows/ci.yml`).
+ * the layout specs, whose tests are many and alike (`.github/workflows/ci.yml`).
  */
 export const HEAVY = '@heavy';
 /** `HEAVY` for a test that drives `preset` unless that is Low, else no tag. */
