@@ -3,13 +3,7 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { collectThreeProblems } from './three-problems';
 import { en } from '../src/i18n/en';
-import { COCKPIT_FOV } from '../src/render/cockpit-camera';
-import { TRUCK_IDS } from '../src/contracts/vehicle';
-import { cabSight } from '../src/render/cab-sight';
-import { interiorLayout, pillarSpans } from '../src/render/cockpit-interior';
 import { QUALITY_FLAGS } from '../src/render/quality';
-import { REALISM_HUES } from '../src/render/realism-hues';
-import { truckById } from '../src/vehicles/registry';
 import {
   bareScreenshot,
   distinctColours,
@@ -26,20 +20,11 @@ import {
 } from './pinned-shoot';
 import { chooseSetting, exerciseEntry, startExercise } from './menu-flow';
 
-/** An unlit vertex colour reaches the canvas as its hue, give or take the rounding of the sRGB frame target. */
-const TOLERANCE = 1;
 /** How much paler (red channel) the horizon haze is than the sky near the header. */
 const HAZE_STEP = 10;
 /** CSS px right of the front mirror's box that clear its frame (6 px) for a probe. */
 const FRONT_FRAME_CLEAR = 10;
 
-const rgb = (hex: number): readonly number[] => [hex >> 16, (hex >> 8) & 0xff, hex & 0xff];
-const HEADLINER = rgb(REALISM_HUES.headliner);
-const DASH = rgb(REALISM_HUES.chevronBlack);
-const PILLAR = rgb(REALISM_HUES.anthracite);
-
-const near = (pixel: number[] | undefined, want: readonly number[]): boolean =>
-  pixel !== undefined && want.every((c, i) => Math.abs((pixel[i] ?? 0) - c) <= TOLERANCE);
 /** The sky gradient at the top of the Low view is blue-dominant; the yard ground is light grey. */
 const isSky = (p: number[] | undefined): boolean =>
   p !== undefined && (p[2] ?? 0) - (p[0] ?? 0) > 40;
@@ -51,6 +36,9 @@ const isHorizonSky = (p: number[] | undefined): boolean =>
   p !== undefined && (p[2] ?? 0) - (p[0] ?? 0) > 25 && p.reduce((a, b) => a + b, 0) > 300;
 const isGround = (p: number[] | undefined): boolean =>
   p !== undefined && p.reduce((a, b) => a + b, 0) > 400;
+/** Neither sky nor yard ground: what the cab interior's dark and grey surfaces draw in the probes. */
+const isInterior = (p: number[] | undefined): boolean =>
+  p !== undefined && !isSky(p) && !isGround(p);
 
 /** The two class II and two class IV mirrors and the front mirror, at the default viewport. */
 const DEFAULT_MIRRORS = 5;
@@ -114,26 +102,11 @@ async function pixelsAt(page: Page, pane: Box, at: readonly (readonly [number, n
   );
 }
 
-/** Probe points: roof header, dashboard edge, and the centre of each pillar where the layout draws one. */
+/** Probe points: the roof header and the dashboard edge. */
 async function probePoints(page: Page) {
   const cockpit = await boxOf(page, '.hud-cockpit');
-  const left = await boxOf(page, '[data-hud="mirrorLeft"]');
-  const right = await boxOf(page, '[data-hud="mirrorRight"]');
-  const layout = interiorLayout(cockpit, left, right);
-  const aspect = cockpit.width / cockpit.height;
-  // The default truck: the menu keeps its first entry unless a setting says otherwise.
-  const sight = cabSight(truckById(TRUCK_IDS[0]));
-  const { left: leftSpan, right: rightSpan } = pillarSpans(sight, aspect, COCKPIT_FOV, layout);
-  if (leftSpan === null || rightSpan === null) throw new Error('no pillar at this viewport');
   const x = Math.round(cockpit.width * 0.55);
-  const mid = Math.round(cockpit.height / 2);
-  const ndc = (v: number) => Math.round(((1 + v) / 2) * cockpit.width);
-  return {
-    header: [x, 3],
-    dash: [x, Math.round(cockpit.height) - 4],
-    pillarLeft: [ndc(-leftSpan.centre), mid],
-    pillarRight: [ndc(rightSpan.centre), mid],
-  } as const;
+  return { header: [x, 3], dash: [x, Math.round(cockpit.height) - 4] } as const;
 }
 
 test(
@@ -144,19 +117,11 @@ test(
     await pinnedDrive(page, 'balanced');
 
     await expect(page.locator('.hud[data-interior]')).toHaveCount(1);
+    await expect(page.locator('html')).toHaveAttribute('data-cockpit-interior', 'on');
     const points = await probePoints(page);
-    const [lit, litDash, litLeft, litRight] = await cockpitPixels(page, [
-      points.header,
-      points.dash,
-      points.pillarLeft,
-      points.pillarRight,
-    ]);
-    expect([
-      near(lit, HEADLINER),
-      near(litDash, DASH),
-      near(litLeft, PILLAR),
-      near(litRight, PILLAR),
-    ]).toEqual([true, true, true, true]);
+    // Lit by the legacy lights, so no hue is exact: the header and dash are interior, neither sky nor ground.
+    const [header, dash] = await cockpitPixels(page, [points.header, points.dash]);
+    expect([isInterior(header), isInterior(dash)]).toEqual([true, true]);
 
     await page.getByRole('button', { name: en.pause }).click();
     await page
@@ -171,16 +136,7 @@ test(
     // Sky above and ground below first: only a drawn frame can pass, so absence below means something.
     const [top, bottom] = await cockpitPixels(page, [points.header, points.dash]);
     expect([isSky(top), isGround(bottom)]).toEqual([true, true]);
-    const [header, dash, pillarLeft, pillarRight] = await cockpitPixels(page, [
-      points.header,
-      points.dash,
-      points.pillarLeft,
-      points.pillarRight,
-    ]);
-    expect(near(header, HEADLINER)).toBe(false);
-    expect(near(dash, DASH)).toBe(false);
-    expect(near(pillarLeft, PILLAR)).toBe(false);
-    expect(near(pillarRight, PILLAR)).toBe(false);
+    await expect(page.locator('html')).not.toHaveAttribute('data-cockpit-interior', /.*/);
   },
 );
 

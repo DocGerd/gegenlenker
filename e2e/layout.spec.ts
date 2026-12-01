@@ -2222,7 +2222,7 @@ for (const { size, locale, messages } of laptops) {
   });
 }
 
-// Look-around is offered on High only, so its legend row is one line taller there than at the default preset.
+// Look-around is offered on Balanced and High; High is pinned here too, as the preset whose legend has its own row.
 for (const { size, locale, messages } of [
   { size: { width: 1440, height: 739 }, locale: 'de-DE', messages: de },
   { size: { width: 1536, height: 729 }, locale: 'en-US', messages: en },

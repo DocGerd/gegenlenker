@@ -25,6 +25,7 @@ import { COCKPIT_PITCH } from './cockpit-camera';
 import type { InteriorMeshName } from './interior-dims';
 import {
   type InteriorCheck,
+  InteriorLambertMaterial,
   InteriorNodeMaterial,
   type InteriorVerdict,
 } from './interior-material';
@@ -40,8 +41,8 @@ import type { VehicleEnvironment } from './vehicle-pbr';
  * corners, the header band with the roof lining and the stowed visor, the steering wheel, and for
  * looking around the cab behind the eye with its seats, all in the truck's frame. They are depth
  * tested, so each hides what lies behind it. Where the preset lights the perspective views they wear
- * the lit material and take the sun's shadow; elsewhere they stay unlit. Until the asset is in place,
- * and wherever the preset does not draw it, the flat overlay shows.
+ * the lit material and take the sun's shadow; Balanced's Lambert material takes the legacy lights.
+ * Until the asset is in place, and wherever the preset does not draw it, the flat overlay shows.
  */
 
 /** `<truck id>-interior`: the keys of the asset list in tools/blender/glb-build.ts. */
@@ -164,12 +165,12 @@ export function interiorParts(mesh: Mesh): Mesh[] {
 export type InteriorOptions = {
   /** Where the asset comes from; none keeps the flat overlay. */
   readonly shells?: Shells<InteriorShell>;
-  /** The sky the lit material reflects, with the palette it is made for. */
+  /** The sky the PBR material reflects, with the palette it is made for. */
   readonly env?: VehicleEnvironment;
   readonly palette?: ScenePalette;
   /**
-   * Whether the lit shader compiles with that map on the live renderer; the plain material stays until
-   * it does, and for good where it fails. Without one, a ready map is trusted.
+   * Whether the lit shader compiles with that map on the live renderer (Balanced's Lambert one without);
+   * the plain material stays until it does, and for good where it fails. Without one, a ready map is trusted.
    */
   readonly check?: InteriorCheck;
 };
@@ -180,7 +181,7 @@ export type GlbInterior = CockpitInterior & {
   readonly meshes: readonly Mesh[];
   /** Whether the asset, not the flat overlay, is what shows now. */
   readonly drawn: boolean;
-  /** The material the parts wear now: lit under perspective lighting, plain vertex colours otherwise. */
+  /** The material the parts wear now: PBR under perspective lighting, Lambert under the legacy rig, plain vertex colours until either builds or where it fails. */
   readonly material: Material;
   attach(shell: InteriorShell): void;
   detach(): void;
@@ -214,6 +215,7 @@ export function createGlbInterior(
 
   const plain = new MeshBasicMaterial({ vertexColors: true, fog: false });
   let lit: InteriorNodeMaterial | null = null;
+  let lambert: InteriorLambertMaterial | null = null;
   let look: Look | null = null;
   const meshes: Mesh[] = [];
   let attached = false;
@@ -223,14 +225,19 @@ export function createGlbInterior(
   const forwardEuler = new Euler(0, 0, 0, 'YXZ');
 
   let useLit = false;
-  const current = (): Material => (useLit ? litMaterial() : plain);
+  let useLambert = false;
+  const current = (): Material => (useLit ? litMaterial() : useLambert ? lambertMaterial() : plain);
   const litMaterial = (): InteriorNodeMaterial => (lit ??= new InteriorNodeMaterial());
+  const lambertMaterial = (): InteriorLambertMaterial =>
+    (lambert ??= new InteriorLambertMaterial());
 
   /**
    * Lit and sun-shadowed under perspective lighting once the sky map is ready and its program has
    * built the lit shader; plain until then and wherever that fails, which leaves the grade and the sun
    * to the rest. A map of a program not checked yet leaves a lit interior lit, without a map, until
-   * the check settles.
+   * the check settles. Where the preset does not light the perspective views, the Lambert material
+   * takes the legacy lights once its own program has built, and the plain one stays until then and
+   * where it fails.
    */
   const dress = (): void => {
     if (look === null) return;
@@ -241,6 +248,7 @@ export function createGlbInterior(
       map === null ? (env === undefined ? 'ok' : 'pending') : (check?.verdict(map) ?? 'ok');
     const lightable = on && (env === undefined || map !== null);
     useLit = lightable && (verdict === 'ok' || (verdict === 'pending' && useLit));
+    useLambert = !on && look.flags.interiorGlb && (check?.verdict(null) ?? 'ok') === 'ok';
     if (useLit) {
       const material = litMaterial();
       setGraded(material, look.grade.on);
@@ -342,6 +350,7 @@ export function createGlbInterior(
       lip.dispose();
       plain.dispose();
       lit?.dispose();
+      lambert?.dispose();
     },
   };
 }
