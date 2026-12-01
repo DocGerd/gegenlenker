@@ -64,11 +64,11 @@ type Finish = {
 };
 
 const FINISH: Readonly<Record<InteriorSurface, Finish>> = {
-  plastic: { grain: 0.06, mottle: 0.05, roughness: 0.75, metalness: 0, specular: 0.2, glow: 0 },
-  fabric: { grain: 0.1, mottle: 0.06, roughness: 0.95, metalness: 0, specular: 0.04, glow: 0 },
-  grip: { grain: 0.03, mottle: 0.03, roughness: 0.5, metalness: 0, specular: 0.35, glow: 0 },
-  rubber: { grain: 0.12, mottle: 0.08, roughness: 0.9, metalness: 0, specular: 0.08, glow: 0 },
-  metal: { grain: 0, mottle: 0.04, roughness: 0.35, metalness: 0.6, specular: 1, glow: 0 },
+  plastic: { grain: 0.12, mottle: 0.12, roughness: 0.75, metalness: 0, specular: 0.2, glow: 0 },
+  fabric: { grain: 0.2, mottle: 0.12, roughness: 0.95, metalness: 0, specular: 0.04, glow: 0 },
+  grip: { grain: 0.05, mottle: 0.05, roughness: 0.5, metalness: 0, specular: 0.35, glow: 0 },
+  rubber: { grain: 0.22, mottle: 0.14, roughness: 0.9, metalness: 0, specular: 0.08, glow: 0 },
+  metal: { grain: 0, mottle: 0.06, roughness: 0.35, metalness: 0.6, specular: 1, glow: 0 },
   glow: { grain: 0, mottle: 0, roughness: 0.4, metalness: 0, specular: 0.5, glow: 1 },
   telltale: { grain: 0, mottle: 0, roughness: 0.4, metalness: 0, specular: 0.5, glow: 0.35 },
 };
@@ -76,7 +76,7 @@ const FINISH: Readonly<Record<InteriorSurface, Finish>> = {
 /** Per metre: the fine grain of moulded plastic and weave, and the broad mottle of a worn cab. */
 const GRAIN_FREQUENCY = 140;
 const MOTTLE_FREQUENCY = 9;
-const ROUGHNESS_VARIATION = 0.08;
+const ROUGHNESS_VARIATION = 0.12;
 
 /** Share of its hue a glowing surface emits at night. */
 export const NIGHT_GLOW = 0.6;
