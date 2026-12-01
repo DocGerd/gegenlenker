@@ -34,6 +34,16 @@ export function couplingHeadYaw(coupled: boolean, couplingAngle: number): number
   return Math.max(-COUPLING_SWIVEL_LIMIT, Math.min(COUPLING_SWIVEL_LIMIT, -couplingAngle));
 }
 
+/** The head's fastest swivel (rad/s): quicker than any drawbar swing, so it only softens the jump where the jaw closes or opens. */
+export const COUPLING_HEAD_SLEW = 8;
+
+/** `yaw` moved toward `target` by at most the slew over `dt` s; no time passed or a negative `dt` (a replay seeking back) lands on it. */
+export function slewHeadYaw(yaw: number, target: number, dt: number): number {
+  if (dt <= 0) return target;
+  const step = COUPLING_HEAD_SLEW * dt;
+  return yaw + Math.max(-step, Math.min(step, target - yaw));
+}
+
 const SLOT_CLEARANCE = 0.005;
 
 /** One value shared by every truck, else the single asset cannot fit them all. */

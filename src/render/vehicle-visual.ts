@@ -33,7 +33,7 @@ import {
 } from './body-dims';
 import { cabShadowCaster } from './cab-shadow';
 import { CAB_HEIGHT, CAB_LENGTH, FRAME_TOP, RAIL_BOTTOM, TRUCK_WHEEL_RADIUS } from './cab-dims';
-import { BOLT_LIFT, couplingHeadYaw, LEVER_PIVOT, LEVER_SWING } from './coupling-dims';
+import { BOLT_LIFT, couplingHeadYaw, LEVER_PIVOT, LEVER_SWING, slewHeadYaw } from './coupling-dims';
 import {
   applyShell,
   type CouplingShell,
@@ -637,6 +637,7 @@ export function proceduralTruck(
   couplingMount.position.set(a.coupling.x, a.coupling.z, -a.coupling.y);
   const couplingHead = new Group();
   couplingHead.name = COUPLING_NAMES.head;
+  let headTime = Number.NEGATIVE_INFINITY;
   const boltMount = new Group();
   boltMount.name = COUPLING_NAMES.bolt;
   const leverPivot = new Group();
@@ -855,10 +856,13 @@ export function proceduralTruck(
       const open = snapshot.hitch?.jawOpen ?? false;
       boltMount.position.y = open ? BOLT_LIFT : 0;
       leverPivot.rotation.z = open ? LEVER_SWING : 0;
-      couplingHead.rotation.y = couplingHeadYaw(
-        snapshot.hitch?.coupled ?? false,
-        snapshot.couplingAngle,
+      // without a parked trailer the truck is coupled (or solo, where the angle is 0)
+      couplingHead.rotation.y = slewHeadYaw(
+        couplingHead.rotation.y,
+        couplingHeadYaw(snapshot.hitch?.coupled ?? true, snapshot.couplingAngle),
+        snapshot.time - headTime,
       );
+      headTime = snapshot.time;
       res.updateLamps(snapshot, switches);
       res.syncBlobs();
     },

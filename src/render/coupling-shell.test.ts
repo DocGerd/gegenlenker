@@ -293,19 +293,31 @@ describe.each(TRUCK_IDS)('coupling swap on %s', (id) => {
     visual.dispose();
   });
 
-  it('swivels the head with the drawbar within the swivel range while coupled, and centres it otherwise', async () => {
-    const d = deferred(await load());
-    const visual = proceduralTruck(spec, palette, d.shells);
-    d.apply();
-    visual.setLook(look(true));
-    const base = createSimulation(
-      resolveCombination(spec, trailerById(TRAILER_IDS[0])),
-      { truck: { x: 0, y: 0, heading: 0 } },
-      () => null,
-    ).snapshot();
-    const at = (coupled: boolean, couplingAngle: number): SimSnapshot => ({
+  describe('head swivel', () => {
+    const rig = async () => {
+      const d = deferred(await load());
+      const visual = proceduralTruck(spec, palette, d.shells);
+      d.apply();
+      visual.setLook(look(true));
+      const head = visual.object.getObjectByName(COUPLING_NAMES.head);
+      const mount = visual.object.getObjectByName(COUPLING_NAMES.mount);
+      if (head === undefined || mount === undefined) throw new Error('no coupling groups');
+      const heading = (): number => {
+        visual.object.updateMatrixWorld(true);
+        const axis = new Vector3(1, 0, 0).transformDirection(head.matrixWorld);
+        return Math.atan2(-axis.z, axis.x);
+      };
+      return { visual, head, mount, heading };
+    };
+    const coupledSim = (truckHeading: number, couplingAngle: number): SimSnapshot =>
+      createSimulation(
+        resolveCombination(spec, trailerById(TRAILER_IDS[0])),
+        { truck: { x: 0, y: 0, heading: truckHeading }, couplingAngle },
+        () => null,
+      ).snapshot();
+    const hitched = (base: SimSnapshot, coupled: boolean, time: number): SimSnapshot => ({
       ...base,
-      couplingAngle,
+      time,
       hitch: {
         coupled,
         eye: base.coupling,
@@ -319,27 +331,60 @@ describe.each(TRUCK_IDS)('coupling swap on %s', (id) => {
         faults: { unchecked: 0, unconnected: 0 },
       },
     });
-    const head = visual.object.getObjectByName(COUPLING_NAMES.head);
-    const mount = visual.object.getObjectByName(COUPLING_NAMES.mount);
-    if (head === undefined || mount === undefined) throw new Error('no coupling groups');
-    const bodyHeading = (): number => {
-      visual.object.updateMatrixWorld(true);
-      const axis = new Vector3(1, 0, 0).transformDirection(head.matrix);
-      return Math.atan2(-axis.z, axis.x);
-    };
-    // the drawbar's heading against the truck's is minus the coupling angle
-    visual.update(at(true, 0.4));
-    expect(bodyHeading()).toBeCloseTo(-0.4, 12);
-    visual.update(at(true, -0.4));
-    expect(bodyHeading()).toBeCloseTo(0.4, 12);
-    visual.update(at(true, 2));
-    expect(bodyHeading()).toBeCloseTo(-COUPLING_SWIVEL_LIMIT, 12);
-    visual.update(at(true, -2));
-    expect(bodyHeading()).toBeCloseTo(COUPLING_SWIVEL_LIMIT, 12);
-    // the mount stays on the truck
-    expect(mount.rotation.y).toBe(0);
-    visual.update(at(false, 0.4));
-    expect(head.rotation.y).toBe(0);
-    visual.dispose();
+
+    it('lines the head up with the simulated drawbar in a run without a parked trailer', async () => {
+      const { visual, mount, heading } = await rig();
+      for (const [truckHeading, couplingAngle] of [
+        [0, 0.4],
+        [0.3, -0.5],
+        [-1, 0.9],
+      ] as const) {
+        const snapshot = coupledSim(truckHeading, couplingAngle);
+        expect(snapshot.hitch).toBeUndefined();
+        visual.update(snapshot);
+        expect(heading()).toBeCloseTo(snapshot.dolly.heading, 9);
+      }
+      expect(mount.rotation.y).toBe(0);
+      visual.dispose();
+    });
+
+    it('clamps at the swivel range and centres uncoupled, the mount staying on the truck', async () => {
+      const { visual, head, mount, heading } = await rig();
+      const base = coupledSim(0, 0);
+      let time = 0;
+      const show = (coupled: boolean, couplingAngle: number): void => {
+        time += 10;
+        visual.update(hitched({ ...base, couplingAngle }, coupled, time));
+      };
+      show(true, 2);
+      expect(heading()).toBeCloseTo(-COUPLING_SWIVEL_LIMIT, 12);
+      show(true, -2);
+      expect(heading()).toBeCloseTo(COUPLING_SWIVEL_LIMIT, 12);
+      show(false, 0.4);
+      expect(head.rotation.y).toBe(0);
+      expect(mount.rotation.y).toBe(0);
+      visual.dispose();
+    });
+
+    it('eases the jump where the jaw closes or opens, and follows a swinging drawbar closely', async () => {
+      const { visual, head } = await rig();
+      const base = coupledSim(0, 0);
+      visual.update(hitched(base, false, 0));
+      // the jaw closes on a drawbar at 50 degrees: the head turns to it over several frames
+      const angle = (50 * Math.PI) / 180;
+      const closed = { ...base, couplingAngle: angle };
+      visual.update(hitched(closed, true, 1 / 60));
+      expect(Math.abs(head.rotation.y)).toBeGreaterThan(0);
+      expect(Math.abs(head.rotation.y)).toBeLessThan(angle / 2);
+      visual.update(hitched(closed, true, 1));
+      expect(head.rotation.y).toBeCloseTo(-angle, 12);
+      // a drawbar swinging at 1 rad/s stays within a frame's travel of it
+      visual.update(hitched({ ...closed, couplingAngle: angle + 1 / 60 }, true, 1 + 1 / 60));
+      expect(head.rotation.y).toBeCloseTo(-angle - 1 / 60, 12);
+      // a replay seeking back lands on the state
+      visual.update(hitched(base, true, 0));
+      expect(head.rotation.y).toBeCloseTo(0, 12);
+      visual.dispose();
+    });
   });
 });
