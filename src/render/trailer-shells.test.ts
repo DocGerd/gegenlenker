@@ -34,6 +34,7 @@ import {
   TOP_DOWN_LAYERS,
 } from './seams';
 import {
+  ARM_WIDTH,
   DRAWBAR_SHELL,
   drawbarPitch,
   LAFETTE,
@@ -48,6 +49,7 @@ import {
 import { trailerDetail } from './vehicle-detail';
 import {
   HINGE_NAME,
+  JOCKEY_NAME,
   proceduralTrailer,
   TILT_NAME,
   TWIN_NAME,
@@ -766,6 +768,65 @@ describe.each(RIGID_IDS)('rigid trailer shell of %s', (id) => {
     }).toThrow('has a dolly');
     expect(stateOf(visual.object)).toEqual(before);
     expect(d.attached).toEqual([]);
+    visual.dispose();
+  });
+
+  it('stands the jockey wheel on the ground uncoupled at every eye height, and stows it over the A-frame coupled', async () => {
+    const d = deferred(await parseAnyTrailerShell(glb(id)));
+    const visual = proceduralTrailer(spec, palette, d.shells);
+    visual.setLook(lookFor(BALANCED, 'day'));
+    d.apply();
+    const body = bodyOf(visual);
+    const pivot = visual.object.getObjectByName(JOCKEY_NAME);
+    if (pivot === undefined) throw new Error('no jockey pivot');
+    const jockey = meshesIn(pivot);
+    expect(jockey).toHaveLength(1);
+    const [mesh] = jockey;
+    if (mesh === undefined) throw new Error('no jockey mesh');
+    expect(mesh.layers.mask).toBe(1 << PERSPECTIVE_LAYER);
+    /** The mesh's box in `frame` (three axes). */
+    const boxIn = (frame: Object3D): Box3 => {
+      visual.object.updateMatrixWorld(true);
+      const toFrame = frame.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
+      const position = mesh.geometry.getAttribute('position');
+      const box = new Box3();
+      for (let i = 0; i < position.count; i++) {
+        box.expandByPoint(new Vector3().fromBufferAttribute(position, i).applyMatrix4(toFrame));
+      }
+      return box;
+    };
+    const base = createSimulation(
+      resolveCombination(truckById(TRUCK_IDS[0]), spec),
+      { truck: { x: 0, y: 0, heading: 0 } },
+      () => null,
+    ).snapshot();
+    const range = spec.eye.heightRange.value / 1000;
+    for (const dz of [-range, -range / 3, 0, range / 3, range]) {
+      visual.update({
+        ...base,
+        hitch: {
+          coupled: false,
+          eye: base.coupling,
+          eyeHeight: f.a.eye.z + dz,
+          jawOpen: true,
+          strike: null,
+          couplingSpeed: null,
+          checked: false,
+          connected: false,
+          next: null,
+          faults: { unchecked: 0, unconnected: 0 },
+        },
+      });
+      const { min } = boxIn(visual.object);
+      expect(min.y, `eye ${dz.toFixed(2)} m off rest`).toBeGreaterThanOrEqual(-TOLERANCE);
+      expect(min.y, `eye ${dz.toFixed(2)} m off rest`).toBeLessThanOrEqual(TOLERANCE);
+    }
+    visual.update(base);
+    const stowed = boxIn(body);
+    expect(stowed.min.y).toBeGreaterThanOrEqual(f.underside);
+    expect(stowed.min.x).toBeGreaterThan(f.a.frontX);
+    expect(stowed.max.x).toBeLessThan(f.a.eye.x);
+    expect(Math.max(-stowed.min.z, stowed.max.z)).toBeLessThan(f.armSpread + ARM_WIDTH / 2);
     visual.dispose();
   });
 });
