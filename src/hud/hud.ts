@@ -18,7 +18,7 @@ import type {
   Strike,
 } from '../contracts/sim';
 import { isDrivingInput, type GoalCue } from '../scoring/score';
-import { applyMessages, formatNumber, formatSeconds, t } from '../i18n/i18n';
+import { applyMessages, formatNumber, t } from '../i18n/i18n';
 import type { MessageKey } from '../i18n/en';
 import { SIGN_NAME } from '../i18n/sign-names';
 import { isFormField } from '../input/keyboard';
@@ -36,6 +36,7 @@ import { driveLegendRows, legendRowMarkup } from '../input/legend';
 import type { SightFlags } from '../render/scene-renderer';
 import { aidSwatch, sightSwatch } from './aid-swatches';
 import type { Ahead } from '../sim/predict';
+import { createCounters } from './counters';
 import { createGauge, type Gauge } from './gauges';
 import { SIGHT_CUE_KEY, sightCue, type SightCue } from './sight-cue';
 import { signPictogram } from './sign-pictogram';
@@ -248,8 +249,6 @@ const VIEW_OF: Partial<Record<Action, TopDownMode>> = {
 /** Aids drawn in the top-down view only; the outside view shows none of them. */
 const TOP_DOWN_AIDS: readonly (keyof AidFlags)[] = ['path', 'tracks', 'ghost'];
 const MS_TO_KMH = 3.6;
-/** How long a counter stays highlighted before it fades. */
-const BUMP_MS = 250;
 /**
  * Cockpit widths below which the legend drops to one column: it must fit right of the wheel and
  * gears, and where the cockpit reaches the screen's right edge, left of the lever as well.
@@ -557,12 +556,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
     gaugeBox.toggleAttribute('data-single', gauges.turntable === null);
   }
 
-  const counter = (name: string): HTMLElement | null =>
-    hud.querySelector<HTMLElement>(`[data-hud="${name}"]`);
-  const contactsEl = counter('contacts');
-  const jackknifesEl = counter('jackknifes');
-  const directionEl = counter('directionChanges');
-  const timeEl = counter('time');
+  const counters = createCounters(hud);
 
   let view = opts.topDown;
   /** The view a preset without the outside view falls back to. */
@@ -966,26 +960,9 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   let shownStep: HitchStep | null | undefined;
   /** A gear other than P has been selected: the start hint is done. */
   let started = false;
-  const bumps = new Map<HTMLElement, number>();
-  /** Flashes a counter that just grew; its CSS transition fades it back. */
-  const bump = (el: HTMLElement): void => {
-    clearTimeout(bumps.get(el));
-    el.classList.add('bumped');
-    bumps.set(
-      el,
-      window.setTimeout(() => {
-        el.classList.remove('bumped');
-        bumps.delete(el);
-      }, BUMP_MS),
-    );
-  };
   let shownGoal = '';
   let shownGoalState = '';
   let shownDistance = '';
-  let shownContacts = -1;
-  let shownJackknifes = -1;
-  let shownDirection = -1;
-  let shownTime = '';
 
   let shownSign: SignId | null = null;
   let shownCue: SightCue | null = null;
@@ -1099,27 +1076,10 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
         setHidden(toast, warning === null);
       }
 
-      if (contactsEl && s.contacts !== shownContacts) {
-        if (shownContacts >= 0 && s.contacts > shownContacts) bump(contactsEl);
-        shownContacts = s.contacts;
-        contactsEl.textContent = formatNumber(s.contacts, 0);
-      }
-      if (jackknifesEl && s.jackknifes !== shownJackknifes) {
-        if (shownJackknifes >= 0 && s.jackknifes > shownJackknifes) bump(jackknifesEl);
-        shownJackknifes = s.jackknifes;
-        jackknifesEl.textContent = formatNumber(s.jackknifes, 0);
-      }
-      if (directionEl && s.directionChanges !== shownDirection) {
-        shownDirection = s.directionChanges;
-        directionEl.textContent = formatNumber(s.directionChanges, 0);
-      }
+      counters.update(s);
     },
     setRunTime(runSeconds) {
-      const text = formatSeconds(runSeconds);
-      if (timeEl && text !== shownTime) {
-        shownTime = text;
-        timeEl.textContent = text;
-      }
+      counters.setRunTime(runSeconds);
     },
     layout(views) {
       const { cockpit: c } = views;
@@ -1321,7 +1281,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
     },
     dispose() {
       divider.dispose();
-      for (const timer of bumps.values()) clearTimeout(timer);
+      counters.dispose();
       abort.abort();
       hud.remove();
     },
