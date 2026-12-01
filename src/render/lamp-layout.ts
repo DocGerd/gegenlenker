@@ -141,9 +141,10 @@ const REAR_CORNER = { length: 0.3, width: 0.1, height: 0.12 } as const; // lafet
 const PLATE_LAMP = { halfWidth: 0.06, height: 0.03, belowGuardTop: 0.01 } as const;
 /**
  * Rear work floodlights, not an R48 function. A pair on posts over the truck body's front wall (see
- * `truckWorkSill`), on the swap body's rear edge, on posts over the lafette's lamp bar, or on the
- * low-loader's folded ramps, `belowTop` under their top. `housing` is the lamp box's depth, `lateral`
- * its centre off the centreline.
+ * `truckWorkSill`), on a housing's rear edge `belowTop` under its top, or on a swap-body carrier's
+ * lamp bar under its deck. A low-loader has none: its ramps carry no lamps, and its lamp carrier has
+ * no room above the clusters. `housing` is the lamp box's depth, `lateral` its centre off the
+ * centreline.
  */
 export const WORK_LAMP = {
   width: 0.3,
@@ -152,9 +153,10 @@ export const WORK_LAMP = {
   housing: 0.11,
   belowTop: 0.3,
   post: { halfWidth: 0.04, behindFront: [0.09, 0.02] },
-  /** The lafette's posts rise this far above its deck. */
-  lafetteSill: 1.2,
 } as const;
+/** A swap-body carrier's rear lamps stay this far under its deck, which the swap body sets down over. */
+const UNDER_DECK = 0.02;
+const CARRIER_RELIEF = 0.01;
 
 /**
  * The height the truck's work lamps stand on: a tarp's or a box's roof, or a tipper's wall top, which
@@ -593,8 +595,12 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
   const { a, hw, outerHw, deck, underside, isBox, bodyHeight } = f;
   const kind = TRAILER_LOOKS[spec.id].kind;
   const shell = ownShellLayout(spec, variant);
-  const lafette = shell && kind === 'lafette';
-  const lowDeck = shell && kind === 'low-loader' ? lowLoaderDeck(spec) : null;
+  // a swap-body carrier: its rear lamps stay on the frame, so it can drive out from under the body
+  const carrier = kind === 'lafette';
+  const lafette = shell && carrier;
+  // the procedural low-loader's stand-in ramps carry no lamps either: they take the shell's carrier
+  const lowDeck = kind === 'low-loader' ? lowLoaderDeck(spec) : null;
+  const ownCarrier = !shell && (carrier || lowDeck !== null);
   const sink: Sink = { lamps: [], brackets: [] };
   const lamp = (l: Omit<Lamp, 'shell' | 'seat'> & Partial<Pick<Lamp, 'shell' | 'seat'>>): void => {
     sink.lamps.push({ shell: false, seat: 'part', ...l });
@@ -703,8 +709,8 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
       sink.brackets.push({
         part: 'trailer',
         box: boxOf([x0, x0 + REAR_CORNER.length], lateral(side, hw - REAR_CORNER.width, hw), [
+          deck - REAR_CORNER.height,
           deck,
-          deck + REAR_CORNER.height,
         ]),
         shell: true,
       });
@@ -719,7 +725,7 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
         box: boxOf(
           [x0 + pad, x0 + pad + MARKER_LENGTH],
           lateral(side, hw, hw + LAFETTE.markRelief[1]),
-          [deck + zPad, deck + zPad + MARKER_HEIGHT],
+          [deck - zPad - MARKER_HEIGHT, deck - zPad],
         ),
         hue: HUE.sideMarker,
         shell: true,
@@ -804,18 +810,35 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
       facing: 'rear',
       hue: HUE.tailLamp,
       shell: false,
-      seat: hung ? 'detail' : 'part',
+      seat: hung || ownCarrier ? 'detail' : 'part',
     },
     rearX,
     tailZ,
   );
+  const bar: Range = [a.rearX, a.rearX + LAFETTE.lampBar.depth];
+  // the shell draws the lamp bar or carrier; the procedural trailer needs it as a bracket
+  if (ownCarrier) {
+    sink.brackets.push({
+      part: 'trailer',
+      box:
+        lowDeck === null
+          ? boxOf(bar, [-hw, hw], [underside, deck])
+          : // proud of the stand-in ramps' rear faces, so the two never share a plane
+            boxOf(
+              [a.rearX - CARRIER_RELIEF, lowDeck.carrierX],
+              [-hw, hw],
+              [deck, lowDeck.carrierTop],
+            ),
+      shell: false,
+    });
+  }
   const outlineAt = (): { y: (side: number) => Range; z: Range; edge: number } => {
     const near = (top: number, edge: number, width: number = SMALL_LAMP.width) => ({
       edge,
       y: (side: number) => lateral(side, edge - width, edge),
       z: [top - SMALL_LAMP.height - 0.02, top - 0.02] as Range,
     });
-    if (lafette) return near(deck + LAFETTE.lampBar.height, hw - 0.02);
+    if (carrier) return near(deck, hw - 0.02);
     if (lowDeck !== null) return near(lowDeck.carrierTop + 0.01, hw - 0.005, STRIP - 0.01);
     if (isBox) return near(deck + bodyHeight, hw - 0.005, STRIP - 0.01);
     return near(deck + RAMP_HEIGHT, RAMP_GAP + RAMP_WIDTH - 0.01);
@@ -831,51 +854,31 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
         facing: 'rear',
         box: boxOf(rearX, outline.y(side), outline.z),
         hue: HUE.tailLamp,
+        seat: ownCarrier ? 'detail' : 'part',
       });
     }
     rearViewLamps(sink, 'trailer', a.rearX, hw, outline.edge, outline.z);
   }
-  // a low, narrow body (a compressor canopy) takes them nearer its top and inside its width
-  const flush = (x: number, top: number, below: number = WORK_LAMP.belowTop): void => {
-    const z0 = top - below;
-    const centre = Math.min(WORK_LAMP.lateral, hw - WORK_LAMP.width / 2 - 0.05);
-    workPair(
-      sink,
-      'trailer',
-      [x - WORK_LAMP.housing, x],
-      [z0, z0 + WORK_LAMP.height],
-      () => [],
-      centre,
-    );
-  };
-  if (lafette) {
-    // posts on the lamp bar; the shell has no swap body to stand them on
-    const barTop = deck + LAFETTE.lampBar.height;
-    const bar: Range = [a.rearX, a.rearX + LAFETTE.lampBar.depth];
-    const sill = deck + WORK_LAMP.lafetteSill;
-    const half = WORK_LAMP.post.halfWidth;
+  if (carrier) {
+    const top = deck - UNDER_DECK;
     workPair(
       sink,
       'trailer',
       [bar[1] - WORK_LAMP.housing, bar[1]],
-      [sill, sill + WORK_LAMP.height],
-      (side) => [
-        {
-          part: 'trailer',
-          box: boxOf(bar, lateral(side, WORK_LAMP.lateral - half, WORK_LAMP.lateral + half), [
-            barTop,
-            sill,
-          ]),
-          shell: false,
-        },
-      ],
+      [top - WORK_LAMP.height, top],
+      () => [],
     );
   } else if (isBox) {
-    flush(a.rearX, deck + bodyHeight, Math.min(WORK_LAMP.belowTop, bodyHeight / 3));
-  } else if (lowDeck !== null) {
-    flush(lowDeck.carrierX, lowDeck.rampTop);
-  } else {
-    flush(a.rearX, deck + RAMP_HEIGHT);
+    // a low, narrow body (a compressor canopy) takes them nearer its top and inside its width
+    const z0 = deck + bodyHeight - Math.min(WORK_LAMP.belowTop, bodyHeight / 3);
+    workPair(
+      sink,
+      'trailer',
+      [a.rearX - WORK_LAMP.housing, a.rearX],
+      [z0, z0 + WORK_LAMP.height],
+      () => [],
+      Math.min(WORK_LAMP.lateral, hw - WORK_LAMP.width / 2 - 0.05),
+    );
   }
   lamp({
     id: 'rear-plate',

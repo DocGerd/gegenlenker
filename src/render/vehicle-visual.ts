@@ -38,6 +38,7 @@ import {
   type AnyTrailerShell,
   applyShell,
   type CouplingShell,
+  type RigidTrailerShell,
   isTurntableShell,
   type Shell,
   type Shells,
@@ -85,6 +86,8 @@ import {
   RAMP_WIDTH,
   TRAILER_WHEEL_WIDTH,
   drawbarPitch,
+  jockeyPivot,
+  jockeyPose,
   lowLoaderDeck,
   rigidFrame,
   rigidPitch,
@@ -138,6 +141,8 @@ const DRAWBAR_SHADOW_ALPHA = 0.25;
 export const HINGE_NAME = 'drawbar-hinge';
 /** The group a rigid trailer pitches in, about its axle; its only child is the body frame. */
 export const TILT_NAME = 'trailer-tilt';
+/** The group a rigid trailer's jockey wheel swings in, at its clamp in the body frame. */
+export const JOCKEY_NAME = 'jockey-pivot';
 /** The truck's Blender coupling: its mount at the pin, the head that swivels and in it the bolt's group that lifts and the lever's that swings. */
 export const COUPLING_NAMES = {
   mount: 'coupling',
@@ -1386,7 +1391,8 @@ export function proceduralTrailer(
 /**
  * A rigid-drawbar trailer: its drawbar is part of the body, so one group stands on the effective axle
  * and the eye height pitches the body, A-frame and wheels about it (`rigidPitch`). Its ground contact,
- * top-down token and marker pool stay level. Its shell is one body-frame mesh that pitches with them.
+ * top-down token and marker pool stay level. Its shell is a body-frame mesh that pitches with them,
+ * and a jockey wheel stowed while coupled and standing on the ground while not (`jockeyPose`).
  */
 function proceduralRigidTrailer(
   spec: RigidTrailerSpec,
@@ -1548,6 +1554,17 @@ function proceduralRigidTrailer(
   const trailer = new Group();
   trailer.add(res.shadow(blobShadow(blobs, SHADOW_HEIGHT)), plan.mesh, ...tokens, tilt);
   setWeatherFrame(body, { axles: a.rearAxles.map((axle) => axle.x), wheelRadius: radius });
+  // the jockey shells are authored in the body frame: `jockeyTube` and `jockeySlide` undo the clamp's offset
+  const pivot = jockeyPivot(frame);
+  const jockeyMount = new Group();
+  jockeyMount.name = JOCKEY_NAME;
+  jockeyMount.position.set(pivot.x, pivot.z, -pivot.y);
+  const jockeyTube = new Group();
+  jockeyTube.position.set(-pivot.x, -pivot.z, pivot.y);
+  const jockeySlide = new Group();
+  jockeySlide.position.copy(jockeyTube.position);
+  jockeyMount.add(jockeyTube, jockeySlide);
+  body.add(jockeyMount);
   res.attachLampLights([trailerLampLight(spec)], body);
   const glow = res.markerGlow(trailerLamps(spec, 'procedural').lamps);
   if (glow !== null) trailer.add(glow);
@@ -1556,40 +1573,72 @@ function proceduralRigidTrailer(
   const group = new Group();
   group.add(trailer);
 
-  // the shell replaces the pitched body, frame and A-frame, and carries the procedural detail
-  let applied: ReturnType<typeof applyShell> | null = null;
-  let loaded: Shell | null = null;
+  // the shell replaces the pitched body, frame and A-frame, carries the procedural detail and adds the jockey wheel
+  type Applied = ReturnType<typeof applyShell>;
+  let applied: Applied[] | null = null;
+  let loaded: RigidTrailerShell | null = null;
   let shown = false;
   let vehicleGlb = true;
   const key = `${spec.id}-trailer`;
+  /** The parts switch together or not at all. */
   const showShell = (on: boolean, report = true): void => {
     if (applied === null || on === shown) return;
+    const parts = applied;
     try {
-      applied.setEnabled(on);
+      for (const part of parts) part.setEnabled(on);
     } catch (error) {
       console.warn(`Shell ${key} could not be switched; keeping the previous state`, error);
+      try {
+        for (const part of parts) part.setEnabled(shown);
+      } catch (undoError) {
+        console.warn(`Shell ${key} could not be restored`, undoError);
+      }
       return;
     }
     shown = on;
     if (report) shells?.attached(key, on);
   };
-  const bake = (shell: Shell): void => {
-    slotShell(shell, []);
-    applied = applyShell(
-      body,
-      shell,
-      {
-        toAids: [],
-        remove: [aFrameMesh, bodyMesh, frameMesh, detailMesh],
-        detail: rigDetail(wheelDetail),
-        layer: PERSPECTIVE_LAYER,
-      },
-      { material: res.detailMaterial(), enabled: false },
-    );
+  const bake = (shell: RigidTrailerShell): void => {
+    slotShell(shell.trailer, []);
+    slotShell(shell.jockey, []);
+    slotShell(shell.jockeyLeg, []);
+    const material = res.detailMaterial();
+    const parts = [
+      applyShell(
+        body,
+        shell.trailer,
+        {
+          toAids: [],
+          remove: [aFrameMesh, bodyMesh, frameMesh, detailMesh],
+          detail: rigDetail(wheelDetail),
+          layer: PERSPECTIVE_LAYER,
+        },
+        { material, enabled: false },
+      ),
+    ];
+    try {
+      for (const [group, part] of [
+        [jockeyTube, shell.jockey],
+        [jockeySlide, shell.jockeyLeg],
+      ] as const) {
+        parts.push(
+          applyShell(
+            group,
+            part,
+            { toAids: [], remove: [], layer: PERSPECTIVE_LAYER },
+            { material, enabled: false },
+          ),
+        );
+      }
+    } catch (error) {
+      for (const part of parts) part.dispose();
+      throw error;
+    }
+    applied = parts;
   };
   const cancel = shells?.onLoaded(key, (shell) => {
     if (isTurntableShell(shell)) throw new Error(`${key} is a rigid trailer's, yet has a dolly`);
-    loaded = shell.trailer;
+    loaded = shell;
     bake(loaded);
     showShell(vehicleGlb);
     res.setPbr(group);
@@ -1604,7 +1653,7 @@ function proceduralRigidTrailer(
     wheelSet.show(on);
     if (applied === null || loaded === null) return;
     const was = shown;
-    applied.dispose();
+    for (const part of applied) part.dispose();
     applied = null;
     shown = false;
     try {
@@ -1623,7 +1672,11 @@ function proceduralRigidTrailer(
       placePose(trailer, snapshot.trailer);
       odometer.advance(snapshot.step, snapshot.trailer);
       wheelSet.roll(rollAngle(odometer.distance, radius));
-      tilt.rotation.z = rigidPitch(frame, snapshot.hitch?.eyeHeight ?? a.eye.z);
+      const eyeHeight = snapshot.hitch?.eyeHeight ?? a.eye.z;
+      tilt.rotation.z = rigidPitch(frame, eyeHeight);
+      const jockey = jockeyPose(frame, snapshot.hitch?.coupled ?? true, eyeHeight);
+      jockeyMount.rotation.z = jockey.swing;
+      jockeySlide.position.set(-pivot.x, jockey.slide - pivot.z, pivot.y);
       // uncoupled, nothing feeds its lamps
       if (snapshot.hitch?.coupled === false) res.updateLamps({ ...snapshot, control: PARKED }, DAY);
       else res.updateLamps(snapshot, switches);
@@ -1643,7 +1696,7 @@ function proceduralRigidTrailer(
     dispose() {
       cancel?.();
       showShell(false);
-      applied?.dispose();
+      for (const part of applied ?? []) part.dispose();
       res.dispose();
       plan.dispose();
     },

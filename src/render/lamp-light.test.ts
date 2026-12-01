@@ -34,7 +34,7 @@ import {
   truckLampLights,
 } from './lamp-light';
 import { trailerLamps, truckLamps } from './lamp-layout';
-import { TRUCK_LOOKS } from './livery';
+import { TRAILER_LOOKS, TRUCK_LOOKS } from './livery';
 import { NIGHT_AMBIENT, NIGHT_TINT, PEAK_HEADROOM } from './light-rig';
 import { lookFor } from './look';
 import { KEYS } from './palette';
@@ -205,7 +205,14 @@ describe('lamp light levels', () => {
     },
   );
 
-  it.each(TRAILER_IDS)(
+  // a low-loader's ramps carry no lamps
+  const lowLoader = (id: TrailerId): boolean => TRAILER_LOOKS[id].kind === 'low-loader';
+
+  it.each(TRAILER_IDS.filter(lowLoader))('gives the %s trailer no work light', (id) => {
+    expect(trailerLampLight(trailerById(id)).work).toBeUndefined();
+  });
+
+  it.each(TRAILER_IDS.filter((id) => !lowLoader(id)))(
     'stands the %s trailer work light above its reversing lamps, lighting as far back as they do',
     (id) => {
       const spec = trailerById(id);
