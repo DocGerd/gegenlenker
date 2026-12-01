@@ -18,7 +18,7 @@ import manUrl from './assets/man-le-18-280-interior.glb?url';
 import gkwUrl from './assets/man-tgm-18-290-gkw-interior.glb?url';
 import mzgwUrl from './assets/man-tgm-18-290-mzgw-interior.glb?url';
 import { SLOT_ATTRIBUTE } from './lamp-lens';
-import { surfaceIndex } from './interior/interior-style';
+import { type InteriorSurface, SURFACES, surfaceIndex } from './interior/interior-style';
 import { anchorsOf } from './interior/kernel';
 import { type InteriorMeshName, wheelPivot } from './interior-dims';
 import {
@@ -27,7 +27,9 @@ import {
   InteriorLambertMaterial,
   InteriorNodeMaterial,
   type InteriorVerdict,
+  OCCLUSION_ATTRIBUTE,
   SURFACE_ATTRIBUTE,
+  takesOcclusion,
 } from './interior-material';
 import type { Look } from './look';
 import { INTERIOR_LAYER, type CockpitInterior } from './seams';
@@ -118,9 +120,14 @@ const rangesOf = new WeakMap<BufferGeometry, readonly InteriorPartRange[]>();
 function subset(baked: BufferGeometry, keep: (centroid: Vector3) => boolean): BufferGeometry {
   const index = baked.getIndex();
   if (index === null) throw new Error('a baked interior part has an index');
-  const names = ['position', 'normal', 'color', SLOT_ATTRIBUTE, SURFACE_ATTRIBUTE].filter((n) =>
-    baked.hasAttribute(n),
-  );
+  const names = [
+    'position',
+    'normal',
+    'color',
+    SLOT_ATTRIBUTE,
+    SURFACE_ATTRIBUTE,
+    OCCLUSION_ATTRIBUTE,
+  ].filter((n) => baked.hasAttribute(n));
   const sizes = names.map((n) => baked.getAttribute(n).itemSize);
   const remap = new Map<number, number>();
   const picked: number[] = [];
@@ -161,17 +168,36 @@ function surfacesOf(geometry: BufferGeometry): Float32Array {
   );
 }
 
-/** `bakeGeometry` with the parts' surfaces, which it does not carry, in its vertex order. */
-function bakeWithSurfaces(parts: readonly BakePart[]): BufferGeometry {
+/** The glb's per-corner ambient occlusion (`_AO`, which three lowercases); the wheel has none. */
+const GLB_OCCLUSION = '_ao';
+
+/** Each vertex's ambient occlusion: its own attribute, else the glb's, open without one and on glowing surfaces. */
+function occlusionOf(geometry: BufferGeometry, surfaces: Float32Array): Float32Array {
+  if (geometry.hasAttribute(OCCLUSION_ATTRIBUTE)) {
+    return Float32Array.from(geometry.getAttribute(OCCLUSION_ATTRIBUTE).array);
+  }
+  const baked = geometry.hasAttribute(GLB_OCCLUSION) ? geometry.getAttribute(GLB_OCCLUSION) : null;
+  return Float32Array.from(surfaces, (surface, i) =>
+    baked !== null && takesOcclusion(SURFACES[surface] as InteriorSurface) ? baked.getX(i) : 1,
+  );
+}
+
+/** `bakeGeometry` with the parts' surfaces and occlusion, which it does not carry, in its vertex order. */
+function bakeWithFinish(parts: readonly BakePart[]): BufferGeometry {
   const baked = bakeGeometry(parts);
-  const surfaces = new Float32Array(baked.getAttribute('position').count);
+  const count = baked.getAttribute('position').count;
+  const surfaces = new Float32Array(count);
+  const occlusion = new Float32Array(count);
   let at = 0;
   for (const { geometry } of parts) {
     const own = surfacesOf(geometry);
     surfaces.set(own, at);
+    occlusion.set(occlusionOf(geometry, own), at);
     at += own.length;
   }
-  return baked.setAttribute(SURFACE_ATTRIBUTE, new Float32BufferAttribute(surfaces, 1));
+  return baked
+    .setAttribute(SURFACE_ATTRIBUTE, new Float32BufferAttribute(surfaces, 1))
+    .setAttribute(OCCLUSION_ATTRIBUTE, new Float32BufferAttribute(occlusion, 1));
 }
 
 /**
@@ -186,7 +212,7 @@ function mergedGeometry(shell: InteriorShell, pivot: WheelAxis): Merged {
     mesh.updateWorldMatrix(true, false);
     return { geometry: mesh.geometry, matrix: mesh.matrixWorld };
   };
-  const whole = bakeWithSurfaces([placed('wheel')]);
+  const whole = bakeWithFinish([placed('wheel')]);
   const behind = (c: Vector3): number => -c.clone().sub(pivot.centre).dot(pivot.axis);
   const wheel = subset(whole, (c) => behind(c) <= STILL_BEHIND);
   const still = subset(whole, (c) => behind(c) > STILL_BEHIND);
@@ -194,7 +220,7 @@ function mergedGeometry(shell: InteriorShell, pivot: WheelAxis): Merged {
     name,
     ...(name === 'wheel' ? { name: 'wheel-column' as const, geometry: still } : placed(name)),
   }));
-  const geometry = bakeWithSurfaces(parts);
+  const geometry = bakeWithFinish(parts);
   const ranges: InteriorPartRange[] = [];
   let vertexStart = 0;
   let indexStart = 0;
@@ -241,6 +267,7 @@ export function interiorParts(mesh: Mesh): Mesh[] {
         .setAttribute('normal', slice('normal', 3))
         .setAttribute('color', slice('color', 3))
         .setAttribute(SURFACE_ATTRIBUTE, slice(SURFACE_ATTRIBUTE, 1))
+        .setAttribute(OCCLUSION_ATTRIBUTE, slice(OCCLUSION_ATTRIBUTE, 1))
         .setIndex(new Uint32BufferAttribute(own, 1));
     });
     views.set(geometry, geometries);

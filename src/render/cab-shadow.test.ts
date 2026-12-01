@@ -2,11 +2,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type BufferGeometry, type Mesh, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import type { TruckSpec } from '../contracts/vehicle';
 import { trucks } from '../vehicles/registry';
 import { type CabOpenings, cabOpenings, cabShadowCaster, CORNER, ROOF } from './cab-shadow';
 import { cabShellParams, RELIEF } from './cab-dims';
 import { parseMeshes } from './glb-shells';
-import { interiorShellFrom } from './interior-glb';
+import { interiorShellParams } from './interior-dims';
 import { perspectiveSunDirection } from './light-rig';
 
 type Triangle = readonly [Vector3, Vector3, Vector3];
@@ -74,9 +75,22 @@ const bytesOf = (file: string): ArrayBuffer => {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
 };
 
-const interiorOf = async (id: string) => {
-  return interiorShellFrom(await parseMeshes(bytesOf(`${id}-interior`)));
-};
+/** The interior's source faces in three space, as the glb draws them before it cuts them for its occlusion. */
+const interiorOf = (spec: TruckSpec): Triangle[] =>
+  Object.values(interiorShellParams(spec).meshes).flatMap((solids) =>
+    solids.flatMap(({ verts, faces }) => {
+      const points = verts.map(([x, y, z]) => new Vector3(x, z, -y));
+      return faces.flatMap((face) =>
+        face
+          .slice(1, -1)
+          .map((v, k): Triangle => [
+            points[face[0] as number] as Vector3,
+            points[v] as Vector3,
+            points[face[k + 2] as number] as Vector3,
+          ]),
+      );
+    }),
+  );
 
 describe.each(trucks)('the cab shadow caster of $id', (spec) => {
   it('shades the sun-facing interior under the roof and leaves the glass openings lit', async () => {
@@ -93,11 +107,7 @@ describe.each(trucks)('the cab shadow caster of $id', (spec) => {
       ...triangles(cabShadowCaster(spec)),
       ...triangles(skin.geometry, skin).filter(inEnvelope),
     ];
-    const parts = Object.values(await interiorOf(spec.id));
-    const facing = parts.flatMap((mesh) => {
-      mesh.updateWorldMatrix(true, false);
-      return triangles(mesh.geometry, mesh);
-    });
+    const facing = interiorOf(spec);
     const sunWorld = perspectiveSunDirection();
     let covered = 0;
     let shadowedCovered = 0;

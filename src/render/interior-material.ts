@@ -44,13 +44,16 @@ import { VehicleLightingModel } from './vehicle-pbr';
  * lights. Each vertex carries its part's surface (`SURFACE_ATTRIBUTE`, from the glb's colour alpha): the
  * surface picks the grain, roughness, metalness, specular share and night glow. The grain (`interiorGrain`)
  * is noise in the mesh's own frame, so it rides with the cab and the turning wheel and needs no UVs or
- * samplers; without it the program has no noise at all. Unlike the
+ * samplers; without it the program has no noise at all. The baked ambient occlusion
+ * (`OCCLUSION_ATTRIBUTE`) darkens the albedo only, never the glow. Unlike the
  * vehicle shell's, the PBR material has no glass role: the dash is anthracite, which the shell reads as a
  * mirror. The sky map goes on the material, never on `scene.environment`.
  */
 
 /** The per-vertex surface index into `SURFACES`, which `interior-glb.ts` decodes from the glb. */
 export const SURFACE_ATTRIBUTE = 'interiorSurface';
+/** The per-vertex ambient occlusion, 1 where open, which `interior-glb.ts` takes from the glb's `_AO`. */
+export const OCCLUSION_ATTRIBUTE = 'interiorOcclusion';
 
 type Finish = {
   /** Share of its hue the surface keeps. */
@@ -116,6 +119,9 @@ const FINISH: Readonly<Record<InteriorSurface, Finish>> = {
   },
 };
 
+/** Whether the baked occlusion may darken `surface`: never one that glows, so it reads alike day and night. */
+export const takesOcclusion = (surface: InteriorSurface): boolean => FINISH[surface].glow === 0;
+
 /** Per metre: the fine grain of moulded plastic and weave, and the broad mottle of a worn cab. */
 const GRAIN_FREQUENCY = 140;
 const MOTTLE_FREQUENCY = 9;
@@ -151,7 +157,7 @@ function finishNodes(grained: boolean, mottled: boolean) {
     shade = shade.add(mx_noise_float(positionLocal.mul(MOTTLE_FREQUENCY)).mul(per('mottle')));
   }
   return {
-    albedo: rgb.mul(shade),
+    albedo: rgb.mul(shade).mul(attribute<'float'>(OCCLUSION_ATTRIBUTE, 'float')),
     roughness:
       grain === null ? per('roughness') : per('roughness').add(grain.mul(ROUGHNESS_VARIATION)),
     metalness: per('metalness'),
@@ -238,6 +244,10 @@ async function buildInteriorShader(
   const geometry = new BoxGeometry();
   geometry.setAttribute('color', new Float32BufferAttribute(new Float32Array(24 * 3), 3));
   geometry.setAttribute(SURFACE_ATTRIBUTE, new Float32BufferAttribute(new Float32Array(24), 1));
+  geometry.setAttribute(
+    OCCLUSION_ATTRIBUTE,
+    new Float32BufferAttribute(new Float32Array(24).fill(1), 1),
+  );
   const mesh = new Mesh(geometry, material);
   const sun = new DirectionalLight();
   const scene = new Scene();
