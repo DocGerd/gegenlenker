@@ -99,17 +99,22 @@ export function predictCombination(
   const left: Vec2[] = [];
   const right: Vec2[] = [];
   const record = (q: KinematicState): void => {
-    const body = footprints(q).find((b) => b.body === leadBody)?.obb;
+    const boxes = footprints(q)
+      .filter((b) => b.body === leadBody)
+      .map((b) => b.obb);
+    const body = boxes[0];
     if (body === undefined) throw new Error(`no ${leadBody} footprint`);
     const [ux, uy] = [Math.cos(body.heading), Math.sin(body.heading)];
     const end = direction * body.halfLength;
+    // at the body's end, but as wide as its widest box: a housing's mudguards stick out past its corners
+    const halfWidth = Math.max(...boxes.map((b) => b.halfWidth));
     for (const [line, side] of [
       [left, 1],
       [right, -1],
     ] as const) {
       line.push({
-        x: body.cx + end * ux - side * body.halfWidth * uy,
-        y: body.cy + end * uy + side * body.halfWidth * ux,
+        x: body.cx + end * ux - side * halfWidth * uy,
+        y: body.cy + end * uy + side * halfWidth * ux,
       });
     }
   };

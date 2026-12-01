@@ -702,9 +702,8 @@ describe('simulation', () => {
                     y: from.truck.y + p.truckFront * Math.sin(from.truck.heading),
                   };
             expect(dist2(mid, centre)).toBeLessThan(1e-9);
-            // a housing between its wheels: its rear end is the housing's
-            const rear = p.trailerHousing?.width ?? p.trailerWidth;
-            expect(dist2(left, right)).toBeCloseTo(gear === 'R' ? rear : p.truckWidth, 9);
+            // the overall width, also behind a housing narrower than its mudguards
+            expect(dist2(left, right)).toBeCloseTo(gear === 'R' ? p.trailerWidth : p.truckWidth, 9);
           }
         }
       }
