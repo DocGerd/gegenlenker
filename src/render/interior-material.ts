@@ -10,12 +10,23 @@ import {
   SpotLight,
   type Texture,
 } from 'three';
-import { float, vertexColor } from 'three/tsl';
+import {
+  abs,
+  attribute,
+  float,
+  mx_noise_float,
+  positionLocal,
+  step,
+  uniform,
+  vertexColor,
+} from 'three/tsl';
 import {
   MeshLambertNodeMaterial,
   MeshStandardNodeMaterial,
+  type Node,
   type WebGPURenderer,
 } from 'three/webgpu';
+import type { LightingMode } from '../contracts/render';
 import { GRADE, GRADE_SHADER_MARKER, gradeDisabled, setGraded } from './grade';
 import {
   buildSerially,
@@ -25,32 +36,147 @@ import {
   type Compiled,
 } from './shader-check';
 import { gpuLost } from './seams';
+import { type InteriorSurface, SURFACES } from './interior/interior-style';
 import { VehicleLightingModel } from './vehicle-pbr';
 
 /*
  * The cab interior's lit materials (#159, #692): High's PBR one, and Balanced's Lambert one under the legacy
- * lights. Unlike the vehicle shell's, the PBR one has no glass role: the dash is anthracite, which the shell
- * reads as a mirror. A satin plastic keeps the highlights faint, so the dash neither glares in the windscreen
- * nor washes out. The sky map goes on the material, never on `scene.environment`.
+ * lights. Each vertex carries its part's surface (`SURFACE_ATTRIBUTE`, from the glb's colour alpha): the
+ * surface picks the grain, roughness, metalness, specular share and night glow. The grain (`interiorGrain`)
+ * is noise in the mesh's own frame, so it rides with the cab and the turning wheel and needs no UVs or
+ * samplers; without it the program has no noise at all. Unlike the
+ * vehicle shell's, the PBR material has no glass role: the dash is anthracite, which the shell reads as a
+ * mirror. The sky map goes on the material, never on `scene.environment`.
  */
 
-const ROUGHNESS = 0.75;
-/** Share of the reflections and sun highlight the plastic keeps. */
-const SPECULAR = 0.2;
+/** The per-vertex surface index into `SURFACES`, which `interior-glb.ts` decodes from the glb. */
+export const SURFACE_ATTRIBUTE = 'interiorSurface';
+
+type Finish = {
+  /** Share of its hue the surface keeps. */
+  readonly tone: number;
+  /** Albedo variation of the fine grain and the broad mottle, as shares of the hue. */
+  readonly grain: number;
+  readonly mottle: number;
+  readonly roughness: number;
+  readonly metalness: number;
+  /** Share of the reflections and sun highlight the surface keeps. */
+  readonly specular: number;
+  /** Share of its hue the surface emits at night. */
+  readonly glow: number;
+};
+
+const FINISH: Readonly<Record<InteriorSurface, Finish>> = {
+  plastic: {
+    tone: 1,
+    grain: 0.12,
+    mottle: 0.12,
+    roughness: 0.75,
+    metalness: 0,
+    specular: 0.2,
+    glow: 0,
+  },
+  fabric: {
+    tone: 1,
+    grain: 0.2,
+    mottle: 0.12,
+    roughness: 0.95,
+    metalness: 0,
+    specular: 0.04,
+    glow: 0,
+  },
+  grip: {
+    tone: 0.75,
+    grain: 0.05,
+    mottle: 0.05,
+    roughness: 0.5,
+    metalness: 0,
+    specular: 0.35,
+    glow: 0,
+  },
+  rubber: {
+    tone: 1,
+    grain: 0.22,
+    mottle: 0.14,
+    roughness: 0.9,
+    metalness: 0,
+    specular: 0.08,
+    glow: 0,
+  },
+  metal: { tone: 1, grain: 0, mottle: 0.06, roughness: 0.35, metalness: 0.6, specular: 1, glow: 0 },
+  glow: { tone: 1, grain: 0, mottle: 0, roughness: 0.4, metalness: 0, specular: 0.5, glow: 1 },
+  telltale: {
+    tone: 1,
+    grain: 0,
+    mottle: 0,
+    roughness: 0.4,
+    metalness: 0,
+    specular: 0.5,
+    glow: 0.35,
+  },
+};
+
+/** Per metre: the fine grain of moulded plastic and weave, and the broad mottle of a worn cab. */
+const GRAIN_FREQUENCY = 140;
+const MOTTLE_FREQUENCY = 9;
+const ROUGHNESS_VARIATION = 0.12;
+
+/** Share of its hue a glowing surface emits at night. */
+export const NIGHT_GLOW = 0.6;
+
+/** The glow the interior materials take in `mode`: a uniform, so day and night share one program. */
+export const glowFor = (mode: LightingMode): number => (mode === 'night' ? NIGHT_GLOW : 0);
 
 /** Named in the generated shader, so a shader error can be traced to this material. */
 export const INTERIOR_SHADER_MARKER = 'interiorLit';
+/** Named in the generated shader of a grained program only. */
+export const INTERIOR_GRAIN_MARKER = 'interiorGrain';
 
-/** What a Lambert interior on Balanced adds: the instrument backlight over the vertex colour, lit by the legacy rig by day and the night ambient after dark. */
+/** The shading terms of each fragment's surface; noise only where `grained`, the broad mottle only where also `mottled`. */
+function finishNodes(grained: boolean, mottled: boolean) {
+  const surface = attribute<'float'>(SURFACE_ATTRIBUTE, 'float');
+  const masks = SURFACES.map((_, i) => float(1).sub(step(0.5, abs(surface.sub(i)))));
+  const per = (key: keyof Finish): Node<'float'> =>
+    SURFACES.reduce<Node<'float'>>((sum, name, i) => {
+      const value = FINISH[name][key];
+      return value === 0 ? sum : sum.add((masks[i] as Node<'float'>).mul(value));
+    }, float(0));
+  const rgb = vertexColor().rgb;
+  const grain = grained
+    ? mx_noise_float(positionLocal.mul(GRAIN_FREQUENCY)).toVar(INTERIOR_GRAIN_MARKER)
+    : null;
+  let shade = per('tone');
+  if (grain !== null) shade = shade.add(grain.mul(per('grain')));
+  if (grain !== null && mottled) {
+    shade = shade.add(mx_noise_float(positionLocal.mul(MOTTLE_FREQUENCY)).mul(per('mottle')));
+  }
+  return {
+    albedo: rgb.mul(shade),
+    roughness:
+      grain === null ? per('roughness') : per('roughness').add(grain.mul(ROUGHNESS_VARIATION)),
+    metalness: per('metalness'),
+    specular: per('specular'),
+    glow: (strength: Node<'float'>) => rgb.mul(per('glow')).mul(strength),
+  };
+}
+
+/** What a Lambert interior on Balanced adds: the night glow, and the grain where `grained`, over the vertex colour, lit by the legacy rig by day and the night ambient after dark. */
 export class InteriorLambertMaterial extends MeshLambertNodeMaterial {
   static override get type(): string {
     return 'InteriorLambertMaterial';
   }
 
-  constructor() {
+  /** `glowFor` the lighting mode. */
+  readonly glow = uniform(0);
+  readonly grained: boolean;
+
+  constructor(grained: boolean) {
     // the vertex colour is folded into colorNode
     super({ vertexColors: false });
-    this.colorNode = vertexColor().rgb.mul(GRADE.interiorLight).toVar(INTERIOR_SHADER_MARKER);
+    this.grained = grained;
+    const finish = finishNodes(grained, false);
+    this.colorNode = finish.albedo.mul(GRADE.interiorLight).toVar(INTERIOR_SHADER_MARKER);
+    this.emissiveNode = finish.glow(this.glow);
   }
 }
 
@@ -59,19 +185,30 @@ export class InteriorNodeMaterial extends MeshStandardNodeMaterial {
     return 'InteriorNodeMaterial';
   }
 
-  constructor(envMap: Texture | null = null) {
+  /** `glowFor` the lighting mode. */
+  readonly glow = uniform(0);
+  readonly grained: boolean;
+  private readonly specularShare: Node<'float'>;
+
+  constructor(grained: boolean, envMap: Texture | null = null) {
     // the vertex colour is folded into colorNode
-    super({ vertexColors: false, roughness: ROUGHNESS, metalness: 0, envMap });
-    this.colorNode = vertexColor().rgb.mul(GRADE.interiorLight).toVar(INTERIOR_SHADER_MARKER);
+    super({ vertexColors: false, envMap });
+    this.grained = grained;
+    const finish = finishNodes(grained, true);
+    this.colorNode = finish.albedo.mul(GRADE.interiorLight).toVar(INTERIOR_SHADER_MARKER);
+    this.roughnessNode = finish.roughness;
+    this.metalnessNode = finish.metalness;
+    this.specularShare = finish.specular;
+    this.emissiveNode = finish.glow(this.glow);
   }
 
   override setupLightingModel(): VehicleLightingModel {
-    return new VehicleLightingModel(float(SPECULAR));
+    return new VehicleLightingModel(this.specularShare);
   }
 }
 
 /**
- * Builds the interior material on `gpu` the way the cockpit draws it: on High with `envMap`, graded
+ * Builds the interior material on `gpu` the way the cockpit draws it, `grained` or not: on High with `envMap`, graded
  * unless the grade is off, as a shadow receiver under a casting sun and a light probe; on Balanced
  * (`envMap` null) as the Lambert material under the legacy sun and hemisphere, a lamp's spot and the night probe.
  * Resolves whether it compiled. three swaps a material whose node graph throws for a plain one and
@@ -80,8 +217,9 @@ export class InteriorNodeMaterial extends MeshStandardNodeMaterial {
 export async function interiorShaderCompiles(
   gpu: WebGPURenderer,
   envMap: Texture | null,
+  grained: boolean,
 ): Promise<boolean> {
-  const built = await buildSerially(gpu, () => buildInteriorShader(gpu, envMap));
+  const built = await buildSerially(gpu, () => buildInteriorShader(gpu, envMap, grained));
   return built !== null && (await wgslAccepted(gpu, built, 'Interior shader'));
 }
 
@@ -89,13 +227,17 @@ export async function interiorShaderCompiles(
 async function buildInteriorShader(
   gpu: WebGPURenderer,
   envMap: Texture | null,
+  grained: boolean,
 ): Promise<Compiled | null> {
   const material =
-    envMap === null ? new InteriorLambertMaterial() : new InteriorNodeMaterial(envMap);
+    envMap === null
+      ? new InteriorLambertMaterial(grained)
+      : new InteriorNodeMaterial(grained, envMap);
   const graded = envMap !== null && !gradeDisabled();
   if (envMap !== null) setGraded(material, graded);
   const geometry = new BoxGeometry();
   geometry.setAttribute('color', new Float32BufferAttribute(new Float32Array(24 * 3), 3));
+  geometry.setAttribute(SURFACE_ATTRIBUTE, new Float32BufferAttribute(new Float32Array(24), 1));
   const mesh = new Mesh(geometry, material);
   const sun = new DirectionalLight();
   const scene = new Scene();
@@ -166,18 +308,22 @@ export interface InteriorCheck {
   /** The renderer the checks run on; a different one drops every verdict. */
   attach(gpu: WebGPURenderer): void;
   /**
-   * `ok` once a map of `map`'s program built the interior shader, `failed` if it did not, `pending`
-   * while it is checked or without a renderer; no map asks for Balanced's Lambert program. The first
-   * ask for a program starts its check.
+   * `ok` once a map of `map`'s program, `grained` or not, built the interior shader, `failed` if it did
+   * not, `pending` while it is checked or without a renderer; no map asks for Balanced's Lambert
+   * program. The first ask for a program starts its check.
    */
-  verdict(map: Texture | null): InteriorVerdict;
+  verdict(map: Texture | null, grained: boolean): InteriorVerdict;
   /** `listener` runs when a verdict is settled; returns the unsubscribe. */
   onChange(listener: () => void): () => void;
   dispose(): void;
 }
 
 export function createInteriorCheck(
-  compiles: (gpu: WebGPURenderer, map: Texture | null) => Promise<boolean> = interiorShaderCompiles,
+  compiles: (
+    gpu: WebGPURenderer,
+    map: Texture | null,
+    grained: boolean,
+  ) => Promise<boolean> = interiorShaderCompiles,
   keyOf: (map: Texture | null) => string = programKey,
 ): InteriorCheck {
   let renderer: WebGPURenderer | null = null;
@@ -199,14 +345,14 @@ export function createInteriorCheck(
       renderer = gpu;
       verdicts = new Map();
     },
-    verdict(map) {
+    verdict(map, grained) {
       const gpu = renderer;
       if (gpu === null) return 'pending';
-      const key = keyOf(map);
+      const key = `${keyOf(map)}/${grained ? 'grained' : 'plain'}`;
       const known = verdicts.get(key);
       if (known !== undefined) return known;
       verdicts.set(key, 'pending');
-      compiles(gpu, map).then(
+      compiles(gpu, map, grained).then(
         (ok) => settle(gpu, key, ok),
         (error: unknown) => {
           console.warn('Interior shader failed', error);

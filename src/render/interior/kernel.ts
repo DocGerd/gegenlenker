@@ -2,6 +2,7 @@ import type { TruckSpec } from '../../contracts/vehicle';
 import { truckAnchors } from '../../vehicles/anchors';
 import { CAB_HEIGHT, cabShellParams, FRAME_TOP, round } from '../cab-dims';
 import type { RealismHueKey } from '../realism-hues';
+import type { InteriorSurface } from './interior-style';
 
 // No `three` import: scripts/glb-params.mjs loads these modules under plain Node.
 
@@ -24,6 +25,8 @@ export type Solid = {
   readonly faces: readonly (readonly number[])[];
   /** One unit normal per vertex for a round surface; flat shading where absent. */
   readonly normals?: readonly Vec3[];
+  /** How it shades; by its hue where absent (`surfaceOfHue`). */
+  readonly surface?: InteriorSurface;
 };
 /** `header` holds the shade band, headliner and visor, and `pillars` both A-pillars. */
 export type InteriorMeshName = 'interior' | 'wheel' | 'header' | 'pillars';
@@ -124,6 +127,9 @@ export function solid(
 ): Solid {
   return { hue, verts: verts.map(rounded), faces };
 }
+
+/** `part` shading as `surface`, whatever its hue stands for. */
+export const finish = (surface: InteriorSurface, part: Solid): Solid => ({ ...part, surface });
 
 export const unit = (v: Vec3): Vec3 => mul(v, 1 / Math.hypot(...v));
 /** Normals go into the params at 4 decimals: zero or at least 1e-4, as the glb build requires. */

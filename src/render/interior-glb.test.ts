@@ -40,7 +40,10 @@ import {
   InteriorLambertMaterial,
   InteriorNodeMaterial,
   type InteriorVerdict,
+  NIGHT_GLOW,
+  SURFACE_ATTRIBUTE,
 } from './interior-material';
+import { SURFACES } from './interior/interior-style';
 import { QUALITY_FLAGS } from './quality';
 import { INTERIOR_LAYER } from './seams';
 import { computeViewports } from './viewports';
@@ -418,14 +421,33 @@ describe.each(trucks)('lit interior of $id', (spec) => {
     expect(interior.meshes.every((m) => !m.receiveShadow)).toBe(true);
   });
 
+  it('builds the grain into the program only where the preset grains, and rebuilds when that changes', async () => {
+    const interior = createGlbInterior(spec);
+    interior.attach(await glb(spec.id));
+    const grainOf = (flags: typeof QUALITY_FLAGS.high): boolean => {
+      interior.setLook(day(flags));
+      const { material } = interior;
+      if (!(
+        material instanceof InteriorNodeMaterial || material instanceof InteriorLambertMaterial
+      )) {
+        throw new Error('not a lit interior material');
+      }
+      expect(interior.meshes.every((m) => m.material === material)).toBe(true);
+      return material.grained;
+    };
+    expect(grainOf(QUALITY_FLAGS.high)).toBe(true);
+    expect(grainOf({ ...QUALITY_FLAGS.high, interiorGrain: false })).toBe(false);
+    expect(grainOf(QUALITY_FLAGS.balanced)).toBe(false);
+    expect(grainOf({ ...QUALITY_FLAGS.balanced, interiorGrain: true })).toBe(true);
+  });
+
   it('multiplies the unlit interior, glb and flat overlay, by the backlit night ambient and by 1 by day', async () => {
     const dim = NIGHT_TINT.map((t) => t * NIGHT_AMBIENT * INTERIOR_BACKLIGHT);
     const flatColour = (i: { flat: { object: Group } }): number[] => {
       const colours = new Set<string>();
       i.flat.object.traverse((o) => {
         const m = (o as { material?: unknown }).material;
-        // the lip glows in its own colours, whatever the interior's multiplier
-        if (m instanceof MeshBasicMaterial && o.name !== 'binnacle-lip') {
+        if (m instanceof MeshBasicMaterial) {
           colours.add(m.color.toArray().join());
         }
       });
@@ -618,45 +640,62 @@ describe('the interior check', () => {
     const compiles = vi.fn(() => Promise.resolve(true));
     const check = createInteriorCheck(compiles);
     const a = map();
-    expect(check.verdict(a)).toBe('pending');
+    expect(check.verdict(a, true)).toBe('pending');
     expect(compiles).not.toHaveBeenCalled();
     const first = gpu();
     check.attach(first);
     const changed = vi.fn();
     check.onChange(changed);
-    expect(check.verdict(a)).toBe('pending');
-    expect(check.verdict(a)).toBe('pending');
+    expect(check.verdict(a, true)).toBe('pending');
+    expect(check.verdict(a, true)).toBe('pending');
     await settled();
     expect(compiles).toHaveBeenCalledTimes(1);
-    expect(compiles).toHaveBeenCalledWith(first, a);
-    expect(check.verdict(a)).toBe('ok');
+    expect(compiles).toHaveBeenCalledWith(first, a, true);
+    expect(check.verdict(a, true)).toBe('ok');
     expect(changed).toHaveBeenCalledOnce();
     // another map of the same program needs no check: the HDRI sky replacing the analytic one
-    expect(check.verdict(map())).toBe('ok');
+    expect(check.verdict(map(), true)).toBe('ok');
     expect(compiles).toHaveBeenCalledTimes(1);
-    expect(check.verdict(map(2))).toBe('pending');
+    expect(check.verdict(map(2), true)).toBe('pending');
     expect(compiles).toHaveBeenCalledTimes(2);
   });
 
   it('fails a map whose shader did not build or threw, and drops every verdict with a new renderer', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const compiles = vi
-      .fn<(g: WebGPURenderer, m: Texture | null) => Promise<boolean>>()
+      .fn<(g: WebGPURenderer, m: Texture | null, grained: boolean) => Promise<boolean>>()
       .mockResolvedValueOnce(false)
       .mockRejectedValueOnce(new Error('node graph'))
       .mockResolvedValue(true);
     const check = createInteriorCheck(compiles);
     check.attach(gpu());
     const [a, b] = [map(1), map(2)];
-    check.verdict(a);
-    check.verdict(b);
+    check.verdict(a, true);
+    check.verdict(b, true);
     await settled();
-    expect([check.verdict(a), check.verdict(b)]).toEqual(['failed', 'failed']);
+    expect([check.verdict(a, true), check.verdict(b, true)]).toEqual(['failed', 'failed']);
     check.attach(gpu());
-    expect(check.verdict(a)).toBe('pending');
+    expect(check.verdict(a, true)).toBe('pending');
     await settled();
-    expect(check.verdict(a)).toBe('ok');
+    expect(check.verdict(a, true)).toBe('ok');
     warn.mockRestore();
+  });
+
+  it('checks the grained and the plain program of one map apart', async () => {
+    const compiles = vi.fn((_g: WebGPURenderer, _m: Texture | null, grained: boolean) =>
+      Promise.resolve(!grained),
+    );
+    const check = createInteriorCheck(compiles);
+    check.attach(gpu());
+    for (const m of [map(), null]) {
+      check.verdict(m, true);
+      check.verdict(m, false);
+    }
+    await settled();
+    expect(compiles).toHaveBeenCalledTimes(4);
+    for (const m of [map(), null]) {
+      expect([check.verdict(m, true), check.verdict(m, false)]).toEqual(['failed', 'ok']);
+    }
   });
 
   it('ignores a verdict that arrives for a renderer that has been replaced', async () => {
@@ -665,10 +704,61 @@ describe('the interior check', () => {
     const check = createInteriorCheck(compiles);
     check.attach(gpu());
     const a = map();
-    check.verdict(a);
+    check.verdict(a, true);
     check.attach(gpu());
     finish(false);
     await settled();
-    expect(check.verdict(a)).toBe('pending');
+    expect(check.verdict(a, true)).toBe('pending');
+  });
+});
+
+describe.each(trucks)('interior surfaces of $id', (spec) => {
+  it('carries each source solid’s surface into the drawn meshes, triangle for triangle', async () => {
+    const interior = createGlbInterior(spec);
+    interior.attach(await glb(spec.id));
+    const triangles = (counts: number[], surface: number, n: number): void => {
+      counts[surface] = (counts[surface] ?? 0) + n;
+    };
+    const want: number[] = [];
+    for (const solids of Object.values(interiorShellParams(spec).meshes)) {
+      for (const { faces, surface } of solids) {
+        const n = faces.reduce((sum, face) => sum + face.length - 2, 0);
+        triangles(want, SURFACES.indexOf(surface ?? 'plastic'), n);
+      }
+    }
+    const got: number[] = [];
+    for (const mesh of interior.meshes) {
+      const index = mesh.geometry.getIndex();
+      const surfaces = mesh.geometry.getAttribute(SURFACE_ATTRIBUTE);
+      if (index === null) throw new Error('no index');
+      for (let i = 0; i < index.count; i += 3) {
+        const corners = [0, 1, 2].map((k) => surfaces.getX(index.getX(i + k)));
+        expect(new Set(corners).size).toBe(1);
+        triangles(got, corners[0] as number, 1);
+      }
+    }
+    expect(got).toEqual(want);
+    // every surface the params know is in the glb, so none collapses into another
+    expect(want.filter((n) => n > 0)).toHaveLength(SURFACES.length);
+  });
+
+  it('glows at night only, on the lit and the Lambert material alike', async () => {
+    const interior = createGlbInterior(spec);
+    interior.attach(await glb(spec.id));
+    for (const flags of [QUALITY_FLAGS.high, QUALITY_FLAGS.balanced]) {
+      for (const mode of ['day', 'night'] as const) {
+        interior.setLook(lookFor(flags, mode));
+        const { material } = interior;
+        if (!(
+          material instanceof InteriorNodeMaterial || material instanceof InteriorLambertMaterial
+        )) {
+          throw new Error('not a lit interior material');
+        }
+        expect(material.glow.value, `${mode} ${material.type}`).toBe(
+          mode === 'night' ? NIGHT_GLOW : 0,
+        );
+      }
+    }
+    expect(NIGHT_GLOW).toBeGreaterThan(0);
   });
 });

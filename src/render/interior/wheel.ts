@@ -7,6 +7,7 @@ import {
   AXES,
   type Corner,
   cross,
+  finish,
   heightAt,
   mul,
   rad,
@@ -174,7 +175,7 @@ export function wheel(a: Anchors, style: InteriorStyle): Solid[] {
     const t = (2 * Math.PI * i) / 14;
     return [radius - tubeRadius + tubeRadius * Math.cos(t), tubeRadius * Math.sin(t)];
   });
-  const parts: Solid[] = [revolve(style.wheel.rim, pose, rim, segments, true)];
+  const parts: Solid[] = [finish('grip', revolve(style.wheel.rim, pose, rim, segments, true))];
   for (const angle of [rad(188), rad(-8), rad(-90)]) {
     parts.push(spoke(style.wheel.spoke, f, angle));
   }

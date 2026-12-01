@@ -4,11 +4,13 @@ import { QUALITY_FLAGS } from './quality';
 
 /**
  * Flags that publish no marker: the haze is in place as soon as the grade is, the grade check
- * compiles the shadow receivers, and the reflection check compiles the weathering.
+ * compiles the shadow receivers, the reflection check compiles the weathering, and the interior
+ * check the grain.
  */
 const SYNC_FLAGS: readonly BooleanFlag[] = [
   'aerialPerspective',
   'vehicleWeathering',
+  'interiorGrain',
   'sunShadow',
   'lampShadow',
   'yardShadow',

@@ -17,7 +17,13 @@ import {
   WHEEL,
   wheelPivot,
 } from './interior-dims';
-import { interiorStyle } from './interior/interior-style';
+import {
+  ALPHA_STEP,
+  interiorStyle,
+  SURFACES,
+  surfaceAlpha,
+  surfaceIndex,
+} from './interior/interior-style';
 import { add, anchorsOf, cross, dot, mul, sub } from './interior/kernel';
 
 describe('the camera and cone copies', () => {
@@ -25,6 +31,20 @@ describe('the camera and cone copies', () => {
     expect(VIEW_FOV_DEG).toBe(COCKPIT_FOV);
     expect(VIEW_PITCH_DEG).toBeCloseTo(-MathUtils.radToDeg(COCKPIT_PITCH), 9);
     expect(CLEAR_CONE_HALF_DEG).toBe(CLEAR_CONE_DEG);
+  });
+});
+
+describe('the surface alpha', () => {
+  it('decodes every surface from any byte nearer its own than a neighbour’s', () => {
+    const reach = ALPHA_STEP / 2 - 1;
+    for (const surface of SURFACES) {
+      for (let jitter = -reach; jitter <= reach; jitter++) {
+        const byte = Math.min(255, surfaceAlpha(surface) + jitter);
+        expect(SURFACES[surfaceIndex(byte / 255)], `${surface} ${jitter}`).toBe(surface);
+      }
+    }
+    expect(surfaceAlpha('plastic')).toBe(255);
+    expect(Math.min(...SURFACES.map(surfaceAlpha))).toBeGreaterThan(0);
   });
 });
 
@@ -120,6 +140,32 @@ describe.each(trucks)('interior of $id', (spec) => {
       expect(params.hues).toHaveProperty(key);
     }
     expect(new Set(cluster.lamps).size).toBe(cluster.lamps.length);
+  });
+
+  it('names a surface for every solid and shades each part as what it is made of', () => {
+    const all = Object.values(params.meshes).flat();
+    expect(all.every((part) => part.surface !== undefined)).toBe(true);
+    expect(params.meshes.wheel[0]?.surface).toBe('grip');
+    const { cluster, console: panel } = interiorStyle(spec);
+    const lit = new Set([
+      cluster.mark,
+      cluster.redline,
+      cluster.needle,
+      cluster.display,
+      ...cluster.lamps,
+      panel.glyph,
+      panel.hazard,
+      panel.radioDisplay,
+    ]);
+    const glowing = all.filter((part) => part.surface === 'glow' || part.surface === 'telltale');
+    expect(glowing.length).toBeGreaterThan(0);
+    for (const part of glowing) expect(lit.has(part.hue), part.hue).toBe(true);
+    for (const surface of ['fabric', 'rubber', 'metal'] as const) {
+      expect(
+        all.some((part) => part.surface === surface),
+        surface,
+      ).toBe(true);
+    }
   });
 
   it('turns the wheel about its centre, on an axis normal to the rim that points at the driver', () => {
