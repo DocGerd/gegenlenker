@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ScenePalette } from '../contracts/render';
 import { TRAILER_IDS, TRUCK_IDS } from '../contracts/vehicle';
 import { trailerAnchors, truckAnchors } from '../vehicles/anchors';
-import { trailerById, truckById } from '../vehicles/registry';
+import { truckById, turntableTrailerById } from '../vehicles/registry';
 import { lookFor } from './look';
 import { KEYS } from './palette';
 import { QUALITY_FLAGS } from './quality';
@@ -83,7 +83,7 @@ describe('weather frames', () => {
   });
 
   it.each(TRAILER_IDS)('puts the dolly and trailer of %s on their own axles', (id) => {
-    const spec = trailerById(id);
+    const spec = turntableTrailerById(id);
     const a = trailerAnchors(spec);
     const visual = proceduralTrailer(spec, palette, undefined, env);
     visual.setLook(high);

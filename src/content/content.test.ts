@@ -58,7 +58,7 @@ const via: Partial<Record<ExerciseId, Vec2[]>> = {
   ],
   'reverse-corner': [
     { x: 16.5, y: 21 },
-    { x: 28, y: 18.5 },
+    { x: 28, y: 19.5 },
   ],
   slalom: Array.from({ length: 24 }, (_, i) => {
     const x = 20 + 3 * i;

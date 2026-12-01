@@ -30,6 +30,10 @@ export const TRUCK_LOOKS = {
     cab: { style: 'crew', length: 3 },
     body: { kind: 'box', rearTyres: 'twin' },
   },
+  'man-tgm-18-290-mzgw': {
+    cab: { style: 'crew', length: 3 },
+    body: { kind: 'tarp', rearTyres: 'twin' },
+  },
 } as const satisfies Record<TruckId, TruckLook>;
 
 export type TrailerShellKind = 'low-loader' | 'lafette';

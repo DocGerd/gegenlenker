@@ -1,4 +1,4 @@
-import type { TrailerSpec } from '../contracts/vehicle';
+import type { RigidTrailerSpec, TrailerSpec, TurntableTrailerSpec } from '../contracts/vehicle';
 import { trailerAnchors } from '../vehicles/anchors';
 import {
   CONTOUR_STRIP,
@@ -49,11 +49,8 @@ export const DRAWBAR_SHELL = {
   spring: [0.12, 0.04, 0.008, 4],
 } as const;
 
-/**
- * Dimensions both the procedural trailer and its shell derive from the Params. Body frame: the
- * effective rear axle is the origin. Dolly frame: the turntable centre is the origin.
- */
-export function trailerFrame(spec: TrailerSpec) {
+/** What a body needs whatever its joint. Body frame: the effective rear axle is the origin. */
+export function bodyFrame(spec: TrailerSpec) {
   const a = trailerAnchors(spec);
   const hw = spec.width.value / 2000;
   const track = spec.track.value / 1000;
@@ -66,6 +63,17 @@ export function trailerFrame(spec: TrailerSpec) {
     radius - AXLE_HALF_THICKNESS,
     radius + AXLE_HALF_THICKNESS,
   ];
+  return { a, hw, track, deck, isBox, underside, radius, axleZ };
+}
+
+/**
+ * Dimensions both the procedural turntable trailer and its shell derive from the Params. Dolly
+ * frame: the turntable centre is the origin.
+ */
+export function trailerFrame(spec: TurntableTrailerSpec) {
+  const body = bodyFrame(spec);
+  const { hw, underside } = body;
+  const a = trailerAnchors(spec);
   const plateTop = underside - WHEEL_CLEARANCE;
   const plateBottom = plateTop - PLATE_THICKNESS;
   const plateMid = (plateTop + plateBottom) / 2;
@@ -74,23 +82,43 @@ export function trailerFrame(spec: TrailerSpec) {
     Math.hypot(a.frontX - a.turntable.x, hw) + SWING_MARGIN,
     a.eye.x - SWING_MARGIN,
   );
-  return {
-    a,
-    hw,
-    track,
-    deck,
-    isBox,
-    underside,
-    radius,
-    axleZ,
-    plateTop,
-    plateBottom,
-    plateMid,
-    kink,
-  };
+  return { ...body, a, plateTop, plateBottom, plateMid, kink };
 }
 
 export type TrailerFrame = ReturnType<typeof trailerFrame>;
+
+/** A rigid trailer's A-frame arms reach this far back under the body front. */
+export const A_FRAME_OVERLAP = 0.2;
+
+/**
+ * A rigid trailer's A-frame, in the body frame: two arms hang under the deck front and narrow to the
+ * eye. The drawbar is part of the body, so the eye stands at `a.eye.z` while the trailer is level.
+ */
+export function rigidFrame(spec: RigidTrailerSpec) {
+  const body = bodyFrame(spec);
+  const a = trailerAnchors(spec);
+  return {
+    ...body,
+    a,
+    armSpread: Math.min(DRAWBAR_SPREAD, body.hw - ARM_WIDTH / 2),
+    armStart: a.frontX - A_FRAME_OVERLAP,
+    armZ: body.underside - ARM_HEIGHT / 2,
+  };
+}
+
+export type RigidFrame = ReturnType<typeof rigidFrame>;
+
+/**
+ * The pitch (rad, positive raises the eye) about the effective axle that puts a rigid trailer's eye at
+ * `eyeHeight`; 0 at its level eye height, a render estimate that stays out of the fingerprint. The
+ * eye stays at its reach in the body frame, so off that height it leaves its level reach in plan.
+ */
+export function rigidPitch(f: RigidFrame, eyeHeight: number): number {
+  const reach = Math.hypot(f.a.eye.x, f.a.eye.z - f.radius);
+  const elevation = (z: number): number =>
+    Math.asin(Math.min(1, Math.max(-1, (z - f.radius) / reach)));
+  return elevation(eyeHeight) - elevation(f.a.eye.z);
+}
 
 /**
  * The pitch (rad, positive raises the eye) about the drawbar's hinge (`kink`, `plateMid`, lateral)
@@ -118,7 +146,7 @@ export const LOW_LOADER = {
 
 /** Where the low-loader shell's deck breaks, in the trailer body frame. */
 export function lowLoaderDeck(spec: TrailerSpec) {
-  const { a, deck } = trailerFrame(spec);
+  const { a, deck } = bodyFrame(spec);
   const rearDeck = deck - LOW_LOADER.slopeDrop;
   const lampTop = rearDeck + metres(spec.tailLamp.sill) + metres(spec.tailLamp.height);
   const slopeEnd = a.rearX + LOW_LOADER.carrierDepth + RAMP_THICKNESS; // ramps fold up in between
@@ -154,13 +182,13 @@ export const LAFETTE = {
 } as const;
 
 /** Plan radius about the turntable of the dolly tyres' corners, which sweep as the body turns. */
-export function swingRadius(spec: TrailerSpec): number {
+export function swingRadius(spec: TurntableTrailerSpec): number {
   const f = trailerFrame(spec);
   return Math.hypot(Math.abs(f.a.frontAxle.x) + f.radius, f.track / 2 + TRAILER_WHEEL_WIDTH / 2);
 }
 
 /** Where the lafette's side guard runs: from the rear tyres to clear of the dolly tyres' swing. */
-export function lafetteGuard(spec: TrailerSpec) {
+export function lafetteGuard(spec: TurntableTrailerSpec) {
   const { a, radius } = trailerFrame(spec);
   const start = Math.max(...a.rearAxles.map((axle) => axle.x)) + radius + LAFETTE.startGap;
   const end = Math.min(a.frontX - LAFETTE.endGap, a.turntable.x - swingRadius(spec) - SWING_MARGIN);
@@ -186,7 +214,10 @@ const HUES = {
 } as const;
 
 /** Inputs of `tools/blender/trailer_shell.py`; the first hue is the livery's base colour. */
-export function trailerShellParams(spec: TrailerSpec, look: TrailerLook = TRAILER_LOOKS[spec.id]) {
+export function trailerShellParams(
+  spec: TurntableTrailerSpec,
+  look: TrailerLook = TRAILER_LOOKS[spec.id],
+) {
   const f = trailerFrame(spec);
   const { a } = f;
   return {

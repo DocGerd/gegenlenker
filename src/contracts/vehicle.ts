@@ -5,7 +5,12 @@ export type Param = {
   readonly status: ParamStatus;
   readonly source: string; // URL if sourced, basis if estimated
 };
-export const TRUCK_IDS = ['man-le-18-280', 'arocs-1835-ak', 'man-tgm-18-290-gkw'] as const;
+export const TRUCK_IDS = [
+  'man-le-18-280',
+  'arocs-1835-ak',
+  'man-tgm-18-290-gkw',
+  'man-tgm-18-290-mzgw',
+] as const;
 export const TRAILER_IDS = ['krone-azw-18', 'hueffermann-hpa-24-81-l'] as const;
 export type TruckId = (typeof TRUCK_IDS)[number];
 export type TrailerId = (typeof TRAILER_IDS)[number];
@@ -191,12 +196,22 @@ export type TruckAnchors = {
   readonly frontX: number;
   readonly rearX: number;
 };
-/** eye and frontAxle in the dolly frame; the rest in the trailer body frame. */
-export type TrailerAnchors = {
-  readonly eye: Vec3;
-  readonly frontAxle: Vec3;
-  readonly turntable: Vec3;
+/** Anchors every trailer has, in the trailer body frame (the effective rear axle is the origin). */
+type TrailerBodyAnchors = {
   readonly rearAxles: readonly Vec3[];
   readonly frontX: number;
   readonly rearX: number;
 };
+/** `eye` and `frontAxle` in the dolly frame (the turntable centre is the origin); the rest in the body frame. */
+export type TurntableTrailerAnchors = TrailerBodyAnchors & {
+  readonly joint: 'turntable';
+  readonly eye: Vec3;
+  readonly frontAxle: Vec3;
+  readonly turntable: Vec3;
+};
+/** Everything in the body frame: the drawbar is fixed to the body, so `eye` is a body anchor too. */
+export type RigidTrailerAnchors = TrailerBodyAnchors & {
+  readonly joint: 'rigid';
+  readonly eye: Vec3;
+};
+export type TrailerAnchors = TurntableTrailerAnchors | RigidTrailerAnchors;

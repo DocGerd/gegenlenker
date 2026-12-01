@@ -249,8 +249,8 @@ test(
     const installed = await cached();
     for (const file of files) expect(matching(installed.precache, file), String(file)).toEqual([]);
     // The default preset draws the cockpit interior, so installing downloads it.
-    for (const truck of ['arocs-1835-ak', 'man-le-18-280', 'man-tgm-18-290-gkw']) {
-      const interior = new RegExp(`${truck}-interior-[\\w-]+\\.glb$`);
+    for (const stem of Object.keys(ASSET_REGISTRY).filter((s) => s.endsWith('-interior'))) {
+      const interior = new RegExp(`${stem}-[\\w-]+\\.glb$`);
       expect(matching(installed.precache, interior), String(interior)).toHaveLength(1);
     }
     // Every textured preset needs the transcoder, so installing downloads it.
