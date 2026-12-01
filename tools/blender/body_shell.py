@@ -8,8 +8,7 @@ Run inside Blender with runpy.run_path(<this file>, init_globals={...}):
 
 One vertex-coloured mesh, "body", in the sim body frame (blender_common.py). Livery is colours only: no
 lettering, emblems or maker logos. Kinds: "tipper" (three-way tipper body: low drop sides with
-horizontal profiles, a taller headboard, a tailgate hung from a top hinge bar with a red contour, a
-ladder at a rear corner, on a black subframe over black mudguards; an aluminium box and a tank on the
+horizontal profiles, a taller headboard, a tailgate hung from a top hinge bar with a red contour, on a black subframe over black mudguards; an aluminium box and a tank on the
 chassis), "box" (a closed full-width box body with corner posts, a white side stripe level with the
 cab's, side door seams and recessed rear doors with a red contour, over white half wings; a tank,
 battery box and spare wheel on the chassis) and "tarp" (flatbed with drop sides under a boxy tarpaulin that sags between its bows, a strap
@@ -44,8 +43,6 @@ RIM = 0.06  # every wall carries a raised rim
 PROFILES = (0.14, 0.29)  # horizontal profiles on the drop sides, above the floor
 PROFILE = (0.05, 0.035)  # their height and how far they stand proud
 STRIPE_LINE = (0.03, 0.02)  # thin line and gap at the stripe's foot, as on the cab
-LADDER = (0.3, 0.035, 0.025, 0.6)  # rail spacing, rail section, how far proud, foot above the ground
-RUNG_PITCH = 0.25
 CONTOUR = 0.06  # red rear contour on the tailgate (ECE R48 asks at least 50 mm)
 POST = (0.12, 0.06)  # corner posts: length along the wall, and how far they stand proud
 FLOOR_PLATE = 0.04
@@ -245,32 +242,6 @@ def tipper(p, shape, hues):
             shape.box(side_x, mirror(side, hw, hw + proud), (z0 + z, z0 + z + height), body)
     headboard(p, shape, body)
     tailgate(p, shape, body, black, hues["red"])
-    ladder(p, shape, hues["silver"])
-
-
-def ladder(p, shape, silver):
-    """A ladder hung on the left drop side by the rear post; below the floor it tucks in behind the side
-    marking, which keeps its band."""
-    hw, rear = p["width"] / 2, p["rearX"]
-    spacing, section, proud, foot = LADDER
-    mark = p["marking"]
-    top = p["tipper"]["wallTop"] + RIM
-    x0 = rear + POST[0] + 0.05
-    rails = [(x0, x0 + section), (x0 + spacing - section, x0 + spacing)]
-    outside = (hw + proud, hw + proud + section)
-    tucked = (hw - section - 0.01, hw - 0.01)
-    upper = (mark["zHigh"] + 0.02, top)
-    lower = (foot, mark["zLow"] - 0.02)
-    for x in rails:
-        shape.box(x, outside, upper, silver)
-        shape.box(x, tucked, lower, silver)
-        shape.box(x, (hw, hw + proud), (top - 0.05, top), silver)
-    z = foot + 0.1
-    while z < top - 0.1:
-        y = outside if z > upper[0] else tucked if z < lower[1] - 0.02 else None
-        if y is not None:
-            shape.box((x0 + section, x0 + spacing - section), y, (z, z + 0.03), silver)
-        z += RUNG_PITCH
 
 
 def headboard(p, shape, body):
