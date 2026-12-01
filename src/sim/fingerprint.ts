@@ -6,7 +6,7 @@ import { SIM_CONSTANTS } from './constants';
 
 // Bump when simulation, collision or scoring behaviour changes, so stored runs and replays of old
 // behaviour are dropped. Not for which result is kept as the best (`recordBest`): a run's outcome is unchanged.
-export const SIM_REVISION = 2;
+export const SIM_REVISION = 3;
 
 // Bump when the coupling's catch, funnel, strikes or walk-round steps change behaviour: only runs that
 // couple hash it (`jaw`), so every other stored run is kept.

@@ -130,6 +130,15 @@ describe('createContactQuery', () => {
     });
   });
 
+  it('reports truck against any trailer box as self, not only the first', () => {
+    const query = createContactQuery([]);
+    const guards = box(-2.5, 0, 0.6, 1.25);
+    expect(query([truck(clearTruck), trailer(clearTrailer), trailer(guards)])).toMatchObject({
+      body: 'trailer',
+      obstacleId: 'self',
+    });
+  });
+
   it('ignores the jointed pairs truck–drawbar and drawbar–trailer', () => {
     const query = createContactQuery([]);
     const jointed = box(-4, 0, 1.5, 0.2); // overlaps truck [-3, 3] and trailer [-13, -5]

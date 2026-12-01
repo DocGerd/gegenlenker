@@ -2,6 +2,7 @@ import type { JawCatch } from '../contracts/sim';
 import { DRAWBAR_WIDTH } from '../sim/constants';
 import type {
   RigParams,
+  TrailerHousing,
   TrailerSpec,
   TruckParams,
   TruckSpec,
@@ -33,6 +34,14 @@ export function resolveTruck(truck: TruckSpec): TruckParams {
   };
 }
 
+/** A light-mast housing between its wheels: only the mudguards over the axle group reach the overall width. */
+export function resolveHousing(trailer: TrailerSpec): { trailerHousing?: TrailerHousing } {
+  const { housingWidth, mudguardLength, rearAxleSpacing } = trailer;
+  if (housingWidth === undefined || mudguardLength === undefined) return {};
+  const group = mudguardLength.value + (rearAxleSpacing?.value ?? 0);
+  return { trailerHousing: { width: m(housingWidth.value), guardLength: m(group) } };
+}
+
 export function resolveCombination(truck: TruckSpec, trailer: TrailerSpec): VehicleParams {
   const base = resolveTruck(truck);
   if (trailer.joint === 'rigid') {
@@ -43,6 +52,7 @@ export function resolveCombination(truck: TruckSpec, trailer: TrailerSpec): Vehi
       trailerRearOverhang: m(trailer.rearOverhang.value),
       trailerWidth: m(trailer.width.value),
       couplingLimit: rad(trailer.couplingLimit.value),
+      ...resolveHousing(trailer),
     };
   }
   return {
@@ -54,6 +64,7 @@ export function resolveCombination(truck: TruckSpec, trailer: TrailerSpec): Vehi
     trailerWidth: m(trailer.width.value),
     couplingLimit: rad(trailer.couplingLimit.value),
     turntableLimit: rad(trailer.turntableLimit.value),
+    ...resolveHousing(trailer),
   };
 }
 

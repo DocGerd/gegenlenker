@@ -35,13 +35,13 @@ describe('data fingerprint', () => {
 
   // Changes only with the data or SIM_REVISION; an accidental key reorder in the hashed constants would show here.
   it('is pinned for one combination', () => {
-    expect(base).toBe('a4734945');
+    expect(base).toBe('22dbc24a');
   });
 
   // A coupling run also changes with its catch and COUPLING_REVISION, which no other run hashes.
   it('is pinned for one coupling run', () => {
     expect(resolveRun({ ...ids, layoutId: 'depot', exerciseId: 'coupling' }).fingerprint).toBe(
-      '482aa7df',
+      '9f4647b4',
     );
   });
 
@@ -54,7 +54,7 @@ describe('data fingerprint', () => {
       resolveRun({ ...depot, exerciseId: 'coupling' }).fingerprint,
       resolveRun({ ...depot, exerciseId: 'straight-reverse' }).fingerprint,
       resolveRun({ ...depot, exerciseId: 'coupling-offcentre' }).fingerprint,
-    ]).toEqual(['69aa5405', '37bf16f0', 'dbcd2b04', 'af99e03d']);
+    ]).toEqual(['69a1d2a2', '1d570333', '06090b57', 'b9fbdb6a']);
   });
 
   // the procedure differs from the in-line coupling it repeats only in its start and its required steps

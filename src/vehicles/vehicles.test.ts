@@ -176,6 +176,15 @@ describe('validation', () => {
     expect(validateTrailer(badTrailer)).toEqual([
       'krone-azw-18: rear axle spacing must be set exactly for multi-axle groups',
     ]);
+    // either alone would resolve to the full-width box without a word
+    const { mudguardLength, ...unguarded } = trailerById('avs-dw-50-de-15');
+    if (mudguardLength === undefined) throw new Error('the AVS has mudguards');
+    expect(validateTrailer(unguarded)).toEqual([
+      'avs-dw-50-de-15: mudguard length must be set exactly with a housing width',
+    ]);
+    expect(validateTrailer({ ...krone, mudguardLength })).toEqual([
+      'krone-azw-18: mudguard length must be set exactly with a housing width',
+    ]);
     const tightTrailer = { ...krone, frontOverhang: { ...krone.frontOverhang, value: 2000 } };
     expect(validatePair(man, tightTrailer)).toEqual([
       'man-le-18-280 + krone-azw-18: rear clearance 350 mm is below 500 mm',

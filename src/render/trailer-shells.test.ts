@@ -7,7 +7,7 @@ import type { SimSnapshot } from '../contracts/sim';
 import { TRAILER_IDS, TRUCK_IDS, type TrailerId } from '../contracts/vehicle';
 import { truckAnchors } from '../vehicles/anchors';
 import { trailerById, turntableTrailerById, truckById } from '../vehicles/registry';
-import { resolveCombination } from '../vehicles/resolve';
+import { resolveCombination, resolveHousing } from '../vehicles/resolve';
 import { createSimulation } from '../sim/simulation';
 import { RAIL_HALF_GAP, RAIL_WIDTH } from './body-dims';
 import { FRAME_TOP, RAIL_BOTTOM } from './cab-dims';
@@ -755,14 +755,26 @@ describe.each(RIGID_IDS)('rigid trailer shell of %s', (id) => {
     const v = new Vector3();
     const position = mesh.geometry.getAttribute('position');
     let housing = 0;
+    let guardReach = 0;
     for (let i = 0; i < position.count; i++) {
       v.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
       if (v.y > f.deck) housing = Math.max(housing, Math.abs(v.z));
       if (Math.abs(v.z) <= f.hw + TOLERANCE) continue;
       expect(f.a.rearAxles.some((axle) => Math.abs(v.x - axle.x) <= arch)).toBe(true);
       expect(v.y).toBeLessThanOrEqual(f.radius + arch);
+      guardReach = Math.max(guardReach, Math.abs(v.x));
     }
     expect(housing).toBeCloseTo(f.hw, 2);
+    // the collision footprint: the housing box, and across the axles only the drawn mudguards' length
+    const { trailerHousing } = resolveHousing(spec);
+    if (trailerHousing === undefined) {
+      expect(guardReach).toBe(0);
+    } else {
+      expect(trailerHousing.width / 2).toBeCloseTo(f.hw, 9);
+      expect(guardReach).toBeCloseTo(trailerHousing.guardLength / 2, 1);
+      expect(guardReach).toBeLessThanOrEqual(trailerHousing.guardLength / 2 + TOLERANCE);
+      expect(f.radius).toBeLessThanOrEqual(trailerHousing.guardLength / 2);
+    }
     expect(box.min.y).toBeGreaterThan(0);
     expect(box.max.y).toBeLessThanOrEqual(top + TOLERANCE);
     expect(box.max.y).toBeCloseTo(top, 2);

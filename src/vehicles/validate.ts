@@ -70,6 +70,9 @@ export function validateTrailer(t: TrailerSpec): string[] {
   ) {
     problems.push(`${t.id}: housing width must be a light-mast's and less than its width`);
   }
+  if ((t.mudguardLength !== undefined) !== (t.housingWidth !== undefined)) {
+    problems.push(`${t.id}: mudguard length must be set exactly with a housing width`);
+  }
   if (t.joint === 'rigid') {
     if (
       t.lengthToEye !== undefined &&

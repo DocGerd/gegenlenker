@@ -18,7 +18,7 @@ const along = (from: Vec2, length: number, heading: number): Vec2 => ({
   y: from.y + length * Math.sin(heading),
 });
 
-/** Solo: the truck's footprint only. */
+/** Solo: the truck's footprint only. A housing between its wheels adds a second trailer box across its mudguards. */
 export function bodyFootprints(
   params: RigParams,
   s: Pick<SimSnapshot, 'truck' | 'coupling' | 'dolly' | 'trailer'>,
@@ -36,6 +36,7 @@ export function bodyFootprints(
   );
   if (!hasTrailer(params)) return [truckBox];
   const bodyFront = along(dolly, params.trailerFrontOverhang, trailer.heading);
+  const housing = params.trailerHousing;
   return [
     truckBox,
     // rigid: the A-frame ends at the body front, not at the axle under the body
@@ -49,8 +50,22 @@ export function bodyFootprints(
         bodyFront,
         along(trailer, -params.trailerRearOverhang, trailer.heading),
         trailer.heading,
-        params.trailerWidth,
+        housing?.width ?? params.trailerWidth,
       ),
     ),
+    // after the body, which stays the first trailer box: the mudguards across the effective axle
+    ...(housing === undefined
+      ? []
+      : [
+          footprint(
+            'trailer',
+            span(
+              along(trailer, housing.guardLength / 2, trailer.heading),
+              along(trailer, -housing.guardLength / 2, trailer.heading),
+              trailer.heading,
+              params.trailerWidth,
+            ),
+          ),
+        ]),
   ];
 }
