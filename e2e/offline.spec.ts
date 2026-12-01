@@ -172,7 +172,7 @@ test('zooms and pans the top-down view without disturbing the controls', async (
 });
 
 test(
-  'High graphics caches the ground, sky, yard kit and cockpit interior assets before first use and applies them offline',
+  'High graphics caches the ground, sky and yard kit assets before first use and applies them offline, with the precached cockpit interior',
   {
     tag: HEAVY,
   },
@@ -226,14 +226,10 @@ test(
     );
     expect(drawn.map(String).sort()).toEqual(
       [
-        /arocs-1835-ak-interior-[\w-]+\.glb$/,
         /asphalt-albedo-[\w-]+\.ktx2$/,
         /asphalt-packed-[\w-]+\.ktx2$/,
         /concrete-albedo-[\w-]+\.ktx2$/,
         /concrete-packed-[\w-]+\.ktx2$/,
-        /man-le-18-280-interior-[\w-]+\.glb$/,
-        /man-tgm-18-290-gkw-interior-[\w-]+\.glb$/,
-        /man-tgm-18-290-mzgw-interior-[\w-]+\.glb$/,
         /pavers-albedo-[\w-]+\.ktx2$/,
         /pavers-packed-[\w-]+\.ktx2$/,
         /sky-[\w-]+\.ktx2$/,
@@ -252,6 +248,11 @@ test(
     // Installing does not download them: only High draws them, so the other presets skip the cost.
     const installed = await cached();
     for (const file of files) expect(matching(installed.precache, file), String(file)).toEqual([]);
+    // The default preset draws the cockpit interior, so installing downloads it.
+    for (const stem of Object.keys(ASSET_REGISTRY).filter((s) => s.endsWith('-interior'))) {
+      const interior = new RegExp(`${stem}-[\\w-]+\\.glb$`);
+      expect(matching(installed.precache, interior), String(interior)).toHaveLength(1);
+    }
     // Every textured preset needs the transcoder, so installing downloads it.
     for (const extension of ['js', 'wasm']) {
       const transcoder = new RegExp(`basis_transcoder-[\\w-]+\\.${extension}$`);
@@ -283,7 +284,7 @@ test(
       }, high)
       .toEqual(drawn.map(() => 1));
 
-    // The markers follow the preset: Balanced keeps the ground texture and drops the High-only layers.
+    // The markers follow the preset: Balanced keeps the ground texture and the interior and drops the High-only layers.
     await page.getByRole('button', { name: en.pause }).click();
     await page
       .getByRole('dialog', { name: en.paused })
@@ -298,7 +299,7 @@ test(
     await expect(marker).not.toHaveAttribute('data-vehicle-pbr', /.*/);
     await expect(marker).not.toHaveAttribute('data-sky-hdri', /.*/);
     await expect(marker).not.toHaveAttribute('data-yard-kit', /.*/);
-    await expect(marker).not.toHaveAttribute('data-cockpit-interior', /.*/);
+    await expect(marker).toHaveAttribute('data-cockpit-interior', 'on', high);
     await expect(marker).not.toHaveAttribute('data-perspective-grade', /.*/);
 
     await context.setOffline(true);

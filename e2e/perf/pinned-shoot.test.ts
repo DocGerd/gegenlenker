@@ -74,12 +74,13 @@ describe('readyMarkers', () => {
     'data-perspective-grade': 'on',
   };
 
-  it('waits for the backend alone on Low, plus the shells, ground and coupling on Balanced, plus the High layers on High', () => {
+  it('waits for the backend alone on Low, plus the shells, ground, interior and coupling on Balanced, plus the High layers on High', () => {
     expect(Object.keys(readyMarkers('low'))).toEqual(['data-render-backend']);
     expect(Object.keys(readyMarkers('balanced'))).toEqual([
       'data-render-backend',
       'data-vehicle-shells',
       'data-ground-texture',
+      'data-cockpit-interior',
       'data-coupling',
     ]);
     expect(Object.keys(readyMarkers('high')).sort()).toEqual(Object.keys(all).sort());
@@ -92,6 +93,7 @@ describe('readyMarkers', () => {
     expect(ready('balanced', { ...all, 'data-vehicle-shells': 'a b' })).toBe(false);
     expect(ready('balanced', { ...all, 'data-ground-texture': 'failed' })).toBe(false);
     expect(ready('balanced', { ...all, 'data-coupling': '' })).toBe(false);
+    expect(ready('balanced', { ...all, 'data-cockpit-interior': '' })).toBe(false);
     const soloShells = readyMarkers('balanced', {}, true)['data-vehicle-shells'];
     expect(soloShells?.('a b')).toBe(true);
     expect(soloShells?.('a')).toBe(false);
