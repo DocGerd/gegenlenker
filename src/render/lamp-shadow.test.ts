@@ -22,12 +22,12 @@ import { trailerById, truckById } from '../vehicles/registry';
 import { resolveCombination } from '../vehicles/resolve';
 import { setGradeDisabled } from './grade';
 import {
+  type AnyTrailerShell,
+  parseAnyTrailerShell,
   parseShell,
-  parseTrailerShell,
   type Shell,
   type ShellKind,
   type Shells,
-  type TrailerShell,
 } from './glb-shells';
 import {
   CASTING_LIGHTS,
@@ -297,8 +297,8 @@ const castersOf = (visual: VehicleVisual): Mesh[] => {
 
 const readShell = (id: TruckId, kind: ShellKind): Promise<Shell> =>
   parseShell(glb(`${id}-${kind}`), kind);
-const readTrailer = (id: TrailerId): Promise<TrailerShell> =>
-  parseTrailerShell(glb(`${id}-trailer`));
+const readTrailer = (id: TrailerId): Promise<AnyTrailerShell> =>
+  parseAnyTrailerShell(glb(`${id}-trailer`));
 
 describe('a casting lamp light stands clear of what casts', () => {
   const check = (visual: VehicleVisual, label: string): void => {

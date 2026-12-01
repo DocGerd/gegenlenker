@@ -6,6 +6,7 @@ import type {
   TurntableTrailerSpec,
 } from '../contracts/vehicle';
 import { arocs1835Ak } from './arocs-1835-ak';
+import { avsDw50De15 } from './avs-dw-50-de-15';
 import { hueffermannHpa2481L } from './hueffermann-hpa-24-81-l';
 import { kroneAzw18 } from './krone-azw-18';
 import { manLe18280 } from './man-le-18-280';
@@ -18,7 +19,7 @@ export const trucks: readonly TruckSpec[] = [
   manTgm18290Gkw,
   manTgm18290Mzgw,
 ];
-export const trailers: readonly TrailerSpec[] = [kroneAzw18, hueffermannHpa2481L];
+export const trailers: readonly TrailerSpec[] = [kroneAzw18, hueffermannHpa2481L, avsDw50De15];
 
 export function truckById(id: TruckId): TruckSpec {
   const spec = trucks.find((t) => t.id === id);

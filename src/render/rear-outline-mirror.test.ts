@@ -9,7 +9,7 @@ import { truckAnchors } from '../vehicles/anchors';
 import { trailerById, truckById } from '../vehicles/registry';
 import { resolveCombination } from '../vehicles/resolve';
 import { bodyToThree, placePose } from './coords';
-import { parseShell, parseTrailerShell } from './glb-shells';
+import { parseAnyTrailerShell, parseShell } from './glb-shells';
 import { type Lamp, trailerLamps, truckLamps } from './lamp-layout';
 import { TRAILER_LOOKS } from './livery';
 import { createMirror, mirrorPose } from './mirror';
@@ -125,7 +125,7 @@ function cases(): Case[] {
         pose,
         occluders: async () => [
           await bodyOf(truck),
-          { mesh: (await parseTrailerShell(bytes(`${id}-trailer`))).trailer.mesh, pose },
+          { mesh: (await parseAnyTrailerShell(bytes(`${id}-trailer`))).trailer.mesh, pose },
         ],
       };
     });

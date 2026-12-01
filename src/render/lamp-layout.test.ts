@@ -33,6 +33,8 @@ import {
 type Vehicle = {
   readonly name: string;
   readonly trailer: boolean;
+  /** A turntable trailer, whose dolly carries the foremost side markers. */
+  readonly dolly?: boolean;
   readonly halfWidth: number;
   readonly front: number;
   readonly rear: number;
@@ -66,9 +68,10 @@ function truckVehicle(id: (typeof TRUCK_IDS)[number], cabLength: number): Vehicl
   };
 }
 
-/** A trailer body's rear top: the swap body, a lafette's lamp bar, a low-loader's carrier or ramps. */
+/** A trailer body's rear top: the swap body or housing, a lafette's lamp bar, a low-loader's carrier or ramps. */
 function trailerRearTop(spec: TrailerSpec, variant: 'procedural' | 'shell'): number {
   const deck = spec.deckHeight.value / 1000;
+  if (spec.housingHeight !== undefined) return spec.housingHeight.value / 1000;
   const kind = TRAILER_LOOKS[spec.id].kind;
   if (variant === 'shell' && kind === 'lafette') return deck + LAFETTE.lampBar.height;
   if (variant === 'shell' && kind === 'low-loader') return lowLoaderDeck(spec).carrierTop + 0.01;
@@ -79,20 +82,23 @@ function trailerVehicle(
   id: (typeof TRAILER_IDS)[number],
   variant: 'procedural' | 'shell',
 ): Vehicle {
-  const spec = turntableTrailerById(id);
+  const spec = trailerById(id);
   const a = trailerAnchors(spec);
+  // the dolly frame stands at the turntable; a rigid trailer's eye is a body anchor
+  const turntableX = a.joint === 'turntable' ? a.turntable.x : 0;
   const shift = (l: Lamp): Lamp =>
     l.part !== 'dolly'
       ? l
       : {
           ...l,
-          box: [[l.box[0][0] + a.turntable.x, l.box[0][1] + a.turntable.x], l.box[1], l.box[2]],
+          box: [[l.box[0][0] + turntableX, l.box[0][1] + turntableX], l.box[1], l.box[2]],
         };
   return {
     name: `${id} (${variant})`,
     trailer: true,
+    dolly: a.joint === 'turntable',
     halfWidth: spec.width.value / 2000,
-    front: a.turntable.x + a.eye.x,
+    front: turntableX + a.eye.x,
     rear: a.rearX,
     rearTop: trailerRearTop(spec, variant),
     lamps: trailerLamps(spec, variant).lamps.map(shift),
@@ -271,7 +277,7 @@ describe.each(vehicles)('R48 lamps of $name', (v) => {
     if (rearmost === undefined || foremost === undefined) throw new Error('no markers');
     expect(v.front - foremost.box[0][0], 'foremost').toBeLessThanOrEqual(3 + EPS);
     // a trailer's length runs to the drawbar eye (2.15.2), so the dolly's markers keep that reach
-    if (v.trailer) expect(foremost.part, 'foremost').toBe('dolly');
+    if (v.dolly === true) expect(foremost.part, 'foremost').toBe('dolly');
     expect(rearmost.box[0][1] - v.rear, 'rearmost').toBeLessThanOrEqual(1 + EPS);
     markers.slice(1).forEach((l, i) => {
       const prev = markers[i] as Lamp;

@@ -151,8 +151,8 @@ describe('chase camera', () => {
     const trailer = trailers[r];
     if (truck === undefined || trailer === undefined) throw new Error('no such vehicle');
     const rig = resolveCombination(truck, trailer);
-    if (!hasTurntable(rig)) throw new Error('turntable trailer');
-    const { couplingLimit: c, turntableLimit: u } = rig;
+    // a rigid trailer bends at the coupling alone
+    const [c, u] = [rig.couplingLimit, hasTurntable(rig) ? rig.turntableLimit : 0];
     return [
       [0, 0],
       [c, 0],

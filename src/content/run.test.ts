@@ -139,6 +139,13 @@ describe('run behaviour pin', () => {
     expect(pinned('depot', 'slalom')).toEqual({ SIM_REVISION: 2, digest: 'a5e46a57' });
   });
 
+  it('depot rigid', () => {
+    expect(pinned('depot', 'slalom', 'avs-dw-50-de-15')).toEqual({
+      SIM_REVISION: 2,
+      digest: '5d152925',
+    });
+  });
+
   it('logistics', () => {
     expect(pinned('logistics', 'reverse-bay')).toEqual({
       SIM_REVISION: 2,

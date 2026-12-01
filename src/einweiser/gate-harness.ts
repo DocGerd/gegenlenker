@@ -2209,7 +2209,13 @@ export const GATE_TIMEOUT = 300_000;
 /** A passing case; the tests compare the whole outcome so a failure prints `phase`, `position` and `angle`. */
 export const GATE_PASS = { reached: true, faults: {}, contacts: 0, jackknifes: 0 } as const;
 /** Cases whose LEGS and POLICY are not yet tuned (`exercise:mode:truck:trailer`); pinned as failing until they are. */
-const GATE_UNTUNED: ReadonlySet<string> = new Set();
+const GATE_UNTUNED: ReadonlySet<string> = new Set([
+  'dock-ramp:steering:man-tgm-18-290-gkw:avs-dw-50-de-15',
+  'dock-ramp:tail:man-tgm-18-290-gkw:avs-dw-50-de-15',
+  'dock-ramp:tail:man-tgm-18-290-mzgw:avs-dw-50-de-15',
+  'reverse-bay:tail:man-tgm-18-290-mzgw:avs-dw-50-de-15',
+  'slalom:steering:arocs-1835-ak:avs-dw-50-de-15',
+]);
 export const gateUntuned = (
   exercise: string,
   mode: string,

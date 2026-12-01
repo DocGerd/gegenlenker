@@ -36,8 +36,12 @@ const rigs = trucks.flatMap((truck) =>
 );
 const CREEP = CREEP_LEVER * V_MAX;
 const STEP_CAP = 60 * 60;
-/** Metres the truck travels into the curve before `turned` measures: the Krone rigs lose sight of him past about 5 m at the rear. */
+/**
+ * Metres the truck travels into the curve before `turned` measures: the Krone rigs lose sight of him
+ * past about 5 m at the rear, the short rigid AVS, whose rear swings faster, past about 4 m.
+ */
 const CURVE_RUN = { rear: 5, front: 4 };
+const RIGID_REAR_RUN = 3.5;
 /** The full Rechts curve (m of truck travel) a guide who walks with the rear end must hold sight through. */
 const LONG_CURVE_RUN = 8;
 /** How far (m) beyond his start, out to the left, he walks to: the Krone rigs lose sight of a guide who stays inboard of it (#601). */
@@ -136,7 +140,10 @@ describe.each(rigs)('signs for $name', ({ truck, trailer }) => {
         }
         return { sign: mark.from === null ? 'herkommen' : sign, pose: place(now) };
       },
-      (now) => mark.from !== null && Math.abs(now.truck.x - mark.from.x) > CURVE_RUN[lead],
+      (now) =>
+        mark.from !== null &&
+        Math.abs(now.truck.x - mark.from.x) >
+          (lead === 'rear' && trailer?.joint === 'rigid' ? RIGID_REAR_RUN : CURVE_RUN[lead]),
     );
     const kinds = steps.map((d) => d.reading.kind);
     expect(kinds).not.toContain('lost');
@@ -498,8 +505,12 @@ describe.each(pairs)(
 
 describe.each(pairs)('coupling for $truck.id with $trailer.id', ({ truck, trailer }) => {
   const g = sightGeometry(truck, trailer);
-  // the parked trailer stands kinked at its turntable: coupled, the reverse law would steer against that
-  const parked = { eye: { x: 0, y: 0 }, heading: 0, turntable: 20 * DEG };
+  // the parked trailer stands kinked at its turntable (a rigid one cannot): coupled, the reverse law would steer against that
+  const parked = {
+    eye: { x: 0, y: 0 },
+    heading: 0,
+    turntable: trailer.joint === 'rigid' ? 0 : 20 * DEG,
+  };
   const jaw = resolveCoupling(truck, trailer);
 
   it.each(SIGNALLING_MODES)(

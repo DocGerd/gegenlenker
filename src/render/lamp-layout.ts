@@ -28,7 +28,6 @@ import {
   RAMP_GAP,
   RAMP_HEIGHT,
   RAMP_WIDTH,
-  SWAP_BODY_HEIGHT,
   bodyFrame,
   trailerFrame,
 } from './trailer-dims';
@@ -540,15 +539,16 @@ export function truckLamps(spec: TruckSpec, cabLength = CAB_LENGTH): LampLayout 
 
 export type LampVariant = 'procedural' | 'shell';
 
-const rigidShell = (spec: TrailerSpec): Error =>
-  new Error(`${spec.id}: a rigid trailer has no shell yet, so no shell lamps`);
+/** Whether `variant` takes a turntable shell's own layout; a rigid trailer's shell carries the procedural lamps. */
+const ownShellLayout = (spec: TrailerSpec, variant: LampVariant): boolean =>
+  variant === 'shell' && spec.joint === 'turntable';
 
 /** The trailer's side marking in `variant`: on the swap body, the deck slab or the lafette's side guard. */
 export function trailerSideRun(spec: TrailerSpec, variant: LampVariant): SideRun {
   const f = bodyFrame(spec);
   const kind = TRAILER_LOOKS[spec.id].kind;
-  if (variant === 'shell' && spec.joint === 'rigid') throw rigidShell(spec);
-  if (variant === 'shell' && kind === 'lafette' && spec.joint === 'turntable') {
+  const shell = ownShellLayout(spec, variant);
+  if (shell && kind === 'lafette' && spec.joint === 'turntable') {
     const guard = lafetteGuard(spec);
     const [b0, b1] = LAFETTE.guardBars[1];
     return {
@@ -558,11 +558,11 @@ export function trailerSideRun(spec: TrailerSpec, variant: LampVariant): SideRun
       profile: [],
     };
   }
-  const deck = variant === 'shell' && kind === 'low-loader' ? lowLoaderDeck(spec) : null;
+  const deck = shell && kind === 'low-loader' ? lowLoaderDeck(spec) : null;
   return {
     span: [f.a.rearX + END_MARGIN, f.a.frontX - END_MARGIN],
     zc: f.isBox ? f.deck + STRIP : (f.deck + f.underside) / 2,
-    room: f.isBox ? SWAP_BODY_HEIGHT : f.deck - f.underside,
+    room: f.isBox ? f.bodyHeight : f.deck - f.underside,
     profile:
       deck === null
         ? []
@@ -579,12 +579,12 @@ export function trailerSideRun(spec: TrailerSpec, variant: LampVariant): SideRun
  * O4's three category 5 lamps per side.
  */
 export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayout {
-  if (variant === 'shell' && spec.joint === 'rigid') throw rigidShell(spec);
   const f = bodyFrame(spec);
-  const { a, hw, deck, underside, isBox } = f;
+  const { a, hw, deck, underside, isBox, bodyHeight } = f;
   const kind = TRAILER_LOOKS[spec.id].kind;
-  const lafette = variant === 'shell' && kind === 'lafette';
-  const lowDeck = variant === 'shell' && kind === 'low-loader' ? lowLoaderDeck(spec) : null;
+  const shell = ownShellLayout(spec, variant);
+  const lafette = shell && kind === 'lafette';
+  const lowDeck = shell && kind === 'low-loader' ? lowLoaderDeck(spec) : null;
   const sink: Sink = { lamps: [], brackets: [] };
   const lamp = (l: Omit<Lamp, 'shell' | 'seat'> & Partial<Pick<Lamp, 'shell' | 'seat'>>): void => {
     sink.lamps.push({ shell: false, seat: 'part', ...l });
@@ -770,7 +770,7 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
     });
     if (lafette) return near(deck + LAFETTE.lampBar.height, hw - 0.02);
     if (lowDeck !== null) return near(lowDeck.carrierTop + 0.01, hw - 0.005, STRIP - 0.01);
-    if (isBox) return near(deck + SWAP_BODY_HEIGHT, hw - 0.005, STRIP - 0.01);
+    if (isBox) return near(deck + bodyHeight, hw - 0.005, STRIP - 0.01);
     return near(deck + RAMP_HEIGHT, RAMP_GAP + RAMP_WIDTH - 0.01);
   };
   const outline = outlineAt();
@@ -813,7 +813,7 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
       ],
     );
   } else if (isBox) {
-    flush(a.rearX, deck + SWAP_BODY_HEIGHT);
+    flush(a.rearX, deck + bodyHeight);
   } else if (lowDeck !== null) {
     flush(lowDeck.carrierX, lowDeck.rampTop);
   } else {

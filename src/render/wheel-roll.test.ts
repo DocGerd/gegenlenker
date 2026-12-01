@@ -5,6 +5,7 @@ import type { ControlVector, SimSnapshot } from '../contracts/sim';
 import type { RigParams } from '../contracts/vehicle';
 import { createSimulation } from '../sim/simulation';
 import { truckAnchors } from '../vehicles/anchors';
+import { avsDw50De15 as avs } from '../vehicles/avs-dw-50-de-15';
 import { truckById, turntableTrailerById } from '../vehicles/registry';
 import { maxRoadWheelAngle, resolveCombination } from '../vehicles/resolve';
 import { RIGID_KINDS, rigidParams, rigidSpec } from '../vehicles/rigid-fixture';
@@ -227,6 +228,12 @@ describe('the trailer wheels', () => {
       resolveCombination(truck, trailer),
       trailerFrame(trailer).radius,
       () => proceduralTrailer(trailer, palette),
+    ],
+    [
+      'AVS light-mast trailer',
+      resolveCombination(truck, avs),
+      rigidFrame(avs).radius,
+      () => proceduralTrailer(avs, palette),
     ],
     ...RIGID_KINDS.map((kind) => {
       const spec = rigidSpec(kind);

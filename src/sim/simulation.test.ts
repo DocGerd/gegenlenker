@@ -54,6 +54,7 @@ const manKrone = (): VehicleParams =>
 const pairs = trucks.flatMap((truck) =>
   trailers.map((trailer) => ({ truck, trailer, p: resolveCombination(truck, trailer) })),
 );
+const turntablePairs = pairs.filter(({ p }) => hasTurntable(p));
 
 const ctl = (c: Partial<ControlVector>): ControlVector => ({
   steer: 0,
@@ -160,7 +161,7 @@ describe('simulation', () => {
   });
 
   it('coupling and turntable constraints hold forward and reverse', () => {
-    for (const { p } of pairs) {
+    for (const { p } of turntablePairs) {
       const sim = createSimulation(p, origin, noContacts);
       const control =
         (gear: 'D' | 'R', amplitude: number) =>
@@ -195,7 +196,7 @@ describe('simulation', () => {
   });
 
   it('positive steer turns left, and reversing with it swings the trailer rear left first', () => {
-    for (const { p } of pairs) {
+    for (const { p } of turntablePairs) {
       const forward = createSimulation(p, origin, noContacts);
       const turned = last(drive(forward, ctl({ steer: 0.5, lever: 1 }), 200));
       expect(turned.truck.heading).toBeGreaterThan(0);
@@ -909,14 +910,15 @@ describe('solo', () => {
 });
 
 describe('rigid drawbar', () => {
-  const rigid = trucks.flatMap((truck) =>
-    RIGID_KINDS.map((kind) => ({
+  const rigid = trucks.flatMap((truck) => [
+    ...RIGID_KINDS.map((kind) => ({
       name: `${truck.id} + ${kind}`,
-      truck,
-      kind,
       p: rigidParams(truck, kind),
     })),
-  );
+    ...pairs
+      .filter(({ truck: t, p }) => t === truck && !hasTurntable(p))
+      .map(({ trailer, p }) => ({ name: `${truck.id} + ${trailer.id}`, p })),
+  ]);
 
   describe.each(rigid)('$name', ({ p }) => {
     it('turns left with positive steer forward, and its rear first goes right reversing', () => {

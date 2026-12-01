@@ -35,11 +35,13 @@ const DEG = Math.PI / 180;
 const noContacts: ContactQuery = () => null;
 const PARKED: ParkedTrailer = { eye: { x: 0, y: 0 }, heading: 0, turntable: 0 };
 const pairs = trucks.flatMap((truck) =>
-  trailers.map((trailer) => ({
-    name: `${truck.id} + ${trailer.id}`,
-    p: resolveCombination(truck, trailer),
-    jaw: resolveCoupling(truck, trailer),
-  })),
+  trailers
+    .filter((trailer) => trailer.joint === 'turntable')
+    .map((trailer) => ({
+      name: `${truck.id} + ${trailer.id}`,
+      p: resolveCombination(truck, trailer),
+      jaw: resolveCoupling(truck, trailer),
+    })),
 );
 
 const ctl = (c: Partial<ControlVector>): ControlVector => ({
@@ -617,13 +619,20 @@ describe('linedUp', () => {
   });
 });
 
-const rigidPairs = trucks.flatMap((truck) =>
-  RIGID_KINDS.map((kind) => ({
+const rigidPairs = trucks.flatMap((truck) => [
+  ...RIGID_KINDS.map((kind) => ({
     name: `${truck.id} + ${kind}`,
     p: rigidParams(truck, kind),
     jaw: resolveCoupling(truck, rigidSpec(kind)),
   })),
-);
+  ...trailers
+    .filter((trailer) => trailer.joint === 'rigid')
+    .map((trailer) => ({
+      name: `${truck.id} + ${trailer.id}`,
+      p: resolveCombination(truck, trailer),
+      jaw: resolveCoupling(truck, trailer),
+    })),
+]);
 
 describe.each(rigidPairs)('rigid: $name', ({ p, jaw }) => {
   it('stands parked in line with its drawbar: the truck drives off alone and the trailer stays put', () => {
