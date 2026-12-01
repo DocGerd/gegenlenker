@@ -923,6 +923,23 @@ describe('parseTrailerShell', () => {
   });
 });
 
+describe('parseAnyTrailerShell', () => {
+  it('reads a glb without a dolly as a rigid trailer with its jockey wheel', async () => {
+    const shell = await parseAnyTrailerShell(glbOf(['jockey', 'trailer', 'trailer-lens']));
+    if (isTurntableShell(shell)) throw new Error('a rigid trailer expected');
+    expect([shell.trailer.mesh.name, shell.jockey.mesh.name]).toEqual(['trailer', 'jockey']);
+  });
+
+  it.each([
+    ['no jockey wheel', ['trailer'], 'expected [jockey, trailer]'],
+    ['only a jockey wheel', ['jockey'], 'expected [jockey, trailer]'],
+    ['an extra mesh', ['trailer', 'jockey', 'extra'], 'expected [jockey, trailer]'],
+    ['a dolly and a jockey wheel', ['trailer', 'dolly', 'drawbar', 'jockey'], 'expected [dolly'],
+  ])('rejects a glb with %s', async (_label, names, message) => {
+    await expect(parseAnyTrailerShell(glbOf(names))).rejects.toThrow(message);
+  });
+});
+
 /** Most the rigid drawbar's eye leaves its rest reach in plan over the eye's height range. */
 const PLAN_DRIFT = 0.2;
 
