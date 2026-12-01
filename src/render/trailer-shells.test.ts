@@ -6,12 +6,15 @@ import type { ScenePalette } from '../contracts/render';
 import type { SimSnapshot } from '../contracts/sim';
 import { TRAILER_IDS, TRUCK_IDS, type TrailerId } from '../contracts/vehicle';
 import { truckAnchors } from '../vehicles/anchors';
-import { turntableTrailerById, truckById } from '../vehicles/registry';
+import { trailerById, turntableTrailerById, truckById } from '../vehicles/registry';
 import { resolveCombination } from '../vehicles/resolve';
 import { createSimulation } from '../sim/simulation';
 import { createMirror } from './mirror';
 import { REALISM_HUES } from './realism-hues';
 import {
+  type AnyTrailerShell,
+  isTurntableShell,
+  parseAnyTrailerShell,
   parseTrailerShell,
   type Shells,
   startShells,
@@ -38,11 +41,18 @@ import {
   PLATE_RADIUS,
   SWING_MARGIN,
   TRAILER_WHEEL_WIDTH,
+  rigidFrame,
   trailerFrame,
   trailerShellParams,
 } from './trailer-dims';
 import { trailerDetail } from './vehicle-detail';
-import { HINGE_NAME, proceduralTrailer, TWIN_NAME, WHEEL_SET_NAME } from './vehicle-visual';
+import {
+  HINGE_NAME,
+  proceduralTrailer,
+  TILT_NAME,
+  TWIN_NAME,
+  WHEEL_SET_NAME,
+} from './vehicle-visual';
 
 const palette = Object.fromEntries(Object.keys(KEYS).map((k) => [k, 0x808080])) as ScenePalette;
 
@@ -51,6 +61,8 @@ const glb = (id: TrailerId): ArrayBuffer => {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
 };
 const load = (id: TrailerId): Promise<TrailerShell> => parseTrailerShell(glb(id));
+const TURNTABLE_IDS = TRAILER_IDS.filter((id) => trailerById(id).joint === 'turntable');
+const RIGID_IDS = TRAILER_IDS.filter((id) => trailerById(id).joint === 'rigid');
 
 /** Well below what the shells have, so only a lost part trips it. */
 const MIN_VERTICES = { trailer: 600, dolly: 250, drawbar: 500 } as const;
@@ -67,7 +79,7 @@ function planDistance(tx: number, p: Vector3, q: Vector3): number {
   return Math.hypot(p.x + t * dx - tx, p.z + t * dz);
 }
 
-describe.each(TRAILER_IDS)('trailer shell asset of %s', (id) => {
+describe.each(TURNTABLE_IDS)('trailer shell asset of %s', (id) => {
   const spec = turntableTrailerById(id);
   const f = trailerFrame(spec);
   const params = trailerShellParams(spec);
@@ -273,13 +285,13 @@ const sees = {
 };
 
 type Deferred = {
-  shells: Shells<TrailerShell>;
+  shells: Shells<AnyTrailerShell>;
   apply: () => void;
   attached: [string, boolean][];
 };
 
 /** A shell that applies on demand, so a test sees the groups before and after the swap. */
-function deferred(shell: TrailerShell): Deferred {
+function deferred(shell: AnyTrailerShell): Deferred {
   let pending: (() => void) | null = null;
   const attached: [string, boolean][] = [];
   return {
@@ -324,7 +336,7 @@ const partsOf = (visual: { object: Object3D }) => {
   return { dolly, trailer, drawbar };
 };
 
-describe.each(TRAILER_IDS)('trailer shell swap of %s', (id) => {
+describe.each(TURNTABLE_IDS)('trailer shell swap of %s', (id) => {
   const spec = turntableTrailerById(id);
   const isBox = spec.body === 'box';
 
@@ -613,12 +625,12 @@ describe.each(TRAILER_IDS)('trailer shell swap of %s', (id) => {
   it('loads through startShells, reports the shell once both halves show, and clears it on dispose', async () => {
     const key = `${id}-trailer`;
     const attached: [string, boolean][] = [];
-    const shells = startShells<TrailerShell>(TRAILER_SHELL_URLS, {
+    const shells = startShells<AnyTrailerShell>(TRAILER_SHELL_URLS, {
       load: (url, loaded) => {
         expect(url).toBe(TRAILER_SHELL_URLS[loaded as keyof typeof TRAILER_SHELL_URLS]);
         const owner = TRAILER_IDS.find((other) => `${other}-trailer` === loaded);
         if (owner === undefined) throw new Error(`no trailer for ${loaded}`);
-        return load(owner);
+        return parseAnyTrailerShell(glb(owner));
       },
       onAttached: (loaded, on) => attached.push([loaded, on]),
     });
@@ -679,6 +691,82 @@ describe.each(TRAILER_IDS)('trailer shell swap of %s', (id) => {
     };
     proceduralTrailer(spec, palette, waiting).dispose();
     expect(cancel).toHaveBeenCalledOnce();
+  });
+});
+
+describe.each(RIGID_IDS)('rigid trailer shell of %s', (id) => {
+  const spec = trailerById(id);
+  if (spec.joint !== 'rigid') throw new Error('a rigid trailer expected');
+  const f = rigidFrame(spec);
+  const key = `${id}-trailer`;
+  const bodyOf = (visual: { object: Object3D }): Object3D => {
+    const body = visual.object.getObjectByName(TILT_NAME)?.children[0];
+    if (body === undefined) throw new Error('rigid trailer lacks its body group');
+    return body;
+  };
+
+  it('is the body alone, inside the housing and the A-frame, and fills them', async () => {
+    const shell = await parseAnyTrailerShell(glb(id));
+    expect(isTurntableShell(shell)).toBe(false);
+    const { mesh } = shell.trailer;
+    const box = new Box3().setFromObject(mesh);
+    const eyeRim = f.a.eye.x + spec.eye.width.value / 2000;
+    const top = f.deck + f.bodyHeight;
+    expect(mesh.geometry.getAttribute('position').count).toBeGreaterThanOrEqual(
+      MIN_VERTICES.trailer,
+    );
+    expect(box.min.x).toBeGreaterThanOrEqual(f.a.rearX - TOLERANCE);
+    expect(box.min.x).toBeCloseTo(f.a.rearX, 2);
+    expect(box.max.x).toBeLessThanOrEqual(eyeRim + TOLERANCE);
+    expect(box.max.x).toBeCloseTo(eyeRim, 2);
+    expect(Math.max(-box.min.z, box.max.z)).toBeLessThanOrEqual(f.hw + TOLERANCE);
+    expect(Math.max(-box.min.z, box.max.z)).toBeCloseTo(f.hw, 2);
+    expect(box.min.y).toBeGreaterThan(0);
+    expect(box.max.y).toBeLessThanOrEqual(top + TOLERANCE);
+    expect(box.max.y).toBeCloseTo(top, 2);
+  });
+
+  it('swaps the pitched body, frame, A-frame and detail for the shell in perspective, keeps the top-down view, and reports it', async () => {
+    const d = deferred(await parseAnyTrailerShell(glb(id)));
+    const visual = proceduralTrailer(spec, palette, d.shells);
+    visual.setLook(lookFor(BALANCED, 'day'));
+    const body = bodyOf(visual);
+    const before = meshesOf(body);
+    const topDownBefore = seenBy(visual.object, sees.topDown);
+    d.apply();
+    const after = meshesOf(body);
+    expect(before.filter((m) => !after.includes(m))).toHaveLength(4);
+    const added = after.filter((m) => !before.includes(m));
+    expect(added).toHaveLength(1);
+    for (const mesh of added) {
+      expect(mesh.layers.mask).toBe(1 << PERSPECTIVE_LAYER);
+      expect(mesh.castShadow).toBe(true);
+      for (const view of ['cockpit', 'chase', 'mirror'] as const) {
+        expect(sees[view].test(mesh.layers)).toBe(true);
+      }
+    }
+    expect(seenBy(visual.object, sees.topDown)).toEqual(topDownBefore);
+    expect(d.attached).toEqual([[key, true]]);
+
+    visual.setLook(lookFor({ ...BALANCED, vehicleGlb: false }, 'day'));
+    expect(new Set(meshesOf(body))).toEqual(new Set(before));
+    visual.dispose();
+    expect(d.attached).toEqual([
+      [key, true],
+      [key, false],
+    ]);
+  });
+
+  it('keeps the procedural trailer when handed a turntable shell', async () => {
+    const d = deferred(await load(TURNTABLE_IDS[0] ?? 'krone-azw-18'));
+    const visual = proceduralTrailer(spec, palette, d.shells);
+    const before = stateOf(visual.object);
+    expect(() => {
+      d.apply();
+    }).toThrow('has a dolly');
+    expect(stateOf(visual.object)).toEqual(before);
+    expect(d.attached).toEqual([]);
+    visual.dispose();
   });
 });
 
@@ -759,7 +847,7 @@ describe('parseTrailerShell', () => {
 /** Most the rigid drawbar's eye leaves its rest reach in plan over the eye's height range. */
 const PLAN_DRIFT = 0.2;
 
-describe.each(TRAILER_IDS)('drawbar pitch of %s', (id) => {
+describe.each(TURNTABLE_IDS)('drawbar pitch of %s', (id) => {
   const spec = turntableTrailerById(id);
   const f = trailerFrame(spec);
   const range = spec.eye.heightRange.value / 1000;

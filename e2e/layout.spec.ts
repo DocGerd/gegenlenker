@@ -207,7 +207,8 @@ async function hudReady(
     insets = NO_INSETS,
     exact = true,
     mirrorsOnly = false,
-  }: { insets?: Insets; exact?: boolean; mirrorsOnly?: boolean } = {},
+    gaugeCount = 2,
+  }: { insets?: Insets; exact?: boolean; mirrorsOnly?: boolean; gaugeCount?: 1 | 2 } = {},
 ): Promise<void> {
   const shown = () => page.locator('.hud-mirror:not([hidden])').count();
   const mode = mirrorsOnly ? 'mirrors' : 'drive';
@@ -217,7 +218,7 @@ async function hudReady(
       .toBe(0);
   else await expect.poll(shown).toBeGreaterThanOrEqual(2);
   const gauges = page.locator('.hud-gauge');
-  await expect(gauges).toHaveCount(2);
+  await expect(gauges).toHaveCount(gaugeCount);
   // The gauges belong to the top-down pane, which a mirror-only drive does not have.
   for (const gauge of [gauges.first(), gauges.last()]) {
     if (mirrorsOnly) await expect(gauge).toBeHidden();
@@ -921,11 +922,12 @@ async function startFrozenReverse(
   page: Page,
   messages: Messages,
   id: ExerciseId = 'straight-reverse',
+  gaugeCount: 1 | 2 = 2,
 ): Promise<void> {
   await freezeClock(page);
   await page.goto('./');
   await startExercise(page, messages, id);
-  await hudReady(page);
+  await hudReady(page, { gaugeCount });
   await stepFrozen(page);
 }
 
@@ -1584,6 +1586,49 @@ for (const { locale, messages } of locales) {
         // Last: the divider moves the stored split.
         await test.step('the divider at its smallest and largest share clears the cockpit and the panels', () =>
           expectDividerClears(page, size));
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}
+
+// A rigid trailer has the coupling gauge alone (`data-single`): the short, the widest and the portrait
+// panel rows; the short one also loads the Kaeser's shell in the app.
+const rigidSizes: readonly Size[] = [
+  { width: 800, height: 585 },
+  { width: 1366, height: 768 },
+  { width: 620, height: 774 },
+];
+const rigidCases = [
+  ...rigidSizes.map((size) => ({ trailerId: 'avs-dw-50-de-15', size })),
+  { trailerId: 'kaeser-m42-thw', size: { width: 800, height: 585 } },
+] as const;
+
+for (const { locale, messages } of locales) {
+  for (const { trailerId, size } of rigidCases) {
+    test(`the layout holds with the ${trailerId} at ${locale} ${size.width}x${size.height}`, async ({
+      browser,
+    }) => {
+      test.slow();
+      const context = await browser.newContext({ locale, viewport: size });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript(
+          ({ key, trailerId }) => {
+            localStorage.setItem(key, JSON.stringify({ version: 1, trailerId }));
+          },
+          { key: SETTINGS_KEY, trailerId },
+        );
+        await startFrozenReverse(page, messages, 'straight-reverse', 1);
+        await expect(page.locator('.hud-gauges')).toHaveAttribute('data-single', '');
+        await expectMirrorsClearControls(page, size);
+        await expectToolbarClear(page);
+        await expectMessagesClear(page, messages.blockedTurntable, messages.goalInside);
+        // the outside view, which the counters check reads
+        await expectPaneToolClear(page);
+        await expectCountersInPane(page);
+        await expectDividerClears(page, size);
       } finally {
         await context.close();
       }

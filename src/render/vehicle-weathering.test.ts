@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ScenePalette } from '../contracts/render';
 import { TRAILER_IDS, TRUCK_IDS } from '../contracts/vehicle';
 import { trailerAnchors, truckAnchors } from '../vehicles/anchors';
-import { truckById, turntableTrailerById } from '../vehicles/registry';
+import { trailerById, truckById, turntableTrailerById } from '../vehicles/registry';
 import { lookFor } from './look';
 import { KEYS } from './palette';
 import { QUALITY_FLAGS } from './quality';
@@ -82,28 +82,31 @@ describe('weather frames', () => {
     visual.dispose();
   });
 
-  it.each(TRAILER_IDS)('puts the dolly and trailer of %s on their own axles', (id) => {
-    const spec = turntableTrailerById(id);
-    const a = trailerAnchors(spec);
-    const visual = proceduralTrailer(spec, palette, undefined, env);
-    visual.setLook(high);
-    const [dolly, trailer] = visual.object.children;
-    const expected = new Map<Object3D | undefined, number[]>([
-      [dolly, [a.frontAxle.x]],
-      [trailer, a.rearAxles.map((axle) => axle.x)],
-    ]);
-    const halves = new Set<Object3D>();
-    for (const mesh of reflective(visual.object)) {
-      const found = weatherFrameOf(mesh);
-      if (found === null) throw new Error('a reflective mesh has no weather frame');
-      expect(found.frame.axles).toEqual(expected.get(found.group));
-      halves.add(found.group);
-    }
-    expect(halves).toEqual(new Set([dolly, trailer]));
-    visual.setLook(lookFor({ ...QUALITY_FLAGS.high, vehicleWeathering: false }, 'day'));
-    for (const mesh of reflective(visual.object)) {
-      expect((mesh.material as VehicleNodeMaterial).weathering.value).toBe(0);
-    }
-    visual.dispose();
-  });
+  it.each(TRAILER_IDS.filter((id) => trailerById(id).joint === 'turntable'))(
+    'puts the dolly and trailer of %s on their own axles',
+    (id) => {
+      const spec = turntableTrailerById(id);
+      const a = trailerAnchors(spec);
+      const visual = proceduralTrailer(spec, palette, undefined, env);
+      visual.setLook(high);
+      const [dolly, trailer] = visual.object.children;
+      const expected = new Map<Object3D | undefined, number[]>([
+        [dolly, [a.frontAxle.x]],
+        [trailer, a.rearAxles.map((axle) => axle.x)],
+      ]);
+      const halves = new Set<Object3D>();
+      for (const mesh of reflective(visual.object)) {
+        const found = weatherFrameOf(mesh);
+        if (found === null) throw new Error('a reflective mesh has no weather frame');
+        expect(found.frame.axles).toEqual(expected.get(found.group));
+        halves.add(found.group);
+      }
+      expect(halves).toEqual(new Set([dolly, trailer]));
+      visual.setLook(lookFor({ ...QUALITY_FLAGS.high, vehicleWeathering: false }, 'day'));
+      for (const mesh of reflective(visual.object)) {
+        expect((mesh.material as VehicleNodeMaterial).weathering.value).toBe(0);
+      }
+      visual.dispose();
+    },
+  );
 });

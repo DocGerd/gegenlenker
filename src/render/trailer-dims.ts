@@ -55,7 +55,14 @@ export function bodyFrame(spec: TrailerSpec) {
   const hw = spec.width.value / 2000;
   const track = spec.track.value / 1000;
   const deck = spec.deckHeight.value / 1000;
-  const isBox = spec.body === 'box';
+  // a closed body on the deck: a swap body, a light-mast housing or a compressor canopy
+  const isBox = spec.body !== 'low-loader';
+  const bodyHeight =
+    spec.housingHeight === undefined
+      ? isBox
+        ? SWAP_BODY_HEIGHT
+        : 0
+      : spec.housingHeight.value / 1000 - deck;
   // Wheels, axles, plate and drawbar all stay below the deck's underside.
   const underside = deck - (isBox ? BOX_FRAME_DEPTH : DECK_PLATE);
   const radius = Math.min(TRUCK_WHEEL_RADIUS, (underside - WHEEL_CLEARANCE) / 2);
@@ -63,7 +70,7 @@ export function bodyFrame(spec: TrailerSpec) {
     radius - AXLE_HALF_THICKNESS,
     radius + AXLE_HALF_THICKNESS,
   ];
-  return { a, hw, track, deck, isBox, underside, radius, axleZ };
+  return { a, hw, track, deck, isBox, bodyHeight, underside, radius, axleZ };
 }
 
 /**
@@ -211,6 +218,20 @@ const HUES = {
     yellow: hex(REALISM_HUES.signalYellow),
     contour: hex(REALISM_HUES.contourSide),
   },
+  'light-mast': {
+    base: hex(REALISM_HUES.thwBlue),
+    black: hex(REALISM_HUES.chevronBlack),
+    grey: hex(REALISM_HUES.anthracite),
+    silver: hex(REALISM_HUES.whiteAluminium),
+    lens: hex(REALISM_HUES.plateWhite),
+  },
+  compressor: {
+    base: hex(REALISM_HUES.thwBlue),
+    black: hex(REALISM_HUES.chevronBlack),
+    grey: hex(REALISM_HUES.anthracite),
+    silver: hex(REALISM_HUES.whiteAluminium),
+    lens: hex(REALISM_HUES.plateWhite),
+  },
 } as const;
 
 /** Inputs of `tools/blender/trailer_shell.py`; the first hue is the livery's base colour. */
@@ -283,6 +304,53 @@ export function trailerShellParams(
     ...(look.kind === 'lafette'
       ? { lafette: { ...LAFETTE, guardSpan: lafetteGuard(spec).span } }
       : {}),
+    hues: HUES[look.kind],
+  };
+}
+
+/** Inputs of the rigid branch of `tools/blender/trailer_shell.py`, in the body frame. */
+export function rigidShellParams(
+  spec: RigidTrailerSpec,
+  look: TrailerLook = TRAILER_LOOKS[spec.id],
+) {
+  const f = rigidFrame(spec);
+  const { a } = f;
+  return {
+    id: spec.id,
+    schema: 4,
+    kind: look.kind,
+    width: metres(spec.width),
+    rearX: round(a.rearX),
+    frontX: round(a.frontX),
+    deck: round(f.deck),
+    top: round(f.deck + f.bodyHeight),
+    underside: round(f.underside),
+    track: round(f.track),
+    wheelRadius: round(f.radius),
+    axleZ: f.axleZ.map(round),
+    wheelWidth: TRAILER_WHEEL_WIDTH,
+    axleHalf: AXLE_HALF_THICKNESS,
+    rearAxleXs: a.rearAxles.map((axle) => round(axle.x)),
+    rail: { halfGap: RAIL_HALF_GAP, width: RAIL_WIDTH },
+    guard: {
+      depth: metres(spec.underrunGuard.depth),
+      inset: metres(spec.underrunGuard.inset),
+    },
+    aFrame: {
+      start: round(f.armStart),
+      spread: round(f.armSpread),
+      z: round(f.armZ),
+      width: ARM_WIDTH,
+      height: ARM_HEIGHT,
+      eyeX: round(a.eye.x),
+      eyeZ: round(a.eye.z),
+      eyeBlock: EYE_BLOCK,
+    },
+    eye: {
+      bore: metres(spec.eye.bore),
+      thickness: metres(spec.eye.thickness),
+      width: metres(spec.eye.width),
+    },
     hues: HUES[look.kind],
   };
 }

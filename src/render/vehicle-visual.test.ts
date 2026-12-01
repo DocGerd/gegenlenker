@@ -43,6 +43,9 @@ import {
   TWIN_NAME,
 } from './vehicle-visual';
 
+/** A rigid trailer's schematic, shadows and wheels: `rigid-trailer.test.ts`. */
+const TURNTABLE_IDS = TRAILER_IDS.filter((id) => trailerById(id).joint === 'turntable');
+
 const palette = Object.fromEntries(Object.keys(KEYS).map((k) => [k, 0x808080])) as ScenePalette;
 
 function meshes(root: Object3D): Mesh[] {
@@ -64,7 +67,7 @@ const schematicOf = (root: Object3D): Mesh[] => {
 
 describe.each([
   ['truck', TRUCK_IDS.map((id) => proceduralTruck(truckById(id), palette).object), 3],
-  ['trailer', TRAILER_IDS.map((id) => proceduralTrailer(trailerById(id), palette).object), 2],
+  ['trailer', TURNTABLE_IDS.map((id) => proceduralTrailer(trailerById(id), palette).object), 2],
 ] as const)('top-down schematic of the %s', (_kind, objects, count) => {
   it.each(objects.map((o, i) => [i, o] as const))(
     'has exactly the expected meshes, drawn over the body and seen by the top-down camera only (#%i)',
@@ -120,8 +123,9 @@ function expectDetailFollowsWidth<T extends { width: Param }>(
   const narrow = detailHalfWidth(object);
   expect(narrow).toBeGreaterThanOrEqual(half);
   expect(narrow).toBeLessThan(half + 0.1);
-  const wide = make({ ...spec, width: { ...spec.width, value: spec.width.value + 400 } });
-  expect(detailHalfWidth(wide)).toBeCloseTo(narrow + 0.2, 5);
+  // small enough that the 1.5 m Kaeser stays below the 1.80 m end-outline lamp threshold
+  const wide = make({ ...spec, width: { ...spec.width, value: spec.width.value + 200 } });
+  expect(detailHalfWidth(wide)).toBeCloseTo(narrow + 0.1, 5);
 }
 
 describe('night twins', () => {
@@ -203,7 +207,7 @@ describe('blob shadows', () => {
     },
   );
 
-  it.each(TRAILER_IDS)('follows the dolly and the trailer body separately (%s)', (id) => {
+  it.each(TURNTABLE_IDS)('follows the dolly and the trailer body separately (%s)', (id) => {
     const object = proceduralTrailer(trailerById(id), palette).object;
     expect(object.children.map((part) => shadowsOf(part).length)).toEqual([1, 1]);
   });
@@ -262,7 +266,7 @@ describe('blob shadows', () => {
     }
   });
 
-  it.each(TRAILER_IDS)('trailer %s: sits under the wheels and body of the spec', (id) => {
+  it.each(TURNTABLE_IDS)('trailer %s: sits under the wheels and body of the spec', (id) => {
     const base = turntableTrailerById(id);
     const widened = { ...base, track: { ...base.track, value: base.track.value + 400 } };
     for (const spec of [base, widened]) {

@@ -67,7 +67,12 @@ export function sightGeometry(truck: TruckSpec, trailer: TrailerSpec | null): Si
     heights = {
       truck: top,
       drawbar: truckAnchors(truck).coupling.z,
-      trailer: trailer.swapBodyHeight === undefined ? deck : deck + metres(trailer.swapBodyHeight),
+      trailer:
+        trailer.housingHeight !== undefined
+          ? metres(trailer.housingHeight)
+          : trailer.swapBodyHeight === undefined
+            ? deck
+            : deck + metres(trailer.swapBodyHeight),
     };
   }
   return {

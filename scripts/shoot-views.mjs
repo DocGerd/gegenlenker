@@ -1,11 +1,14 @@
 // Pinned-clock shots of every view per graphics preset, for before/after renderer comparisons.
 // Usage: node scripts/shoot-views.mjs --url <app url> --out <dir> [--backend webgl2|webgpu]
 //          [--compare <hashes.json>] [--diff <dir>] [--lighting day|night] [--gear R]
-//          [--new-headless]
+//          [--new-headless] [--truck <id>] [--trailer <id|none>] [--glance left|right|both]
 //        node scripts/shoot-views.mjs --out <dir> --diff <dir>   (diff earlier shots only)
 // --backend webgpu draws on SwiftShader's WebGPU adapter (no GPU needed) in Chromium's new headless
 // mode. That mode wraps HUD text differently, which moves the top-down framing, so shoot the WebGL 2
 // side of a WebGPU diff with --new-headless.
+// --truck/--trailer set the drive's vehicles (`none`: the truck solo); shot names then end in
+// `-<truck>` and `-<trailer|solo>`. --glance holds the look-around key (Q, E) and shoots only the
+// cockpit, as `<preset>-cockpit-glance<Left|Right>`; `both` takes the left and the right shot.
 // Serve a build with BASE_PATH=/gegenlenker/ on a port other than the e2e one.
 // --diff compares each PNG in --out with its namesake in <dir> (the before shots); see diffShot.
 import console from 'node:console';
@@ -22,12 +25,15 @@ import {
   MIN_DRAWN_COLOURS,
   shiftToReverse,
   shoot,
+  step,
+  SETTINGS_KEY,
   startPinnedDrive,
   tokenShare,
 } from '../e2e/pinned-shoot.ts';
 import { collectThreeProblems } from '../e2e/three-problems.ts';
 import { WEBGPU_LAUNCH } from '../e2e/webgpu-launch.ts';
-import { QUALITY_FLAGS } from '../src/render/quality.ts';
+import { TRAILER_IDS, TRUCK_IDS } from '../src/contracts/vehicle.ts';
+import { lookAroundAvailable, QUALITY_FLAGS } from '../src/render/quality.ts';
 
 const PRESETS = ['low', 'balanced', 'high'];
 const SHOTS = [
@@ -65,6 +71,9 @@ const { values } = parseArgs({
     backend: { type: 'string', default: 'webgl2' },
     lighting: { type: 'string', default: 'day' },
     gear: { type: 'string' },
+    truck: { type: 'string' },
+    trailer: { type: 'string' },
+    glance: { type: 'string' },
     'new-headless': { type: 'boolean', default: false },
   },
 });
@@ -80,6 +89,24 @@ if (values.gear !== undefined && values.gear !== 'R') {
   console.error('--gear must be R');
   process.exit(2);
 }
+if (values.truck !== undefined && !TRUCK_IDS.includes(values.truck)) {
+  console.error(`--truck ${values.truck}: unknown, use one of ${TRUCK_IDS.join(', ')}`);
+  process.exit(2);
+}
+if (
+  values.trailer !== undefined &&
+  values.trailer !== 'none' &&
+  !TRAILER_IDS.includes(values.trailer)
+) {
+  console.error(
+    `--trailer ${values.trailer}: unknown, use none or one of ${TRAILER_IDS.join(', ')}`,
+  );
+  process.exit(2);
+}
+if (values.glance !== undefined && !['left', 'right', 'both'].includes(values.glance)) {
+  console.error('--glance must be left, right or both');
+  process.exit(2);
+}
 if (values.out === undefined || (values.url === undefined && values.diff === undefined)) {
   console.error(
     'usage: node scripts/shoot-views.mjs --url <url> --out <dir> [--compare <json>] [--diff <dir>]',
@@ -92,6 +119,28 @@ const browser = await chromium.launch(
   values.backend === 'webgpu' || values['new-headless'] ? WEBGPU_LAUNCH : { args: ARGS },
 );
 const hashes = {};
+/** Name suffix and stored settings of the chosen vehicles; empty by default, so default names stay. */
+const vehicleSuffix =
+  (values.truck === undefined ? '' : `-${values.truck}`) +
+  (values.trailer === undefined ? '' : `-${values.trailer === 'none' ? 'solo' : values.trailer}`);
+const vehicleSettings = {
+  ...(values.truck === undefined ? {} : { truckId: values.truck }),
+  ...(values.trailer === undefined
+    ? {}
+    : values.trailer === 'none'
+      ? { solo: true }
+      : { trailerId: values.trailer, solo: false }),
+};
+const GLANCES = {
+  left: [['glanceLeft', 'KeyQ']],
+  right: [['glanceRight', 'KeyE']],
+  both: [
+    ['glanceLeft', 'KeyQ'],
+    ['glanceRight', 'KeyE'],
+  ],
+};
+/** Frames a held glance key needs to settle the eased head on its side. */
+const GLANCE_FRAMES = 120;
 let failed = 0;
 try {
   if (values.url !== undefined) {
@@ -104,6 +153,20 @@ try {
         serviceWorkers: 'block',
       });
       const page = await context.newPage();
+      if (Object.keys(vehicleSettings).length > 0)
+        // startPinnedDrive writes the stored settings afterwards, so merge the vehicles in on read
+        await page.addInitScript(
+          ([key, extra]) => {
+            const read = globalThis.Storage.prototype.getItem;
+            globalThis.Storage.prototype.getItem = function (name) {
+              const raw = read.call(this, name);
+              return name === key && raw !== null
+                ? JSON.stringify({ ...JSON.parse(raw), ...extra })
+                : raw;
+            };
+          },
+          [SETTINGS_KEY, vehicleSettings],
+        );
       const problems = collectThreeProblems(page);
       page.on('pageerror', (e) => problems.push(e.message));
       await startPinnedDrive(
@@ -119,8 +182,12 @@ try {
       const chase = await page.locator('[data-view="chase"]').isVisible();
       if (chase !== QUALITY_FLAGS[preset].chaseView)
         throw new Error(`${preset}: chase view ${chase ? 'shown' : 'hidden'} against its flag`);
-      for (const shot of SHOTS) {
-        const name = `${preset}-${shot}`;
+      const variants =
+        values.glance === undefined
+          ? SHOTS.map((shot) => [shot, undefined])
+          : GLANCES[values.glance].map(([action, key]) => ['cockpit', [action, key]]);
+      for (const [shot, glance] of variants) {
+        const name = `${preset}-${shot}${glance === undefined ? '' : `-${glance[0]}`}${vehicleSuffix}`;
         if (shot === 'chase' && !chase) {
           console.log(`skip   ${name}: no chase view at this preset`);
           continue;
@@ -129,7 +196,19 @@ try {
           console.log(`skip   ${name}: no class IV mirrors at this preset`);
           continue;
         }
+        if (glance !== undefined && !lookAroundAvailable(preset)) {
+          console.log(`skip   ${name}: no look-around at this preset`);
+          continue;
+        }
+        if (glance !== undefined) {
+          await page.keyboard.down(glance[1]);
+          await step(page, GLANCE_FRAMES);
+        }
         const png = await shoot(page, shot);
+        if (glance !== undefined) {
+          await page.keyboard.up(glance[1]);
+          await step(page, GLANCE_FRAMES);
+        }
         const colours = await distinctColours(page, png);
         if (colours <= (MIN_COLOURS[shot] ?? MIN_DRAWN_COLOURS))
           throw new Error(`${name} has ${colours} colours: not drawn`);
@@ -153,8 +232,8 @@ try {
     }
     writeFileSync(join(values.out, 'hashes.json'), `${JSON.stringify(hashes, null, 2)}\n`);
     // after a gear change the follow framing is still easing towards its lead, at a pace each preset's frames set
-    for (const shot of values.gear === undefined ? TOP_DOWN : []) {
-      const seen = new Set(PRESETS.map((preset) => hashes[`${preset}-${shot}`]));
+    for (const shot of values.gear === undefined && values.glance === undefined ? TOP_DOWN : []) {
+      const seen = new Set(PRESETS.map((preset) => hashes[`${preset}-${shot}${vehicleSuffix}`]));
       if (seen.size !== 1) {
         console.log(`FAIL   ${shot}: the top-down view differs between presets`);
         failed++;

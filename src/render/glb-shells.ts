@@ -13,6 +13,8 @@ import {
 import type { TrailerId, TruckId } from '../contracts/vehicle';
 import hueffermannUrl from './assets/hueffermann-hpa-24-81-l-trailer.glb?url';
 import kroneUrl from './assets/krone-azw-18-trailer.glb?url';
+import avsUrl from './assets/avs-dw-50-de-15-trailer.glb?url';
+import kaeserUrl from './assets/kaeser-m42-thw-trailer.glb?url';
 import couplingUrl from './assets/coupling.glb?url';
 import arocsBodyUrl from './assets/arocs-1835-ak-body.glb?url';
 import arocsCabUrl from './assets/arocs-1835-ak-cab.glb?url';
@@ -52,6 +54,8 @@ export const BODY_SHELL_URLS = {
 export const TRAILER_SHELL_URLS = {
   'hueffermann-hpa-24-81-l-trailer': hueffermannUrl,
   'krone-azw-18-trailer': kroneUrl,
+  'avs-dw-50-de-15-trailer': avsUrl,
+  'kaeser-m42-thw-trailer': kaeserUrl,
 } as const satisfies Record<`${TrailerId}-trailer`, string>;
 
 /** The bolt coupling every truck shares (`coupling-dims.ts`). */
@@ -70,6 +74,13 @@ export type TrailerShell = {
   readonly dolly: Shell;
   readonly drawbar: Shell;
 };
+
+/** A rigid trailer's asset holds one group: its drawbar is part of the body. */
+export type RigidTrailerShell = { readonly trailer: Shell };
+
+export type AnyTrailerShell = TrailerShell | RigidTrailerShell;
+
+export const isTurntableShell = (shell: AnyTrailerShell): shell is TrailerShell => 'dolly' in shell;
 
 /** A vertex attribute a glb must carry on every mesh. */
 export type GlbAttribute = 'color' | 'uv';
@@ -170,6 +181,25 @@ export function trailerShellFrom(meshes: readonly Mesh[]): TrailerShell {
     return shell;
   };
   return { trailer: find('trailer'), dolly: find('dolly'), drawbar: find('drawbar') };
+}
+
+/** The rigid trailer's one group among already decoded meshes. */
+export function rigidTrailerShellFrom(meshes: readonly Mesh[]): RigidTrailerShell {
+  const trailer = groupMeshes(meshes, ['trailer']).get('trailer');
+  if (trailer === undefined) throw new Error('rigid trailer shell lacks "trailer"');
+  return { trailer };
+}
+
+/** Decodes a trailer asset of either kind. */
+export async function parseAnyTrailerShell(data: ArrayBuffer): Promise<AnyTrailerShell> {
+  return anyTrailerShellFrom(await parseMeshes(data));
+}
+
+/** A turntable trailer's shell where the asset has a dolly, else a rigid trailer's. */
+export function anyTrailerShellFrom(meshes: readonly Mesh[]): AnyTrailerShell {
+  return meshes.some((m) => m.name === 'dolly')
+    ? trailerShellFrom(meshes)
+    : rigidTrailerShellFrom(meshes);
 }
 
 /** The coupling's rigid groups: the static mount, the head (housing) that swivels, and in it the bolt that lifts and the lever that swings. */

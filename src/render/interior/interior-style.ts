@@ -43,10 +43,25 @@ export type InteriorStyle = {
     readonly armrest: RealismHueKey;
     readonly pull: RealismHueKey;
     readonly pocket: RealismHueKey;
+    /** The window seals and the pocket's cavity: rubber. */
+    readonly seal: RealismHueKey;
+    readonly standoff: RealismHueKey;
+    readonly switchPlate: RealismHueKey;
+    readonly switchKey: RealismHueKey;
+    /** The B-pillar's trim cover. */
+    readonly cover: RealismHueKey;
     /** The look-around door, sill and quarter panels. */
     readonly lining: RealismHueKey;
   };
-  readonly header: { readonly lining: RealismHueKey; readonly visor: RealismHueKey };
+  readonly header: {
+    readonly lining: RealismHueKey;
+    /** The visors' padded faces. */
+    readonly visor: RealismHueKey;
+    /** The visors' piping and hinge rods, and the crown's seal and seam strips. */
+    readonly piping: RealismHueKey;
+    /** The visors' hinge brackets. */
+    readonly hardware: RealismHueKey;
+  };
   readonly wheel: {
     readonly rim: RealismHueKey;
     readonly spoke: RealismHueKey;
@@ -54,7 +69,13 @@ export type InteriorStyle = {
     readonly column: RealismHueKey;
     readonly stalk: RealismHueKey;
   };
-  readonly pillars: { readonly trim: RealismHueKey };
+  readonly pillars: {
+    readonly trim: RealismHueKey;
+    /** The headliner-covered head, where the trim blends into the header. */
+    readonly cap: RealismHueKey;
+    /** The seam between trim and head. */
+    readonly seal: RealismHueKey;
+  };
   readonly cabin: {
     readonly rearWall: RealismHueKey;
     readonly floor: RealismHueKey;
@@ -66,6 +87,11 @@ export type InteriorStyle = {
     readonly insert: RealismHueKey;
     readonly back: RealismHueKey;
     readonly headrest: RealismHueKey;
+    readonly bolster: RealismHueKey;
+    readonly post: RealismHueKey;
+    readonly webbing: RealismHueKey;
+    readonly tongue: RealismHueKey;
+    readonly release: RealismHueKey;
   };
 };
 
@@ -102,9 +128,19 @@ const SHARED: InteriorStyle = {
     armrest: 'anthracite',
     pull: 'whiteAluminium',
     pocket: 'chevronBlack',
+    seal: 'chevronBlack',
+    standoff: 'chevronBlack',
+    switchPlate: 'chevronBlack',
+    switchKey: 'headliner',
+    cover: 'headliner',
     lining: 'anthracite',
   },
-  header: { lining: 'headliner', visor: 'anthracite' },
+  header: {
+    lining: 'headliner',
+    visor: 'headliner',
+    piping: 'anthracite',
+    hardware: 'whiteAluminium',
+  },
   wheel: {
     rim: 'anthracite',
     spoke: 'anthracite',
@@ -112,7 +148,7 @@ const SHARED: InteriorStyle = {
     column: 'anthracite',
     stalk: 'chevronBlack',
   },
-  pillars: { trim: 'anthracite' },
+  pillars: { trim: 'anthracite', cap: 'headliner', seal: 'chevronBlack' },
   cabin: { rearWall: 'headliner', floor: 'anthracite', bulkhead: 'anthracite' },
   seats: {
     base: 'chevronBlack',
@@ -120,6 +156,11 @@ const SHARED: InteriorStyle = {
     insert: 'headliner',
     back: 'anthracite',
     headrest: 'anthracite',
+    bolster: 'anthracite',
+    post: 'chevronBlack',
+    webbing: 'chevronBlack',
+    tongue: 'whiteAluminium',
+    release: 'coneRed',
   },
 };
 

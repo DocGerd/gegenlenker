@@ -36,12 +36,14 @@ export const TRUCK_LOOKS = {
   },
 } as const satisfies Record<TruckId, TruckLook>;
 
-export type TrailerShellKind = 'low-loader' | 'lafette';
+export type TrailerShellKind = 'low-loader' | 'lafette' | 'light-mast' | 'compressor';
 
-/** The perspective look of a trailer: a Hüffermann low-loader in THW blue, or a bare Krone swap-body chassis. */
+/** The perspective look of a trailer: a Hüffermann low-loader in THW blue, a bare Krone swap-body chassis, an AVS light-mast generator or a Kaeser compressor. */
 export type TrailerLook = { readonly kind: TrailerShellKind };
 
 export const TRAILER_LOOKS = {
   'hueffermann-hpa-24-81-l': { kind: 'low-loader' },
   'krone-azw-18': { kind: 'lafette' },
+  'avs-dw-50-de-15': { kind: 'light-mast' },
+  'kaeser-m42-thw': { kind: 'compressor' },
 } as const satisfies Record<TrailerId, TrailerLook>;

@@ -125,6 +125,74 @@ export function solid(
   return { hue, verts: verts.map(rounded), faces };
 }
 
+export const unit = (v: Vec3): Vec3 => mul(v, 1 / Math.hypot(...v));
+/** Normals go into the params at 4 decimals: zero or at least 1e-4, as the glb build requires. */
+const fixed = (v: Vec3): Vec3 => [
+  Math.round(v[0] * 1e4) / 1e4 + 0,
+  Math.round(v[1] * 1e4) / 1e4 + 0,
+  Math.round(v[2] * 1e4) / 1e4 + 0,
+];
+const key = (p: Vec3, n: Vec3): string =>
+  `${p.map((c) => c.toFixed(6)).join()}|${fixed(unit(n)).join()}`;
+
+export type Corner = { readonly p: Vec3; readonly n: Vec3 };
+
+/** Triangles with a smooth normal per vertex, welded where position and normal agree. */
+export class Surface {
+  private readonly verts: Vec3[] = [];
+  private readonly normals: Vec3[] = [];
+  private readonly faces: number[][] = [];
+  private readonly index = new Map<string, number>();
+
+  private readonly hue: RealismHueKey;
+
+  constructor(hue: RealismHueKey) {
+    this.hue = hue;
+  }
+
+  private vertex({ p, n }: Corner): number {
+    const k = key(p, n);
+    let i = this.index.get(k);
+    if (i === undefined) {
+      i = this.verts.push(p) - 1;
+      this.normals.push(fixed(unit(n)));
+      this.index.set(k, i);
+    }
+    return i;
+  }
+
+  /** A triangle wound so that it faces the way its corner normals do; degenerate ones are dropped. */
+  tri(c0: Corner, c1: Corner, c2: Corner): void {
+    const geometric = cross(sub(c1.p, c0.p), sub(c2.p, c0.p));
+    if (Math.hypot(...geometric) < 1e-12) return;
+    const [i, j, k] = [this.vertex(c0), this.vertex(c1), this.vertex(c2)];
+    const facing = dot(geometric, add(c0.n, add(c1.n, c2.n)));
+    this.faces.push(facing >= 0 ? [i, j, k] : [i, k, j]);
+  }
+
+  /** Quads between two rings of equal length, closed round. */
+  band(lower: readonly Corner[], upper: readonly Corner[]): void {
+    const m = lower.length;
+    for (let j = 0; j < m; j++) {
+      const [a, b] = [lower[j] as Corner, lower[(j + 1) % m] as Corner];
+      const [c, d] = [upper[(j + 1) % m] as Corner, upper[j] as Corner];
+      this.tri(a, b, c);
+      this.tri(a, c, d);
+    }
+  }
+
+  solid(): Solid {
+    return { ...solid(this.hue, this.verts, this.faces), normals: this.normals };
+  }
+}
+
+/** The body frame's axes, for solids that lie along the cab. */
+export const BODY_AXES: readonly [Vec3, Vec3, Vec3] = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+];
+
 const CUBE_FACES = [
   [0, 1, 2, 3],
   [4, 5, 6, 7],
@@ -185,6 +253,54 @@ export function orientedBox(
     [corner(-1, -1, -1), corner(1, -1, -1), corner(1, 1, -1), corner(-1, 1, -1)],
     [corner(-1, -1, 1), corner(1, -1, 1), corner(1, 1, 1), corner(-1, 1, 1)],
   );
+}
+
+const along = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
+
+/** Outward-facing faces of a convex solid, whose caps may have collinear leading vertices. */
+function outwardFaces(verts: readonly Vec3[], faces: readonly (readonly number[])[]): number[][] {
+  const centre = mean(verts);
+  return faces.map((face) => {
+    const points = face.map((i) => verts[i] as Vec3);
+    let normal: Vec3 = [0, 0, 0];
+    points.forEach((p, i) => {
+      normal = add(normal, cross(p, points[(i + 1) % points.length] as Vec3));
+    });
+    return dot(normal, sub(mean(points), centre)) < 0 ? [...face].reverse() : [...face];
+  });
+}
+
+/**
+ * The convex `ring` swept by `by`: a prism whose sides are planar. `hidden` lists faces nothing sees
+ * from the cab: 0 and 1 are the caps at the start and the end, 2 + i the side on edge i of the ring.
+ */
+export function sweep(
+  hue: RealismHueKey,
+  ring: readonly Vec3[],
+  by: Vec3,
+  hidden: readonly number[] = [],
+): Solid {
+  const n = ring.length;
+  const verts = [...ring, ...ring.map((p) => add(p, by))].map((p): Vec3 => [
+    Math.round(p[0] * 1e4) / 1e4,
+    Math.round(p[1] * 1e4) / 1e4,
+    Math.round(p[2] * 1e4) / 1e4,
+  ]);
+  const faces = [along(n), along(n).map((i) => n + i)];
+  for (let i = 0; i < n; i++) faces.push([i, (i + 1) % n, n + ((i + 1) % n), n + i]);
+  return solid(
+    hue,
+    verts,
+    outwardFaces(verts, faces).filter((_, i) => !hidden.includes(i)),
+  );
+}
+
+/** A regular polygon of `sides` corners and `radius` in the plane through `centre` spanned by `u` and `v`. */
+export function polygon(centre: Vec3, u: Vec3, v: Vec3, radius: number, sides: number): Vec3[] {
+  return along(sides).map((i) => {
+    const angle = (2 * Math.PI * (i + 0.5)) / sides;
+    return add(centre, add(mul(u, radius * Math.cos(angle)), mul(v, radius * Math.sin(angle))));
+  });
 }
 
 export type Anchors = ReturnType<typeof anchorsOf>;

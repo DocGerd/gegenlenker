@@ -12,6 +12,9 @@ Every numeric vehicle dimension in `src/vehicles/*.ts` is either sourced from ma
 - https://storage.mtender.gov.md/get/bb1e0d48-1f75-4a63-936c-a6af847942d0-1769697605097
 - https://www.eurotransport.de/fahrzeuge/lkw/einsatzfahrzeuge-thw-setzt-auf-man/
 - https://hulpverleningsdiensten.nl/wp-content/uploads/2022/07/A-EMPL-THW-2022-06-23-THW-92-468-MzGW-EMPL-01.pdf
+- https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/
+- https://www.thw.de/SharedDocs/Ausstattung/DE/Fahrzeuge/anhaenger_drucklufterzeugung.html
+- https://ov-crailsheim.thw.de/unser-thw-ortsverband/fahrzeuge/lkw-kipper/anhaenger-dle
 
 ## Estimated parameters
 
@@ -248,6 +251,58 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | Hüffermann HPA 24.81 L | mudflap.gap | 100 mm | typical for the vehicle class, no source found |
 | Hüffermann HPA 24.81 L | mudflap.clearance | 125 mm | typical for the vehicle class, no source found |
 | Hüffermann HPA 24.81 L | mudflap.height | 825 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | drawbar | 3600 mm | length to eye − rear overhang |
+| AVS DW 50 DE 15 Lichtmast | eye.bore | 40 mm | standard drawbar eye of ISO 8755 / DIN 74054, taken from the support load and the height-adjustable drawbar; no datasheet found |
+| AVS DW 50 DE 15 Lichtmast | eye.thickness | 30 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| AVS DW 50 DE 15 Lichtmast | eye.width | 90 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| AVS DW 50 DE 15 Lichtmast | eye.heightRange | 300 mm | height-adjustable drawbar on the maker's units (https://www.avs-aggregatebau.de/produkte/40-125-fahrbar/); range taken as UN R55 annex 5 5.3.2's 300 mm, not published |
+| AVS DW 50 DE 15 Lichtmast | eye.shank | 500 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| AVS DW 50 DE 15 Lichtmast | rearAxleCount | 2 | the maker's mobile 20–125 kVA units ride on a tandem axle with a rigid drawbar (https://www.avs-aggregatebau.de/produkte/40-125-fahrbar/); not stated for this unit |
+| AVS DW 50 DE 15 Lichtmast | rearAxleSpacing | 850 mm | tyre diameter plus a gap, typical for a 3.5 t tandem |
+| AVS DW 50 DE 15 Lichtmast | frontOverhang | 1850 mm | the housing length less the rear overhang; a 3.5 m housing and a 1.75 m A-frame drawbar splitting the 5,250 mm length to eye; no source found |
+| AVS DW 50 DE 15 Lichtmast | rearOverhang | 1650 mm | axle group 0.1 m behind the housing's middle, so the drawbar carries the 150 kg support load (https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/); a 3.5 m housing and a 1.75 m A-frame drawbar splitting the 5,250 mm length to eye; no source found |
+| AVS DW 50 DE 15 Lichtmast | lengthToEye | 5250 mm | overall length 5,250 mm (https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/), taken as eye to body rear: the page does not say whether it includes the drawbar |
+| AVS DW 50 DE 15 Lichtmast | track | 1900 mm | tyres under the housing, inside its width; no source found |
+| AVS DW 50 DE 15 Lichtmast | deckHeight | 900 mm | housing floor over the chassis frame and 15-inch tyres; no source found |
+| AVS DW 50 DE 15 Lichtmast | couplingLimit | 80 ° | mechanical stop near 90°: A-frame meets the truck frame end |
+| AVS DW 50 DE 15 Lichtmast | underrunGuard.depth | 50 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | underrunGuard.inset | 100 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | underrunGuard.lowerEdge | 300 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | underrunGuard.height | 250 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | underrunGuard.strutOffset | 640 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | underrunGuard.strutWidth | 100 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | tailLamp.inset | 150 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | tailLamp.width | 360 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | tailLamp.sill | 100 mm | on the housing's rear face, chosen inside UN R48 6.4.4.2's 1,200 mm; no source found |
+| AVS DW 50 DE 15 Lichtmast | tailLamp.height | 200 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | mudflap.gap | 100 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | mudflap.clearance | 150 mm | below the housing frame over 15-inch tyres (render model); no source found |
+| AVS DW 50 DE 15 Lichtmast | mudflap.height | 450 mm | below the housing frame over 15-inch tyres (render model); no source found |
+| Kaeser M42 Drucklufterzeuger | drawbar | 2810 mm | length to eye − rear overhang |
+| Kaeser M42 Drucklufterzeuger | eye.bore | 40 mm | a drawbar eye (owner, #682; https://www.thw-mannheim.de/unser-thw-ortsverband/unsere-fahrzeuge/fgr-r-dle/ lists a coupling changeable between ball and eye), taken as the standard eye of ISO 8755 / DIN 74054; no datasheet found |
+| Kaeser M42 Drucklufterzeuger | eye.thickness | 30 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| Kaeser M42 Drucklufterzeuger | eye.width | 90 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| Kaeser M42 Drucklufterzeuger | eye.heightRange | 300 mm | the jockey wheel's crank travel, taken as UN R55 annex 5 5.3.2's 300 mm; not published |
+| Kaeser M42 Drucklufterzeuger | eye.shank | 500 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
+| Kaeser M42 Drucklufterzeuger | frontOverhang | 1100 mm | the canopy length less the rear overhang; a 2.1 m canopy and a 1.71 m A-frame drawbar splitting the 3,810 mm length to eye; no source found |
+| Kaeser M42 Drucklufterzeuger | rearOverhang | 1000 mm | axle 0.05 m behind the canopy's middle, so the drawbar carries a support load; a 2.1 m canopy and a 1.71 m A-frame drawbar splitting the 3,810 mm length to eye; no source found |
+| Kaeser M42 Drucklufterzeuger | lengthToEye | 3810 mm | overall length 3,810 mm at https://ov-crailsheim.thw.de/unser-thw-ortsverband/fahrzeuge/lkw-kipper/anhaenger-dle (3,820 mm at https://www.thw-mannheim.de/unser-thw-ortsverband/unsere-fahrzeuge/fgr-r-dle/), taken as eye to body rear; the pages do not say where it is measured |
+| Kaeser M42 Drucklufterzeuger | track | 1150 mm | tyres under the canopy, inside its width; no source found |
+| Kaeser M42 Drucklufterzeuger | deckHeight | 750 mm | canopy floor over the frame and small trailer tyres; no source found |
+| Kaeser M42 Drucklufterzeuger | couplingLimit | 80 ° | mechanical stop near 90°: A-frame meets the truck frame end |
+| Kaeser M42 Drucklufterzeuger | underrunGuard.depth | 50 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | underrunGuard.inset | 100 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | underrunGuard.lowerEdge | 300 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | underrunGuard.height | 150 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | underrunGuard.strutOffset | 400 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | underrunGuard.strutWidth | 100 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | tailLamp.inset | 100 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | tailLamp.width | 360 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | tailLamp.sill | 100 mm | on the canopy's rear face, chosen inside UN R48 6.4.4.2's 1,200 mm; no source found |
+| Kaeser M42 Drucklufterzeuger | tailLamp.height | 200 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | mudflap.gap | 80 mm | typical for the vehicle class, no source found |
+| Kaeser M42 Drucklufterzeuger | mudflap.clearance | 120 mm | below the canopy frame over small trailer tyres (render model); no source found |
+| Kaeser M42 Drucklufterzeuger | mudflap.height | 320 mm | below the canopy frame over small trailer tyres (render model); no source found |
 <!-- estimates:end -->
 <!-- prettier-ignore-end -->
 

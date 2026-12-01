@@ -13,7 +13,7 @@ import type {
   trailerLampParams,
 } from '../../src/render/lamp-layout';
 import type { cabMirrorParams } from '../../src/render/mirror-fields';
-import type { trailerShellParams } from '../../src/render/trailer-dims';
+import type { rigidShellParams, trailerShellParams } from '../../src/render/trailer-dims';
 import { assetByKey, ROOT } from './glb-build';
 
 /*
@@ -21,7 +21,7 @@ import { assetByKey, ROOT } from './glb-build';
  * once a script gets past the checks and starts to build the scene.
  */
 const RUNNER = `
-import json, runpy, sys, types
+import contextlib, io, json, runpy, sys, types
 class Reached(Exception):
     pass
 bpy = types.ModuleType("bpy")
@@ -30,7 +30,9 @@ def missing(name):
 bpy.__getattr__ = missing
 sys.modules["bpy"] = bpy
 try:
-    runpy.run_path(sys.argv[1], init_globals={"PARAMS_JSON": sys.argv[2], "OUT_PATH": sys.argv[3]})
+    # the scripts' progress lines are for the Blender console
+    with contextlib.redirect_stdout(io.StringIO()):
+        runpy.run_path(sys.argv[1], init_globals={"PARAMS_JSON": sys.argv[2], "OUT_PATH": sys.argv[3]})
 except Reached:
     print("passes")
 except ValueError as error:
@@ -148,6 +150,36 @@ describe.skipIf(!python)('trailer_shell.py low-loader checks', () => {
   it('refuse deck breaks out of order', () => {
     const swapped = { ...params, lowLoader: { ...deck, slopeStart: deck.slopeEnd - 0.1 } };
     expect(run(swapped)).toMatch(/out of order/);
+  });
+});
+
+describe.skipIf(!python)('trailer_shell.py light-mast checks', () => {
+  type RigidParams = ReturnType<typeof rigidShellParams> & ReturnType<typeof trailerLampParams>;
+  const params = assetByKey('avs-dw-50-de-15-trailer').build() as unknown as RigidParams;
+
+  it('refuse a tail lamp below the housing it sits on', () => {
+    expect(run({ ...params, mounts: raise(params.mounts, 'tail-0-left', -0.5) })).toMatch(
+      /lamp tail-0-left has no surface/,
+    );
+  });
+
+  it('refuse a mast well wider than the housing', () => {
+    expect(run({ ...params, width: 0.9 })).toMatch(/mast well does not fit/);
+  });
+
+  it('refuse an A-frame part beyond the eye', () => {
+    const aFrame = { ...params.aFrame, eyeBlock: { ...params.aFrame.eyeBlock, back: -0.2 } };
+    expect(run({ ...params, aFrame })).toMatch(/leaves the A-frame/);
+  });
+});
+
+describe.skipIf(!python)('trailer_shell.py compressor checks', () => {
+  const params = assetByKey('kaeser-m42-thw-trailer').build() as ReturnType<
+    typeof rigidShellParams
+  >;
+
+  it('refuse a canopy too low for its hood', () => {
+    expect(run({ ...params, top: params.deck + 0.2 })).toMatch(/too low for its hood/);
   });
 });
 

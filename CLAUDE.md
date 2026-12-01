@@ -115,7 +115,7 @@ Test logic and critical paths only; no blanket coverage, no tests without value.
 - A `pnpm check` beside a shoot or other heavy run can hit 5 s vitest timeouts in untouched render tests: rerun alone before debugging.
 - Compare before/after by hash only at standstill with `performance.now`/rAF pinned in the shoot script: the resolution governor and the sim both step on wall-clock time, so other shots differ run to run.
 - Headless screenshots run on software GL and passed a see-through skyline; perspective realism changes need an owner device check before calling them done.
-- `node scripts/shoot-views.mjs --diff <before-dir>` compares pinned shots per view (`pnpm shoot --out <dir>` takes them); `?perf=1` fps is meaningless on SwiftShader.
+- `node scripts/shoot-views.mjs --diff <before-dir>` compares pinned shots per view (`pnpm shoot --out <dir>` takes them; `--truck <id>`, `--trailer <id|none>`, `--glance left|right|both` pick the vehicles and look-around cockpit shots, named per truck and glance); `?perf=1` fps is meaningless on SwiftShader.
 - `pnpm shoot` covers one exercise per layout: for content or layout refactors that claim no visual change, also compare `yardProps` geometry (positions, colours, order) against main for every layout × exercise, including no exercise.
 
 ## Workflow

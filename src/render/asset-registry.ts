@@ -20,6 +20,8 @@ export const ASSET_REGISTRY: Readonly<
   'man-tgm-18-290-mzgw-body': { kind: 'glb', flag: 'vehicleGlb' },
   'hueffermann-hpa-24-81-l-trailer': { kind: 'glb', flag: 'vehicleGlb' },
   'krone-azw-18-trailer': { kind: 'glb', flag: 'vehicleGlb' },
+  'avs-dw-50-de-15-trailer': { kind: 'glb', flag: 'vehicleGlb' },
+  'kaeser-m42-thw-trailer': { kind: 'glb', flag: 'vehicleGlb' },
   coupling: { kind: 'glb', flag: 'couplingGlb' },
   'arocs-1835-ak-interior': { kind: 'glb', flag: 'interiorGlb' },
   'man-le-18-280-interior': { kind: 'glb', flag: 'interiorGlb' },

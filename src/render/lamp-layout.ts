@@ -28,7 +28,6 @@ import {
   RAMP_GAP,
   RAMP_HEIGHT,
   RAMP_WIDTH,
-  SWAP_BODY_HEIGHT,
   bodyFrame,
   trailerFrame,
 } from './trailer-dims';
@@ -129,6 +128,8 @@ const REPEATER = { behindFront: 1.75, aboveFrame: 0.25 } as const; // cat 6 side
 const CAB_MARKER_BEHIND_FRONT = 2.9; // rear edge, inside R48 6.18.4.3's 3 m
 const SIDE_MARKER_REACH = 3; // R48 6.18.4.3, foremost marker from the front
 const TRAILER_FRONT = { bracket: 0.1, inset: 0.005, gap: 0.01 } as const;
+/** Width (m) above which end-outline markers may be fitted: R48 6.13.1, StVZO §51b(2) with §49a(1). */
+const END_OUTLINE_FROM = 1.8;
 const DOLLY_MARKER = { behindKink: 0.3, bracket: 0.05, relief: 0.02 } as const;
 const REAR_CORNER = { length: 0.3, width: 0.1, height: 0.12 } as const; // lafette rear side marker block
 const PLATE_LAMP = { halfWidth: 0.06, height: 0.03, belowGuardTop: 0.01 } as const;
@@ -258,10 +259,11 @@ function workPair(
   housing: Range,
   z: Range,
   extra: (side: number) => Bracket[],
+  centre: number = WORK_LAMP.lateral,
 ): void {
   const w = WORK_LAMP.width;
   for (const side of SIDES) {
-    const y = lateral(side, WORK_LAMP.lateral - w / 2, WORK_LAMP.lateral + w / 2);
+    const y = lateral(side, centre - w / 2, centre + w / 2);
     sink.brackets.push(...extra(side), { part, box: boxOf(housing, y, z), shell: false });
     sink.lamps.push({
       id: `work-${sideName(side)}`,
@@ -540,15 +542,16 @@ export function truckLamps(spec: TruckSpec, cabLength = CAB_LENGTH): LampLayout 
 
 export type LampVariant = 'procedural' | 'shell';
 
-const rigidShell = (spec: TrailerSpec): Error =>
-  new Error(`${spec.id}: a rigid trailer has no shell yet, so no shell lamps`);
+/** Whether `variant` takes a turntable shell's own layout; a rigid trailer's shell carries the procedural lamps. */
+const ownShellLayout = (spec: TrailerSpec, variant: LampVariant): boolean =>
+  variant === 'shell' && spec.joint === 'turntable';
 
 /** The trailer's side marking in `variant`: on the swap body, the deck slab or the lafette's side guard. */
 export function trailerSideRun(spec: TrailerSpec, variant: LampVariant): SideRun {
   const f = bodyFrame(spec);
   const kind = TRAILER_LOOKS[spec.id].kind;
-  if (variant === 'shell' && spec.joint === 'rigid') throw rigidShell(spec);
-  if (variant === 'shell' && kind === 'lafette' && spec.joint === 'turntable') {
+  const shell = ownShellLayout(spec, variant);
+  if (shell && kind === 'lafette' && spec.joint === 'turntable') {
     const guard = lafetteGuard(spec);
     const [b0, b1] = LAFETTE.guardBars[1];
     return {
@@ -558,11 +561,11 @@ export function trailerSideRun(spec: TrailerSpec, variant: LampVariant): SideRun
       profile: [],
     };
   }
-  const deck = variant === 'shell' && kind === 'low-loader' ? lowLoaderDeck(spec) : null;
+  const deck = shell && kind === 'low-loader' ? lowLoaderDeck(spec) : null;
   return {
     span: [f.a.rearX + END_MARGIN, f.a.frontX - END_MARGIN],
     zc: f.isBox ? f.deck + STRIP : (f.deck + f.underside) / 2,
-    room: f.isBox ? SWAP_BODY_HEIGHT : f.deck - f.underside,
+    room: f.isBox ? f.bodyHeight : f.deck - f.underside,
     profile:
       deck === null
         ? []
@@ -579,16 +582,17 @@ export function trailerSideRun(spec: TrailerSpec, variant: LampVariant): SideRun
  * O4's three category 5 lamps per side.
  */
 export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayout {
-  if (variant === 'shell' && spec.joint === 'rigid') throw rigidShell(spec);
   const f = bodyFrame(spec);
-  const { a, hw, deck, underside, isBox } = f;
+  const { a, hw, deck, underside, isBox, bodyHeight } = f;
   const kind = TRAILER_LOOKS[spec.id].kind;
-  const lafette = variant === 'shell' && kind === 'lafette';
-  const lowDeck = variant === 'shell' && kind === 'low-loader' ? lowLoaderDeck(spec) : null;
+  const shell = ownShellLayout(spec, variant);
+  const lafette = shell && kind === 'lafette';
+  const lowDeck = shell && kind === 'low-loader' ? lowLoaderDeck(spec) : null;
   const sink: Sink = { lamps: [], brackets: [] };
   const lamp = (l: Omit<Lamp, 'shell' | 'seat'> & Partial<Pick<Lamp, 'shell' | 'seat'>>): void => {
     sink.lamps.push({ shell: false, seat: 'part', ...l });
   };
+  const outlined = 2 * hw > END_OUTLINE_FROM;
 
   // front: position and end-outline markers side by side at each corner
   const frontZ: Range = isBox
@@ -613,16 +617,18 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
     const x: Range = [a.frontX, a.frontX + LENS_DEPTH];
     const outline = hw - TRAILER_FRONT.inset;
     const width = (TRAILER_FRONT.bracket - 2 * TRAILER_FRONT.inset - TRAILER_FRONT.gap) / 2;
-    lamp({
-      id: `end-outline-front-${sideName(side)}`,
-      fns: ['end-outline-front'],
-      side,
-      part: 'trailer',
-      facing: 'front',
-      box: boxOf(x, lateral(side, outline - width, outline), frontZ),
-      hue: HUE.plateWhite,
-      seat,
-    });
+    if (outlined) {
+      lamp({
+        id: `end-outline-front-${sideName(side)}`,
+        fns: ['end-outline-front'],
+        side,
+        part: 'trailer',
+        facing: 'front',
+        box: boxOf(x, lateral(side, outline - width, outline), frontZ),
+        hue: HUE.plateWhite,
+        seat,
+      });
+    }
     const position = outline - width - TRAILER_FRONT.gap;
     lamp({
       id: `front-position-${sideName(side)}`,
@@ -770,25 +776,36 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
     });
     if (lafette) return near(deck + LAFETTE.lampBar.height, hw - 0.02);
     if (lowDeck !== null) return near(lowDeck.carrierTop + 0.01, hw - 0.005, STRIP - 0.01);
-    if (isBox) return near(deck + SWAP_BODY_HEIGHT, hw - 0.005, STRIP - 0.01);
+    if (isBox) return near(deck + bodyHeight, hw - 0.005, STRIP - 0.01);
     return near(deck + RAMP_HEIGHT, RAMP_GAP + RAMP_WIDTH - 0.01);
   };
-  const outline = outlineAt();
-  for (const side of SIDES) {
-    lamp({
-      id: `end-outline-rear-${sideName(side)}`,
-      fns: ['end-outline-rear'],
-      side,
-      part: 'trailer',
-      facing: 'rear',
-      box: boxOf(rearX, outline.y(side), outline.z),
-      hue: HUE.tailLamp,
-    });
+  if (outlined) {
+    const outline = outlineAt();
+    for (const side of SIDES) {
+      lamp({
+        id: `end-outline-rear-${sideName(side)}`,
+        fns: ['end-outline-rear'],
+        side,
+        part: 'trailer',
+        facing: 'rear',
+        box: boxOf(rearX, outline.y(side), outline.z),
+        hue: HUE.tailLamp,
+      });
+    }
+    rearViewLamps(sink, 'trailer', a.rearX, hw, outline.edge, outline.z);
   }
-  rearViewLamps(sink, 'trailer', a.rearX, hw, outline.edge, outline.z);
-  const flush = (x: number, top: number): void => {
-    const z0 = top - WORK_LAMP.belowTop;
-    workPair(sink, 'trailer', [x - WORK_LAMP.housing, x], [z0, z0 + WORK_LAMP.height], () => []);
+  // a low, narrow body (a compressor canopy) takes them nearer its top and inside its width
+  const flush = (x: number, top: number, below: number = WORK_LAMP.belowTop): void => {
+    const z0 = top - below;
+    const centre = Math.min(WORK_LAMP.lateral, hw - WORK_LAMP.width / 2 - 0.05);
+    workPair(
+      sink,
+      'trailer',
+      [x - WORK_LAMP.housing, x],
+      [z0, z0 + WORK_LAMP.height],
+      () => [],
+      centre,
+    );
   };
   if (lafette) {
     // posts on the lamp bar; the shell has no swap body to stand them on
@@ -813,7 +830,7 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
       ],
     );
   } else if (isBox) {
-    flush(a.rearX, deck + SWAP_BODY_HEIGHT);
+    flush(a.rearX, deck + bodyHeight, Math.min(WORK_LAMP.belowTop, bodyHeight / 3));
   } else if (lowDeck !== null) {
     flush(lowDeck.carrierX, lowDeck.rampTop);
   } else {

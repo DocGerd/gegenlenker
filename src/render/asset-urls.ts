@@ -10,6 +10,8 @@ import couplingUrl from './assets/coupling.glb?url';
 import groundUrl from './assets/ground.ktx2?url';
 import hueffermannUrl from './assets/hueffermann-hpa-24-81-l-trailer.glb?url';
 import kroneUrl from './assets/krone-azw-18-trailer.glb?url';
+import avsUrl from './assets/avs-dw-50-de-15-trailer.glb?url';
+import kaeserUrl from './assets/kaeser-m42-thw-trailer.glb?url';
 import manBodyUrl from './assets/man-le-18-280-body.glb?url';
 import manCabUrl from './assets/man-le-18-280-cab.glb?url';
 import manInteriorUrl from './assets/man-le-18-280-interior.glb?url';
@@ -46,6 +48,8 @@ export const ASSET_URLS: Readonly<Record<string, string>> = {
   'man-tgm-18-290-mzgw-body': mzgwBodyUrl,
   'hueffermann-hpa-24-81-l-trailer': hueffermannUrl,
   'krone-azw-18-trailer': kroneUrl,
+  'avs-dw-50-de-15-trailer': avsUrl,
+  'kaeser-m42-thw-trailer': kaeserUrl,
   coupling: couplingUrl,
   'arocs-1835-ak-interior': arocsInteriorUrl,
   'man-le-18-280-interior': manInteriorUrl,

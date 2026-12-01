@@ -11,13 +11,13 @@ import type { Texture } from 'three';
 import { proceduralAids } from './aids';
 import { proceduralEnvironment } from './environment';
 import {
+  anyTrailerShellFrom,
   BODY_SHELL_URLS,
   CAB_SHELL_URLS,
   COUPLING_URLS,
   couplingShellFrom,
   startGlbAsset,
   startShells,
-  trailerShellFrom,
   TRAILER_SHELL_URLS,
 } from './glb-shells';
 import { createGradeCheck, precompileGrade } from './grade';
@@ -104,7 +104,7 @@ export function createSceneRenderer(backend?: BackendRequest): SceneRenderer {
   const shells = {
     cab: startShells(CAB_SHELL_URLS, { onAttached, enabled: false }),
     body: startShells(BODY_SHELL_URLS, { onAttached, enabled: false }),
-    trailer: startGlbAsset(TRAILER_SHELL_URLS, trailerShellFrom, { onAttached, enabled: false }),
+    trailer: startGlbAsset(TRAILER_SHELL_URLS, anyTrailerShellFrom, { onAttached, enabled: false }),
     coupling: startGlbAsset(COUPLING_URLS, couplingShellFrom, {
       onAttached: (_key, on) => publishCoupling(on ? 'on' : null),
       enabled: false,

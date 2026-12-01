@@ -51,7 +51,7 @@ const HOOD_HALF = (() => {
 })();
 
 /** The dash top's soft crown above the straight line from the edge to the glass, fading out beside the binnacle. */
-const CROWN = { height: 0.012, fadeFrom: 0.4, fadeTo: 0.8, columns: 7 } as const;
+const CROWN = { height: 0.011, fadeFrom: 0.4, fadeTo: 0.8, columns: 7 } as const;
 /** The rolled edge's lip front under the crown, and how far the binnacle's cluster stands back behind it. */
 const HOOD = { lip: 0.014, recess: 0.045 } as const;
 /**

@@ -33,6 +33,8 @@ import {
 type Vehicle = {
   readonly name: string;
   readonly trailer: boolean;
+  /** A turntable trailer, whose dolly carries the foremost side markers. */
+  readonly dolly?: boolean;
   readonly halfWidth: number;
   readonly front: number;
   readonly rear: number;
@@ -66,9 +68,10 @@ function truckVehicle(id: (typeof TRUCK_IDS)[number], cabLength: number): Vehicl
   };
 }
 
-/** A trailer body's rear top: the swap body, a lafette's lamp bar, a low-loader's carrier or ramps. */
+/** A trailer body's rear top: the swap body or housing, a lafette's lamp bar, a low-loader's carrier or ramps. */
 function trailerRearTop(spec: TrailerSpec, variant: 'procedural' | 'shell'): number {
   const deck = spec.deckHeight.value / 1000;
+  if (spec.housingHeight !== undefined) return spec.housingHeight.value / 1000;
   const kind = TRAILER_LOOKS[spec.id].kind;
   if (variant === 'shell' && kind === 'lafette') return deck + LAFETTE.lampBar.height;
   if (variant === 'shell' && kind === 'low-loader') return lowLoaderDeck(spec).carrierTop + 0.01;
@@ -79,20 +82,23 @@ function trailerVehicle(
   id: (typeof TRAILER_IDS)[number],
   variant: 'procedural' | 'shell',
 ): Vehicle {
-  const spec = turntableTrailerById(id);
+  const spec = trailerById(id);
   const a = trailerAnchors(spec);
+  // the dolly frame stands at the turntable; a rigid trailer's eye is a body anchor
+  const turntableX = a.joint === 'turntable' ? a.turntable.x : 0;
   const shift = (l: Lamp): Lamp =>
     l.part !== 'dolly'
       ? l
       : {
           ...l,
-          box: [[l.box[0][0] + a.turntable.x, l.box[0][1] + a.turntable.x], l.box[1], l.box[2]],
+          box: [[l.box[0][0] + turntableX, l.box[0][1] + turntableX], l.box[1], l.box[2]],
         };
   return {
     name: `${id} (${variant})`,
     trailer: true,
+    dolly: a.joint === 'turntable',
     halfWidth: spec.width.value / 2000,
-    front: a.turntable.x + a.eye.x,
+    front: turntableX + a.eye.x,
     rear: a.rearX,
     rearTop: trailerRearTop(spec, variant),
     lamps: trailerLamps(spec, variant).lamps.map(shift),
@@ -118,6 +124,8 @@ const repeaters = (v: Vehicle): Lamp[] =>
   withFn(v, 'side-indicator').filter((l) => !l.fns.includes('side-marker'));
 /** The white half of the stalk lamps at the rear corners: visible from the front, though at the rear. */
 const isRearView = (l: Lamp): boolean => l.id.startsWith('end-outline-view-');
+/** Whether the vehicle carries end-outline markers; which widths must or must not is pinned below. */
+const outlined = (v: Vehicle): boolean => withFn(v, 'end-outline-rear').length > 0;
 const pair = (v: Vehicle, fn: LampFn): { left: Lamp; right: Lamp } => {
   const lamps = (fn === 'side-indicator' ? repeaters(v) : withFn(v, fn)).filter(
     (l) => !isRearView(l),
@@ -200,7 +208,17 @@ describe.each(vehicles)('R48 lamps of $name', (v) => {
     }
   });
 
+  // 6.13.1: mandatory over 2.10 m wide, optional from 1.80 m; StVZO §51b(2) with §49a(1) permits none narrower
+  it('fit end-outline markers over 2.10 m wide and none at 1.80 m or narrower (6.13.1)', () => {
+    const width = 2 * v.halfWidth;
+    for (const fn of ['end-outline-front', 'end-outline-rear'] as const) {
+      if (width > 2.1) expect(withFn(v, fn), fn).not.toHaveLength(0);
+      if (width <= 1.8) expect(withFn(v, fn), fn).toHaveLength(0);
+    }
+  });
+
   it.each(PAIRS)('place the $fn pair ($paragraph)', (rule) => {
+    if (rule.fn.startsWith('end-outline') && !outlined(v)) return;
     if ((rule.truckOnly && v.trailer) || (rule.trailerOnly && !v.trailer)) {
       // an O4 has no category 5 or 6 pair (6.5.3 B); its flashing side markers are checked below
       expect(rule.fn === 'side-indicator' ? repeaters(v) : withFn(v, rule.fn)).toHaveLength(0);
@@ -234,6 +252,7 @@ describe.each(vehicles)('R48 lamps of $name', (v) => {
   });
 
   it('put the end-outline markers at the top of their end (6.13.4.2)', () => {
+    if (!outlined(v)) return;
     const top = (fn: LampFn): number => Math.max(...withFn(v, fn).map(high));
     const front = v.lamps.filter(
       (l) => l.facing === 'front' && !l.fns.includes('end-outline-front'),
@@ -271,7 +290,7 @@ describe.each(vehicles)('R48 lamps of $name', (v) => {
     if (rearmost === undefined || foremost === undefined) throw new Error('no markers');
     expect(v.front - foremost.box[0][0], 'foremost').toBeLessThanOrEqual(3 + EPS);
     // a trailer's length runs to the drawbar eye (2.15.2), so the dolly's markers keep that reach
-    if (v.trailer) expect(foremost.part, 'foremost').toBe('dolly');
+    if (v.dolly === true) expect(foremost.part, 'foremost').toBe('dolly');
     expect(rearmost.box[0][1] - v.rear, 'rearmost').toBeLessThanOrEqual(1 + EPS);
     markers.slice(1).forEach((l, i) => {
       const prev = markers[i] as Lamp;
@@ -285,7 +304,8 @@ describe.each(vehicles)('R48 lamps of $name', (v) => {
 
   // 6.18.7 lets amber side markers flash with the same-side indicators. 6.5.3.1(c) needs it of an
   // O4's trailer, which has no category 5 lamps, and (b) of an N3 over 9 m; 6.18.9 wants them amber.
-  it('flash every amber side marker with the indicators, at least three per side (6.18.7, 6.5.3.1)', () => {
+  // Side markers are mandatory only over 6 m long (6.18.1), so a shorter trailer keeps a pair per side.
+  it('flash every amber side marker with the indicators, at least three per side over 6 m (6.18.7, 6.5.3.1)', () => {
     for (const l of withFn(v, 'side-marker')) {
       expect(l.fns, l.id).toContain('side-indicator');
       expect(l.hue, l.id).toBe(HUE.sideMarker);
@@ -294,7 +314,7 @@ describe.each(vehicles)('R48 lamps of $name', (v) => {
       const flashing = v.lamps.filter(
         (l) => l.side === side && l.fns.includes('side-marker') && l.fns.includes('side-indicator'),
       );
-      expect(flashing.length).toBeGreaterThanOrEqual(3);
+      expect(flashing.length).toBeGreaterThanOrEqual(v.front - v.rear > 6 ? 3 : 2);
     }
   });
 
@@ -302,7 +322,7 @@ describe.each(vehicles)('R48 lamps of $name', (v) => {
   // (6.13.4.3), beside the red end-outline lamps; 6.13.9 asks that the main mirrors show them.
   it('fit a white stalk lens facing forward at each rear top corner (6.13.2(a), 6.13.4)', () => {
     const lamps = v.lamps.filter(isRearView);
-    expect(lamps.map((l) => l.side).sort()).toEqual([-1, 1]);
+    expect(lamps.map((l) => l.side).sort()).toEqual(outlined(v) ? [-1, 1] : []);
     const reds = withFn(v, 'end-outline-rear');
     for (const l of lamps) {
       expect(l.fns, l.id).toEqual(['end-outline-front']);
@@ -327,7 +347,7 @@ describe.each(vehicles)('R48 lamps of $name', (v) => {
     const lenses = v.lamps.filter(
       (l) => l.fns.includes('end-outline-front') || l.fns.includes('end-outline-rear'),
     );
-    expect(lenses.length).toBeGreaterThan(0);
+    expect(lenses.length > 0).toBe(outlined(v));
     for (const l of lenses) expect(fromEdge(v, l), l.id).toBeGreaterThanOrEqual(-0.1);
   });
 
