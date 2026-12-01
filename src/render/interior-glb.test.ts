@@ -27,9 +27,11 @@ import {
   interiorParts,
   type InteriorShell,
   interiorShellFrom,
+  STILL_BEHIND,
   wheelAxis,
 } from './interior-glb';
-import { WHEEL } from './interior-dims';
+import { interiorShellParams, WHEEL, wheelPivot } from './interior-dims';
+import { anchorsOf, dot, sub, type Vec3 } from './interior/kernel';
 import { NIGHT_AMBIENT, NIGHT_TINT } from './light-rig';
 import { INTERIOR_BACKLIGHT, lookFor } from './look';
 import {
@@ -318,6 +320,47 @@ describe.each(trucks)('steering wheel of $id', (spec) => {
       expect(after.length()).toBeCloseTo(before.length(), 9);
       expect(after.dot(axis)).toBeCloseTo(before.dot(axis), 9);
     }
+  });
+
+  /** The wheel's source solids in build order: rim, three spokes, hub and pad turn; column and two stalks stand still. */
+  const TURNING_SOLIDS = 6;
+  const source = interiorShellParams(spec).meshes.wheel;
+
+  it('cuts the wheel mesh between the solids that turn and those that stand still, by a clear margin', () => {
+    expect(source).toHaveLength(TURNING_SOLIDS + 3);
+    const { centre: bodyCentre, axis: bodyAxis } = wheelPivot(anchorsOf(spec));
+    source.forEach((solid, i) => {
+      for (const face of solid.faces) {
+        const sum = face.reduce<Vec3>(
+          (a, v) => {
+            const p = solid.verts[v] as Vec3;
+            return [a[0] + p[0], a[1] + p[1], a[2] + p[2]];
+          },
+          [0, 0, 0],
+        );
+        const c: Vec3 = [sum[0] / face.length, sum[1] / face.length, sum[2] / face.length];
+        const behind = -dot(sub(c, bodyCentre), bodyAxis);
+        const side = i < TURNING_SOLIDS ? STILL_BEHIND - behind : behind - STILL_BEHIND;
+        expect(
+          side,
+          `solid ${String(i)} (${solid.hue}) at ${behind.toFixed(4)} m behind`,
+        ).toBeGreaterThan(1e-3);
+      }
+    });
+  });
+
+  it('splits the glb mesh as the source solids are, triangle for triangle', async () => {
+    const { interior, turning } = await setup();
+    const triangles = (faces: typeof source) => faces.reduce((n, s) => n + s.faces.length, 0);
+    const merged = interior.meshes.find((m) => m.name === 'interior-merged');
+    const still =
+      merged === undefined
+        ? undefined
+        : interiorParts(merged).find((m) => m.name === 'wheel-column');
+    if (still === undefined) throw new Error('no column');
+    const count = (m: Mesh): number => (m.geometry.getIndex()?.count ?? 0) / 3;
+    expect(count(turning)).toBe(triangles(source.slice(0, TURNING_SOLIDS)));
+    expect(count(still)).toBe(triangles(source.slice(TURNING_SOLIDS)));
   });
 
   it('is built about that pivot, and leaves the column and stalks still', async () => {

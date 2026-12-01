@@ -101,11 +101,11 @@ export function wheelAxis(truck: TruckSpec): WheelAxis {
 }
 
 /**
- * Metres behind the wheel's centre (against its axis) from which its mesh is the column shroud and the
- * two stalks, which stand still while the rim, spokes and hub turn. The hub ends 0.09 m behind the
- * centre, the stalks lie 0.123 to 0.147 m behind it.
+ * Metres behind the wheel's centre (against its axis) from which a triangle of its mesh, by centroid, is
+ * the column shroud or a stalk, which stand still while the rim, spokes and hub turn. It lies between the
+ * hub's last triangle (0.087) and the shroud's first (0.091); the test against the source solids pins it.
  */
-const STILL_BEHIND = 0.095;
+export const STILL_BEHIND = 0.089;
 
 /** The merged geometry of a shell with each part's range, baked once per shell. */
 type Merged = {
@@ -253,7 +253,7 @@ export type InteriorOptions = {
 
 export type GlbInterior = CockpitInterior & {
   readonly flat: FlatInterior;
-  /** What is drawn when the asset shows: the four parts merged into one mesh (`interiorParts` splits it). */
+  /** What is drawn when the asset shows: the wheel's turning part, and the rest merged into one mesh (`interiorParts` splits it). */
   readonly meshes: readonly Mesh[];
   /** Whether the asset, not the flat overlay, is what shows now. */
   readonly drawn: boolean;
@@ -298,6 +298,7 @@ export function createGlbInterior(
   const turns = truck.steering.lockToLockTurns.value;
   let wheelMesh: Mesh | null = null;
   const turn = new Quaternion();
+  const shift = new Vector3();
   let attached = false;
   let wanted = false;
   let drawn = false;
@@ -422,7 +423,7 @@ export function createGlbInterior(
         // positive steer is left: counter-clockwise for the driver, who looks down the axis against its direction
         turn.setFromAxisAngle(pivot.axis, Math.max(-1, Math.min(1, steer)) * turns * Math.PI);
         wheelMesh.quaternion.copy(turn);
-        wheelMesh.position.copy(pivot.centre).sub(pivot.centre.clone().applyQuaternion(turn));
+        wheelMesh.position.copy(pivot.centre).sub(shift.copy(pivot.centre).applyQuaternion(turn));
       }
       standing.position.copy(camera.position);
       standing.rotation.set(0, heading, 0);
