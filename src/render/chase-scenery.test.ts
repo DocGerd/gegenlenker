@@ -90,12 +90,13 @@ function scenery(layout: ResolvedLayout, preset: 'balanced' | 'high'): Box[] {
   ];
 }
 
-/** A portrait pane whose HUD leaves its lower part free, and a free rect small enough that the eye reaches `CHASE_MAX_DISTANCE`. */
+/** A portrait pane whose HUD leaves its lower part free. */
 const PORTRAIT: ChaseFrame = {
   width: 512,
   height: 800,
   clear: { x: 0, y: 440, width: 512, height: 360 },
 };
+/** A free rect small enough that the eye reaches `CHASE_MAX_DISTANCE`. */
 const AT_MAX: ChaseFrame = {
   width: 1280,
   height: 800,
@@ -179,9 +180,12 @@ describe('chase view scenery at the farthest orbit', () => {
     }
   }
 
-  /** A frame may lack scenery only looking steeply down (owner decision on #526) or with the eye pulled in, and then over little bare verge. */
+  /**
+   * A frame may lack scenery looking steeply down (owner decision on #526) over little bare verge, or with the eye pulled in (the vehicle
+   * fills it) over none.
+   */
   const mayLackScenery = ({ pitch, pulledIn }: Orbit, bare: number): boolean =>
-    (pitch >= STEEP || pulledIn) && bare <= MAX_STEEP_BARE;
+    (pitch >= STEEP && bare <= MAX_STEEP_BARE) || (pulledIn && bare === 0);
 
   function shoot(layout: ResolvedLayout, boxes: readonly Box[], pivot: Vector3): Shot {
     frustum.setFromProjectionMatrix(
