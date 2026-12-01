@@ -55,6 +55,7 @@ import {
 import { DAY, lampState, type LampState, lensLevel, type LampToggles } from './lamp-state';
 import { markerGlowGeometry } from './marker-glow';
 import { TRAILER_LOOKS, TRUCK_LOOKS } from './livery';
+import { maxRoadWheelAngle } from '../vehicles/resolve';
 import { placePose } from './coords';
 import { REALISM_HUES } from './realism-hues';
 import {
@@ -89,12 +90,16 @@ import {
   trailerFrame,
 } from './trailer-dims';
 import {
+  type AxleWheels,
   dollyDetail,
+  detailedDollyWheels,
   frontWheelDetail,
   plateGeometry,
   plateTexture,
   trailerDetail,
+  detailedTrailerWheels,
   truckDetail,
+  detailedTruckWheels,
   type TruckDetailParams,
   type PlateSpot,
 } from './vehicle-detail';
@@ -112,10 +117,13 @@ import {
   truckSchematic,
 } from './vehicle-schematic';
 import { setWeatherFrame } from './vehicle-weathering';
+import { createOdometer, rollAngle, steerYaw } from './wheel-roll';
 
 /** The mesh name of a night twin: top-down only, so never a caster. */
 export const TWIN_NAME = 'night-twin';
 export const SHADOW_NAME = 'blob-shadow';
+/** The mesh name of one axle's detailed wheels, which roll about its hub. */
+export const WHEEL_SET_NAME = 'wheel-set';
 /** Share of the contact blobs' opacity kept while the sun casts a shadow. */
 const BLOB_OPACITY_UNDER_SUN = 0.5;
 export const SHADOW_HEIGHT = 0.02; // above the markings
@@ -326,6 +334,41 @@ function resources(palette: ScenePalette, env?: VehicleEnvironment) {
       mesh.layers.set(PERSPECTIVE_LAYER);
       detailMeshes.push(mesh);
       return mesh;
+    },
+    /**
+     * The `wheelDetail` wheels of `parent`, one perspective-only mesh per axle so each rolls about
+     * its own hub; built on the first `show(true)`, hidden again by `show(false)`.
+     */
+    wheelSet(parent: Object3D, build: () => readonly AxleWheels[]) {
+      let meshes: Mesh[] | null = null;
+      let shown = false;
+      let angle = 0;
+      const sync = (): void => {
+        for (const mesh of meshes ?? []) {
+          mesh.visible = shown;
+          mesh.rotation.z = shown ? angle : 0;
+        }
+      };
+      return {
+        show: (on: boolean): void => {
+          shown = on;
+          meshes ??= on
+            ? build().map(({ x, z, geometry }) => {
+                const mesh = this.detail(geometry);
+                mesh.name = WHEEL_SET_NAME;
+                mesh.position.set(x, z, 0);
+                parent.add(mesh);
+                return mesh;
+              })
+            : null;
+          sync();
+        },
+        /** `angle` about the axle, from `rollAngle`. */
+        roll: (next: number): void => {
+          angle = next;
+          sync();
+        },
+      };
     },
     /** The material of every `detail` mesh; shells use it too, so a swap adds no state change. */
     detailMaterial(): Material {
@@ -573,6 +616,7 @@ export function proceduralTruck(
   };
   const detail = truckDetail(detailParams);
   let wheelDetail = false;
+
   const bodyDetail = res.wheelVariants(detail.geometry, () => {
     const detailed = truckDetail({ ...detailParams, wheelDetail: true });
     detailed.cabFront.dispose();
@@ -603,6 +647,11 @@ export function proceduralTruck(
   const detailMesh = res.detail(detail.geometry);
   const rearWheelMesh = res.mesh(merge(rearWheels), wheelMaterial);
   const group = new Group();
+  const rearWheelSet = res.wheelSet(group, () =>
+    detailedTruckWheels({ ...detailParams, wheelDetail: true }),
+  );
+  const odometer = createOdometer();
+  const steerLimit = maxRoadWheelAngle(spec);
   setWeatherFrame(group, {
     axles: [a.frontAxle.x, a.rearAxle.x],
     wheelRadius: TRUCK_WHEEL_RADIUS,
@@ -759,6 +808,7 @@ export function proceduralTruck(
     wheelDetail = on;
     detailMesh.geometry = bodyDetail(on);
     for (const { mesh, variant } of frontRims) mesh.geometry = variant(on);
+    rearWheelSet.show(on);
     setWheelLayers(wheelMeshes, on);
     if (bodyShell === null || loadedShells.body === null) return;
     // a rebake reports only a change of state
@@ -853,8 +903,14 @@ export function proceduralTruck(
     object: group,
     update(snapshot, switches) {
       placePose(group, snapshot.truck);
-      pivotRight.rotation.y = snapshot.roadWheelAngle;
-      pivotLeft.rotation.y = snapshot.roadWheelAngle;
+      const yaw = steerYaw(snapshot.roadWheelAngle, steerLimit);
+      pivotRight.rotation.y = yaw;
+      pivotLeft.rotation.y = yaw;
+      odometer.advance(snapshot.step, snapshot.truck, yaw);
+      rearWheelSet.roll(rollAngle(odometer.distance, TRUCK_WHEEL_RADIUS));
+      // the discs are bodies of revolution: only the detailed rims show a roll
+      const frontRoll = wheelDetail ? rollAngle(odometer.steered, TRUCK_WHEEL_RADIUS) : 0;
+      for (const { mesh } of frontRims) mesh.rotation.z = frontRoll;
       // coupled, solo or without a parked trailer, the jaw is closed
       const open = snapshot.hitch?.jawOpen ?? false;
       boltMount.position.y = open ? BOLT_LIFT : 0;
@@ -1124,6 +1180,14 @@ export function proceduralTrailer(
   setWeatherFrame(trailer, { axles: a.rearAxles.map((axle) => axle.x), wheelRadius: radius });
   const group = new Group();
   group.add(dolly, trailer);
+  const trailerWheelSet = res.wheelSet(trailer, () =>
+    detailedTrailerWheels({ ...rigParams, wheelDetail: true }),
+  );
+  const dollyWheelSet = res.wheelSet(dolly, () => [
+    detailedDollyWheels(radius, TRAILER_WHEEL_WIDTH, a.frontAxle.x, track),
+  ]);
+  const trailerOdometer = createOdometer();
+  const dollyOdometer = createOdometer();
   res.attachLampLights([trailerLampLight(spec)], trailer);
   const trailerGlow = res.markerGlow(
     trailerLamps(spec, 'procedural').lamps.filter((l) => l.part === 'trailer'),
@@ -1233,6 +1297,8 @@ export function proceduralTrailer(
     wheelDetail = on;
     detailMesh.geometry = rigDetail(on);
     rimsMesh.geometry = rimsDetail(on);
+    trailerWheelSet.show(on);
+    dollyWheelSet.show(on);
     setWheelLayers(wheelMeshes, on);
     if (applied === null || loaded === null) return;
     // a rebake reports only a change of state
@@ -1256,6 +1322,10 @@ export function proceduralTrailer(
     update(snapshot, switches) {
       placePose(dolly, snapshot.dolly);
       placePose(trailer, snapshot.trailer);
+      dollyOdometer.advance(snapshot.step, snapshot.dolly);
+      trailerOdometer.advance(snapshot.step, snapshot.trailer);
+      dollyWheelSet.roll(rollAngle(dollyOdometer.distance, radius));
+      trailerWheelSet.roll(rollAngle(trailerOdometer.distance, radius));
       hinge.rotation.z = drawbarPitch(frame, snapshot.hitch?.eyeHeight ?? a.eye.z);
       // uncoupled, nothing feeds its lamps
       if (snapshot.hitch?.coupled === false) res.updateLamps({ ...snapshot, control: PARKED }, DAY);
@@ -1423,6 +1493,10 @@ function proceduralRigidTrailer(
   const body = new Group();
   body.position.y = -radius;
   body.add(aFrameMesh, bodyMesh, frameMesh, wheelMesh, detailMesh, res.plate(rig.plate));
+  const wheelSet = res.wheelSet(body, () =>
+    detailedTrailerWheels({ ...rigParams, wheelDetail: true }),
+  );
+  const odometer = createOdometer();
   const tilt = new Group();
   tilt.name = TILT_NAME;
   tilt.position.y = radius;
@@ -1441,6 +1515,7 @@ function proceduralRigidTrailer(
     detailMesh.geometry = rigDetail(on);
     // the detailed wheels replace the discs in perspective; the level token keeps the top-down ones
     wheelMesh.visible = !on;
+    wheelSet.show(on);
   };
   const group = new Group();
   group.add(trailer);
@@ -1449,6 +1524,8 @@ function proceduralRigidTrailer(
     object: group,
     update(snapshot, switches) {
       placePose(trailer, snapshot.trailer);
+      odometer.advance(snapshot.step, snapshot.trailer);
+      wheelSet.roll(rollAngle(odometer.distance, radius));
       tilt.rotation.z = rigidPitch(frame, snapshot.hitch?.eyeHeight ?? a.eye.z);
       // uncoupled, nothing feeds its lamps
       if (snapshot.hitch?.coupled === false) res.updateLamps({ ...snapshot, control: PARKED }, DAY);

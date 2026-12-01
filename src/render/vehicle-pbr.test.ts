@@ -445,6 +445,8 @@ const makers: readonly (readonly [string, Make])[] = [
 describe.each(makers)('reflective detail of the %s', (_kind, make) => {
   it('swaps the detail material at high and restores the very same materials after', () => {
     const visual = make(fixed(new Texture()));
+    // the detailed wheels are meshes of their own, built the first time a look shows them
+    visual.setLook(lookFor(QUALITY_FLAGS.balanced, 'day'));
     const before = materialsOf(visual.object);
     visual.setLook(lookFor(QUALITY_FLAGS.high, 'day'));
     const high = materialsOf(visual.object);
@@ -482,6 +484,7 @@ describe.each(makers)('reflective detail of the %s', (_kind, make) => {
 
   it('keeps the Lambert look without a map', () => {
     const visual = make(fixed(null));
+    visual.setLook(lookFor(QUALITY_FLAGS.balanced, 'day'));
     const before = materialsOf(visual.object);
     visual.setLook(lookFor(QUALITY_FLAGS.high, 'day'));
     expect(materialsOf(visual.object)).toEqual(before);

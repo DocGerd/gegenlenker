@@ -201,7 +201,7 @@ describe.each(RIGID_KINDS)('rigid %s trailer', (kind) => {
       },
     );
 
-    it('swaps the pitched wheel discs for the detailed wheels, whose level tokens stay', () => {
+    it('swaps the pitched wheel discs for one detailed mesh per axle, whose level tokens stay', () => {
       const count = (flags: typeof QUALITY_FLAGS.high): [number, number] => {
         const visual = proceduralTrailer(spec, palette);
         visual.setLook(lookFor(flags, 'day'));
@@ -217,7 +217,7 @@ describe.each(RIGID_KINDS)('rigid %s trailer', (kind) => {
       expect(QUALITY_FLAGS.low.wheelDetail).toBe(false);
       const [highPitched, highLevel] = count(QUALITY_FLAGS.high);
       const [lowPitched, lowLevel] = count(QUALITY_FLAGS.low);
-      expect(highPitched).toBe(lowPitched - 1);
+      expect(highPitched).toBe(lowPitched - 1 + rigidFrame(spec).a.rearAxles.length);
       expect(highLevel).toBe(lowLevel);
     });
   });

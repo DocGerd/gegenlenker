@@ -42,7 +42,7 @@ import {
   trailerShellParams,
 } from './trailer-dims';
 import { trailerDetail } from './vehicle-detail';
-import { HINGE_NAME, proceduralTrailer, TWIN_NAME } from './vehicle-visual';
+import { HINGE_NAME, proceduralTrailer, TWIN_NAME, WHEEL_SET_NAME } from './vehicle-visual';
 
 const palette = Object.fromEntries(Object.keys(KEYS).map((k) => [k, 0x808080])) as ScenePalette;
 
@@ -554,7 +554,8 @@ describe.each(TRAILER_IDS)('trailer shell swap of %s', (id) => {
     const skins = (): number[] =>
       Object.values(partsOf(visual)).map((part) => {
         const casting = meshesOf(part).filter(
-          (m) => m.layers.mask === 1 << PERSPECTIVE_LAYER && m.castShadow,
+          (m) =>
+            m.layers.mask === 1 << PERSPECTIVE_LAYER && m.castShadow && m.name !== WHEEL_SET_NAME,
         );
         expect(casting).toHaveLength(1);
         return casting[0]?.geometry.getAttribute('position').count ?? 0;
@@ -563,13 +564,11 @@ describe.each(TRAILER_IDS)('trailer shell swap of %s', (id) => {
     const reported = [...d.attached];
     visual.setLook(lookFor({ ...BALANCED, wheelDetail: true }, 'day'));
     const detailed = skins();
-    // the trailer and dolly carry wheels; the drawbar has none to detail
-    const [trailerDiscs, dollyDiscs, drawbarDiscs] = discs;
-    expect(detailed).toEqual([
-      expect.toSatisfy((n: number) => n > (trailerDiscs ?? Infinity)),
-      expect.toSatisfy((n: number) => n > (dollyDiscs ?? Infinity)),
-      drawbarDiscs,
-    ]);
+    // the wheels are meshes of their own: the dolly and trailer lose their discs, the drawbar has none
+    const [dollyDiscs, trailerDiscs, drawbarDiscs] = discs;
+    expect(detailed[0]).not.toBe(dollyDiscs);
+    expect(detailed[1]).not.toBe(trailerDiscs);
+    expect(detailed[2]).toBe(drawbarDiscs);
     visual.setLook(lookFor(BALANCED, 'day'));
     expect(skins()).toEqual(discs);
     expect(d.attached).toEqual(reported);

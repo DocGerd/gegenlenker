@@ -47,7 +47,7 @@ import {
   TOP_DOWN_LAYERS,
   SHADOW_ONLY_LAYER,
 } from './seams';
-import { proceduralTruck, TWIN_NAME } from './vehicle-visual';
+import { proceduralTruck, TWIN_NAME, WHEEL_SET_NAME } from './vehicle-visual';
 
 const palette = Object.fromEntries(Object.keys(KEYS).map((k) => [k, 0x808080])) as ScenePalette;
 
@@ -585,7 +585,8 @@ describe.each(TRUCK_IDS)('shell swap of %s', (id) => {
     applyAll(d);
     const skin = (): number => {
       const casting = meshesOf(group).filter(
-        (m) => m.layers.mask === 1 << PERSPECTIVE_LAYER && m.castShadow,
+        (m) =>
+          m.layers.mask === 1 << PERSPECTIVE_LAYER && m.castShadow && m.name !== WHEEL_SET_NAME,
       );
       expect(casting).toHaveLength(1);
       return casting[0]?.geometry.getAttribute('position').count ?? 0;
@@ -594,7 +595,8 @@ describe.each(TRUCK_IDS)('shell swap of %s', (id) => {
     const reported = [...d.attached];
     visual.setLook(lookFor({ ...BALANCED, wheelDetail: true }, 'day'));
     const detailed = skin();
-    expect(detailed).toBeGreaterThan(discs);
+    // the wheels are meshes of their own: the detail swaps its discs for the running gear
+    expect(detailed).not.toBe(discs);
     visual.setLook(lookFor(BALANCED, 'day'));
     expect(skin()).toBe(discs);
     expect(d.attached).toEqual(reported);
