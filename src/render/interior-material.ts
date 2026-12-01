@@ -52,6 +52,8 @@ import { VehicleLightingModel } from './vehicle-pbr';
 export const SURFACE_ATTRIBUTE = 'interiorSurface';
 
 type Finish = {
+  /** Share of its hue the surface keeps. */
+  readonly tone: number;
   /** Albedo variation of the fine grain and the broad mottle, as shares of the hue. */
   readonly grain: number;
   readonly mottle: number;
@@ -64,13 +66,53 @@ type Finish = {
 };
 
 const FINISH: Readonly<Record<InteriorSurface, Finish>> = {
-  plastic: { grain: 0.12, mottle: 0.12, roughness: 0.75, metalness: 0, specular: 0.2, glow: 0 },
-  fabric: { grain: 0.2, mottle: 0.12, roughness: 0.95, metalness: 0, specular: 0.04, glow: 0 },
-  grip: { grain: 0.05, mottle: 0.05, roughness: 0.5, metalness: 0, specular: 0.35, glow: 0 },
-  rubber: { grain: 0.22, mottle: 0.14, roughness: 0.9, metalness: 0, specular: 0.08, glow: 0 },
-  metal: { grain: 0, mottle: 0.06, roughness: 0.35, metalness: 0.6, specular: 1, glow: 0 },
-  glow: { grain: 0, mottle: 0, roughness: 0.4, metalness: 0, specular: 0.5, glow: 1 },
-  telltale: { grain: 0, mottle: 0, roughness: 0.4, metalness: 0, specular: 0.5, glow: 0.35 },
+  plastic: {
+    tone: 1,
+    grain: 0.12,
+    mottle: 0.12,
+    roughness: 0.75,
+    metalness: 0,
+    specular: 0.2,
+    glow: 0,
+  },
+  fabric: {
+    tone: 1,
+    grain: 0.2,
+    mottle: 0.12,
+    roughness: 0.95,
+    metalness: 0,
+    specular: 0.04,
+    glow: 0,
+  },
+  grip: {
+    tone: 0.75,
+    grain: 0.05,
+    mottle: 0.05,
+    roughness: 0.5,
+    metalness: 0,
+    specular: 0.35,
+    glow: 0,
+  },
+  rubber: {
+    tone: 1,
+    grain: 0.22,
+    mottle: 0.14,
+    roughness: 0.9,
+    metalness: 0,
+    specular: 0.08,
+    glow: 0,
+  },
+  metal: { tone: 1, grain: 0, mottle: 0.06, roughness: 0.35, metalness: 0.6, specular: 1, glow: 0 },
+  glow: { tone: 1, grain: 0, mottle: 0, roughness: 0.4, metalness: 0, specular: 0.5, glow: 1 },
+  telltale: {
+    tone: 1,
+    grain: 0,
+    mottle: 0,
+    roughness: 0.4,
+    metalness: 0,
+    specular: 0.5,
+    glow: 0.35,
+  },
 };
 
 /** Per metre: the fine grain of moulded plastic and weave, and the broad mottle of a worn cab. */
@@ -97,7 +139,7 @@ function finishNodes(mottled: boolean) {
       return value === 0 ? sum : sum.add((masks[i] as Node<'float'>).mul(value));
     }, float(0));
   const grain = mx_noise_float(positionLocal.mul(GRAIN_FREQUENCY));
-  const shade = float(1).add(grain.mul(per('grain')));
+  const shade = per('tone').add(grain.mul(per('grain')));
   const rgb = vertexColor().rgb;
   return {
     albedo: rgb.mul(

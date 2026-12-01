@@ -186,7 +186,7 @@ const SHARED: InteriorStyle = {
     hardware: 'whiteAluminium',
   },
   wheel: {
-    rim: 'chevronBlack',
+    rim: 'anthracite',
     spoke: 'anthracite',
     hub: 'chevronBlack',
     column: 'anthracite',
