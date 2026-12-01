@@ -93,7 +93,9 @@ export type Hud = {
 
 /** The coupling and turntable limits, radians; a rigid trailer has no turntable, the truck solo no angles to show. */
 type PivotOptions =
-  { couplingLimit: number; turntableLimit: number } | { couplingLimit: number } | { solo: true };
+  | { couplingLimit: number; turntableLimit: number }
+  | { couplingLimit: number; rigid: true }
+  | { solo: true };
 
 export type HudOptions = PivotOptions & {
   mode: 'exercise' | 'yard';
@@ -800,7 +802,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   query(hud, 'action', HTMLElement).addEventListener('click', () => emit({ type: 'pause' }), {
     signal,
   });
-  const hitch = createHitchButton(hud, !solo && !('turntableLimit' in opts), { emit, signal });
+  const hitch = createHitchButton(hud, 'rigid' in opts, { emit, signal });
 
   const split = query(hud, 'split', HTMLElement);
   const splitReset = query(hud, 'splitReset', HTMLButtonElement);
