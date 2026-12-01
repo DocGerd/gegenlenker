@@ -5,8 +5,8 @@ const typical = 'typical for the vehicle class, no source found';
 const eyeBasis =
   'typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source';
 const family = 'https://www.avs-aggregatebau.de/produkte/40-125-fahrbar/';
-const housing =
-  'a 3.5 m housing: the overall length less a 1.75 m A-frame drawbar; no source found';
+const split =
+  'a 3.5 m housing and a 1.75 m A-frame drawbar splitting the 5,250 mm length to eye; no source found';
 const flap = 'below the housing frame over 15-inch tyres (render model); no source found';
 
 /** THW Fachgruppe N light-mast generator (NEA 50 kVA): a central-axle tandem on a rigid A-frame drawbar. */
@@ -34,10 +34,10 @@ export const avsDw50De15: RigidTrailerSpec = {
     `the maker's mobile 20–125 kVA units ride on a tandem axle with a rigid drawbar (${family}); not stated for this unit`,
   ),
   rearAxleSpacing: estimate(850, 'tyre diameter plus a gap, typical for a 3.5 t tandem'),
-  frontOverhang: estimate(1850, `${housing}, less the rear overhang`),
+  frontOverhang: estimate(1850, `the housing length less the rear overhang; ${split}`),
   rearOverhang: estimate(
     1650,
-    `axle group a little behind the middle of ${housing}, so the drawbar carries the 150 kg support load (${SOURCES.THW_SE})`,
+    `axle group 0.1 m behind the housing's middle, so the drawbar carries the 150 kg support load (${SOURCES.THW_SE}); ${split}`,
   ),
   lengthToEye: estimate(
     5250,

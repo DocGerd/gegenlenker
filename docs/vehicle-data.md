@@ -257,8 +257,8 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | AVS DW 50 DE 15 Lichtmast | eye.shank | 500 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
 | AVS DW 50 DE 15 Lichtmast | rearAxleCount | 2 | the maker's mobile 20–125 kVA units ride on a tandem axle with a rigid drawbar (https://www.avs-aggregatebau.de/produkte/40-125-fahrbar/); not stated for this unit |
 | AVS DW 50 DE 15 Lichtmast | rearAxleSpacing | 850 mm | tyre diameter plus a gap, typical for a 3.5 t tandem |
-| AVS DW 50 DE 15 Lichtmast | frontOverhang | 1850 mm | a 3.5 m housing: the overall length less a 1.75 m A-frame drawbar; no source found, less the rear overhang |
-| AVS DW 50 DE 15 Lichtmast | rearOverhang | 1650 mm | axle group a little behind the middle of a 3.5 m housing: the overall length less a 1.75 m A-frame drawbar; no source found, so the drawbar carries the 150 kg support load (https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/) |
+| AVS DW 50 DE 15 Lichtmast | frontOverhang | 1850 mm | the housing length less the rear overhang; a 3.5 m housing and a 1.75 m A-frame drawbar splitting the 5,250 mm length to eye; no source found |
+| AVS DW 50 DE 15 Lichtmast | rearOverhang | 1650 mm | axle group 0.1 m behind the housing's middle, so the drawbar carries the 150 kg support load (https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/); a 3.5 m housing and a 1.75 m A-frame drawbar splitting the 5,250 mm length to eye; no source found |
 | AVS DW 50 DE 15 Lichtmast | lengthToEye | 5250 mm | overall length 5,250 mm (https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/), taken as eye to body rear: the page does not say whether it includes the drawbar |
 | AVS DW 50 DE 15 Lichtmast | track | 1900 mm | tyres under the housing, inside its width; no source found |
 | AVS DW 50 DE 15 Lichtmast | deckHeight | 900 mm | housing floor over the chassis frame and 15-inch tyres; no source found |
