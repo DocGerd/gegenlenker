@@ -100,7 +100,9 @@ export type Hud = {
 
 /** The coupling and turntable limits, radians; a rigid trailer has no turntable, the truck solo no angles to show. */
 type PivotOptions =
-  { couplingLimit: number; turntableLimit: number } | { couplingLimit: number } | { solo: true };
+  | { couplingLimit: number; turntableLimit: number }
+  | { couplingLimit: number; rigid: true }
+  | { solo: true };
 
 export type HudOptions = PivotOptions & {
   mode: 'exercise' | 'yard';
@@ -473,9 +475,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   const solo = 'solo' in opts;
   // a rigid drawbar's eye rides on the jockey wheel's crank
   const stepLabel: Readonly<Record<HitchStep, MessageKey>> =
-    !solo && !('turntableLimit' in opts)
-      ? { ...STEP_LABEL, height: 'stepHeightRigid' }
-      : STEP_LABEL;
+    'rigid' in opts ? { ...STEP_LABEL, height: 'stepHeightRigid' } : STEP_LABEL;
   root.insertAdjacentHTML(
     'beforeend',
     MARKUP(

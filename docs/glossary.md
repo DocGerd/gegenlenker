@@ -8,10 +8,7 @@ One term per concept in `src/i18n/en.ts` (US spelling) and `src/i18n/de.ts`. Kee
 | Truck                                            | truck                                                                       | Lkw                                                               |
 | Truck driven without its trailer                 | no trailer (solo)                                                           | ohne Anhänger (solo)                                              |
 | Trailer's front steering part                    | drawbar                                                                     | Deichsel                                                          |
-| Drawbar fixed to the trailer, no turntable       | rigid drawbar                                                               | starre Deichsel                                                   |
-| Rigid-drawbar trailer, axles mid-body            | center-axle trailer                                                         | Zentralachsanhänger                                               |
 | Wheel that holds a parked rigid drawbar up       | jockey wheel                                                                | Stützrad                                                          |
-| Eye to the center of the axle group              | theoretical drawbar length                                                  | theoretische Deichsellänge                                        |
 | Truck-to-drawbar angle                           | coupling angle                                                              | Kupplungswinkel                                                   |
 | Join truck and trailer / part them               | couple / uncouple                                                           | ankuppeln / abkuppeln                                             |
 | Ring at the drawbar's front end                  | drawbar eye                                                                 | Zugöse                                                            |
