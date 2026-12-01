@@ -156,26 +156,6 @@
       ],
       "facing": "rear",
       "hue": "#c8102e"
-    },
-    {
-      "id": "end-outline-rear-left",
-      "box": [
-        [-1.05, -1],
-        [0.695, 0.745],
-        [1.2, 1.25]
-      ],
-      "facing": "rear",
-      "hue": "#c8102e"
-    },
-    {
-      "id": "end-outline-rear-right",
-      "box": [
-        [-1.05, -1],
-        [-0.745, -0.695],
-        [1.2, 1.25]
-      ],
-      "facing": "rear",
-      "hue": "#c8102e"
     }
   ]
 }

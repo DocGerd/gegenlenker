@@ -109,30 +109,28 @@ function cases(): Case[] {
       pose: STRAIGHT,
       occluders: async () => [await bodyOf(truck)],
     };
-    // end-outline lamps are mandatory only above 2.10 m wide (R48 6.13.2); a narrower trailer hides behind the truck
-    const trailers = TRAILER_IDS.filter((id) => trailerById(id).width.value > 2100).map(
-      (id: TrailerId): Case => {
-        const at = joints(resolveCombination(spec, trailerById(id)), {
-          x: 0,
-          y: 0,
-          th0: 0,
-          th1: 0,
-          th2: 0,
-        });
-        const pose = { x: at.trailer.x, y: at.trailer.y, heading: at.trailer.heading };
-        return {
-          name: `${truck} towing ${id} (${TRAILER_LOOKS[id].kind})`,
-          truck,
-          lamps: trailerLamps(trailerById(id), 'shell').lamps.filter(isRearView),
-          pose,
-          occluders: async () => [
-            await bodyOf(truck),
-            { mesh: (await parseAnyTrailerShell(bytes(`${id}-trailer`))).trailer.mesh, pose },
-          ],
-        };
-      },
-    );
-    return [own, ...trailers];
+    const trailers = TRAILER_IDS.map((id: TrailerId): Case => {
+      const at = joints(resolveCombination(spec, trailerById(id)), {
+        x: 0,
+        y: 0,
+        th0: 0,
+        th1: 0,
+        th2: 0,
+      });
+      const pose = { x: at.trailer.x, y: at.trailer.y, heading: at.trailer.heading };
+      return {
+        name: `${truck} towing ${id} (${TRAILER_LOOKS[id].kind})`,
+        truck,
+        lamps: trailerLamps(trailerById(id), 'shell').lamps.filter(isRearView),
+        pose,
+        occluders: async () => [
+          await bodyOf(truck),
+          { mesh: (await parseAnyTrailerShell(bytes(`${id}-trailer`))).trailer.mesh, pose },
+        ],
+      };
+    });
+    // a trailer too narrow for end-outline lamps has no stalks; lamp-layout.test.ts pins which (6.13.1)
+    return [own, ...trailers.filter((c) => c.lamps.length > 0)];
   });
 }
 

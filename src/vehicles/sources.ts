@@ -18,6 +18,8 @@ export const SOURCES = {
   STVZO43: 'https://www.gesetze-im-internet.de/stvzo_2012/__43.html',
   THW_DLE:
     'https://www.thw.de/SharedDocs/Ausstattung/DE/Fahrzeuge/anhaenger_drucklufterzeugung.html',
+  THW_CRAILSHEIM_DLE:
+    'https://ov-crailsheim.thw.de/unser-thw-ortsverband/fahrzeuge/lkw-kipper/anhaenger-dle',
   THW_SE:
     'https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/',
 } as const;

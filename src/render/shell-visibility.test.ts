@@ -159,8 +159,17 @@ describe.each(TRUCK_IDS)('mirror frustums on the straight pose: %s', (id) => {
   });
 });
 
-/** Share of the trailer shell's surface each mirror frames at the straight pose, set well below the measured share of every pairing. */
-const TRAILER_FLOOR = 0.1;
+/**
+ * Share of the trailer shell's surface each mirror frames at the straight pose, per trailer, set well
+ * below the measured share of every pairing. The narrow Kaeser sits mostly between the two mirrors'
+ * fields, as a real one does; a shell 1 m too far forward or 0.5 m off centre still falls below its floor.
+ */
+const TRAILER_FLOOR: Record<TrailerId, number> = {
+  'krone-azw-18': 0.1,
+  'hueffermann-hpa-24-81-l': 0.1,
+  'avs-dw-50-de-15': 0.1,
+  'kaeser-m42-thw': 0.03,
+};
 /** Share of the trailer shell's surface the two mirrors frame together while it is articulated. */
 const ARTICULATED_FLOOR = 0.4;
 /** The dolly sits low and far back; its floor is for the mirror on the side the drawbar swings to. */
@@ -183,17 +192,13 @@ const articulated = (sign: number): KinematicState => ({
 describe.each(TRUCK_IDS.flatMap((t) => TRAILER_IDS.map((r) => [t, r] as const)))(
   'mirror frustums on the trailer shell: %s with %s',
   (truck, trailer) => {
-    // a trailer up to 2.10 m wide hides behind the truck when straight; articulated, it shows
-    it.skipIf(trailerById(trailer).width.value <= 2100)(
-      'frame the trailer shell at the straight pose',
-      async () => {
-        const { trailer: shell } = await readTrailer(trailer);
-        const at = poses(truck, trailer, { x: 0, y: 0, th0: 0, th1: 0, th2: 0 });
-        const seen = areaInMirrors(shell.mesh, truck, LANDSCAPE, at.trailer);
-        expect(seen.left).toBeGreaterThan(TRAILER_FLOOR);
-        expect(seen.right).toBeGreaterThan(TRAILER_FLOOR);
-      },
-    );
+    it('frame the trailer shell at the straight pose', async () => {
+      const { trailer: shell } = await readTrailer(trailer);
+      const at = poses(truck, trailer, { x: 0, y: 0, th0: 0, th1: 0, th2: 0 });
+      const seen = areaInMirrors(shell.mesh, truck, LANDSCAPE, at.trailer);
+      expect(seen.left).toBeGreaterThan(TRAILER_FLOOR[trailer]);
+      expect(seen.right).toBeGreaterThan(TRAILER_FLOOR[trailer]);
+    });
 
     it.each([-1, 1])('frame the trailer shell when articulated (%i)', async (sign) => {
       const { trailer: shell } = await readTrailer(trailer);

@@ -128,6 +128,8 @@ const REPEATER = { behindFront: 1.75, aboveFrame: 0.25 } as const; // cat 6 side
 const CAB_MARKER_BEHIND_FRONT = 2.9; // rear edge, inside R48 6.18.4.3's 3 m
 const SIDE_MARKER_REACH = 3; // R48 6.18.4.3, foremost marker from the front
 const TRAILER_FRONT = { bracket: 0.1, inset: 0.005, gap: 0.01 } as const;
+/** Width (m) above which end-outline markers may be fitted: R48 6.13.1, StVZO §51b(2) with §49a(1). */
+const END_OUTLINE_FROM = 1.8;
 const DOLLY_MARKER = { behindKink: 0.3, bracket: 0.05, relief: 0.02 } as const;
 const REAR_CORNER = { length: 0.3, width: 0.1, height: 0.12 } as const; // lafette rear side marker block
 const PLATE_LAMP = { halfWidth: 0.06, height: 0.03, belowGuardTop: 0.01 } as const;
@@ -590,6 +592,7 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
   const lamp = (l: Omit<Lamp, 'shell' | 'seat'> & Partial<Pick<Lamp, 'shell' | 'seat'>>): void => {
     sink.lamps.push({ shell: false, seat: 'part', ...l });
   };
+  const outlined = 2 * hw > END_OUTLINE_FROM;
 
   // front: position and end-outline markers side by side at each corner
   const frontZ: Range = isBox
@@ -614,16 +617,18 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
     const x: Range = [a.frontX, a.frontX + LENS_DEPTH];
     const outline = hw - TRAILER_FRONT.inset;
     const width = (TRAILER_FRONT.bracket - 2 * TRAILER_FRONT.inset - TRAILER_FRONT.gap) / 2;
-    lamp({
-      id: `end-outline-front-${sideName(side)}`,
-      fns: ['end-outline-front'],
-      side,
-      part: 'trailer',
-      facing: 'front',
-      box: boxOf(x, lateral(side, outline - width, outline), frontZ),
-      hue: HUE.plateWhite,
-      seat,
-    });
+    if (outlined) {
+      lamp({
+        id: `end-outline-front-${sideName(side)}`,
+        fns: ['end-outline-front'],
+        side,
+        part: 'trailer',
+        facing: 'front',
+        box: boxOf(x, lateral(side, outline - width, outline), frontZ),
+        hue: HUE.plateWhite,
+        seat,
+      });
+    }
     const position = outline - width - TRAILER_FRONT.gap;
     lamp({
       id: `front-position-${sideName(side)}`,
@@ -774,19 +779,21 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
     if (isBox) return near(deck + bodyHeight, hw - 0.005, STRIP - 0.01);
     return near(deck + RAMP_HEIGHT, RAMP_GAP + RAMP_WIDTH - 0.01);
   };
-  const outline = outlineAt();
-  for (const side of SIDES) {
-    lamp({
-      id: `end-outline-rear-${sideName(side)}`,
-      fns: ['end-outline-rear'],
-      side,
-      part: 'trailer',
-      facing: 'rear',
-      box: boxOf(rearX, outline.y(side), outline.z),
-      hue: HUE.tailLamp,
-    });
+  if (outlined) {
+    const outline = outlineAt();
+    for (const side of SIDES) {
+      lamp({
+        id: `end-outline-rear-${sideName(side)}`,
+        fns: ['end-outline-rear'],
+        side,
+        part: 'trailer',
+        facing: 'rear',
+        box: boxOf(rearX, outline.y(side), outline.z),
+        hue: HUE.tailLamp,
+      });
+    }
+    rearViewLamps(sink, 'trailer', a.rearX, hw, outline.edge, outline.z);
   }
-  rearViewLamps(sink, 'trailer', a.rearX, hw, outline.edge, outline.z);
   // a low, narrow body (a compressor canopy) takes them nearer its top and inside its width
   const flush = (x: number, top: number, below: number = WORK_LAMP.belowTop): void => {
     const z0 = top - below;

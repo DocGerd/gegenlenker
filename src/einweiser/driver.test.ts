@@ -43,8 +43,8 @@ const STEP_CAP = 60 * 60;
 const CURVE_RUN = { rear: 5, front: 4 };
 const RIGID_REAR_RUN = 3.5;
 /**
- * How far (m) the rear end must move to his right by then: the Kaeser's 1 m rear overhang moves it
- * least, about 0.18 m when the guide is lost; a Links sign moves it about 0.14 m the other way.
+ * How far (m) the rear end must move to his right by then. The Kaeser's trailer turns as far as the
+ * AVS's, but its shorter rear overhang moves the rear end less; a Links sign still moves it the other way.
  */
 const REAR_SHIFT = (trailer: (typeof trailers)[number] | null): number =>
   trailer?.id === 'kaeser-m42-thw' ? 0.15 : 0.25;

@@ -123,8 +123,9 @@ function expectDetailFollowsWidth<T extends { width: Param }>(
   const narrow = detailHalfWidth(object);
   expect(narrow).toBeGreaterThanOrEqual(half);
   expect(narrow).toBeLessThan(half + 0.1);
-  const wide = make({ ...spec, width: { ...spec.width, value: spec.width.value + 400 } });
-  expect(detailHalfWidth(wide)).toBeCloseTo(narrow + 0.2, 5);
+  // small enough that the 1.5 m Kaeser stays below the 1.80 m end-outline lamp threshold
+  const wide = make({ ...spec, width: { ...spec.width, value: spec.width.value + 200 } });
+  expect(detailHalfWidth(wide)).toBeCloseTo(narrow + 0.1, 5);
 }
 
 describe('night twins', () => {

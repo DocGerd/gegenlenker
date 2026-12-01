@@ -2180,9 +2180,9 @@ const COUPLINGS: Partial<Record<ExerciseId, Coupling>> = {
 };
 
 /**
- * Pairs whose legs depart from the default geometry, by `exercise:mode:truck:trailer` (GKW and MzGW, #685): the
- * defaults dead-end in `place`/`walk` for them, and neighbouring values often do too, so re-sweep a
- * value rather than nudge it.
+ * Pairs whose legs depart from the default geometry, by `exercise:mode:truck:trailer` (GKW and MzGW, #685;
+ * the Kaeser): the defaults dead-end in `place`/`walk` for them, and neighbouring values often do too, so
+ * re-sweep a value rather than nudge it.
  */
 const PAIR_TUNING: Readonly<Record<string, Tune>> = {
   'dock-ramp:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { R: 17 },
@@ -2194,6 +2194,7 @@ const PAIR_TUNING: Readonly<Record<string, Tune>> = {
   'slalom:tail:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { weave: 3.4 },
   'slalom:steering:man-tgm-18-290-gkw:krone-azw-18': { weave: 2.7 },
   'slalom:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { weave: 2.7 },
+  // single points (neighbouring values fail for some pairs): the rigid retune is #703
   'dock-ramp:tail:arocs-1835-ak:kaeser-m42-thw': { R: 13 },
   'dock-ramp:tail:man-tgm-18-290-gkw:kaeser-m42-thw': { R: 18 },
   'dock-ramp:tail:man-tgm-18-290-mzgw:kaeser-m42-thw': { R: 14 },
