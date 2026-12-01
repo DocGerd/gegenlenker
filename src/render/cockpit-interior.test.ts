@@ -443,9 +443,9 @@ const CASES = ROUTES.flatMap((route) =>
 describe.each(CASES)(
   'cockpit interior seam: $label',
   ({ make, dash, mayCoverMirror, underMirror, presets, spec }) => {
-    const build = (flags: QualityFlags) => {
+    const build = (flags: QualityFlags, mode: LightingMode = 'day') => {
       const interior = make(spec, palette);
-      interior.setLook(lookFor(flags, 'day'));
+      interior.setLook(lookFor(flags, mode));
       return interior;
     };
     const shootRoute = (
@@ -518,8 +518,10 @@ describe.each(CASES)(
       }
     });
 
-    it('draws and lights nothing on the Low preset, and something on the others', () => {
-      expect(shown(build(QUALITY_FLAGS.low))).toEqual([]);
+    it('draws and lights nothing on the Low preset, by day or night, and something on the others', () => {
+      for (const mode of ['day', 'night'] as const) {
+        expect(shown(build(QUALITY_FLAGS.low, mode)), mode).toEqual([]);
+      }
       for (const preset of presets) {
         expect(drawn(build(QUALITY_FLAGS[preset])).length, preset).toBeGreaterThan(0);
       }
