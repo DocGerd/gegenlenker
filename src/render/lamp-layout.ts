@@ -637,7 +637,7 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
       });
     }
     if (outboard) {
-      // within 150 mm of the overall width (6.9.4): on the front mudguard, as on the AVS
+      // within 150 mm of the overall width (6.9.4), which only the front mudguard reaches
       const ax = Math.max(...a.rearAxles.map((axle) => axle.x));
       const reach = f.radius + MUDGUARD_LAMP.reach;
       const dx = MUDGUARD_LAMP.along * reach;
