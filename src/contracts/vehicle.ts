@@ -112,6 +112,7 @@ type TrailerBase = {
   readonly swapBodyHeight?: Param; // above the deck; box bodies only
   readonly housingHeight?: Param; // housing top above the road (mast stowed); light-mast and compressor bodies only
   readonly housingWidth?: Param; // across the housing walls, where the wheels stand outboard of it; light-mast only
+  readonly mudguardLength?: Param; // over each outboard wheel, the only part out to `width`; with `housingWidth` only
   readonly couplingLimit: Param;
   readonly underrunGuard: {
     readonly depth: Param;
@@ -152,6 +153,11 @@ export type TruckParams = {
   readonly truckRear: number; // rear axle → rear end
   readonly truckWidth: number;
 };
+/**
+ * A body narrower than `trailerWidth`, standing between its wheels: only the mudguards over the axle
+ * group, `guardLength` centred on the effective axle, reach `trailerWidth`. Absent for a full-width body.
+ */
+export type TrailerHousing = { readonly width: number; readonly guardLength: number };
 /** The keys keep their order, which the data fingerprint hashes. */
 export type TurntableTrailerParams = {
   readonly drawbar: number;
@@ -161,6 +167,7 @@ export type TurntableTrailerParams = {
   readonly trailerWidth: number;
   readonly couplingLimit: number;
   readonly turntableLimit: number;
+  readonly trailerHousing?: TrailerHousing;
 };
 /** `drawbar` runs to the effective axle, and the trailer's heading is the drawbar's. */
 export type RigidTrailerParams = {
@@ -169,6 +176,7 @@ export type RigidTrailerParams = {
   readonly trailerRearOverhang: number;
   readonly trailerWidth: number;
   readonly couplingLimit: number;
+  readonly trailerHousing?: TrailerHousing;
 };
 export type TrailerParams = TurntableTrailerParams | RigidTrailerParams;
 export type TurntableVehicleParams = TruckParams & TurntableTrailerParams;

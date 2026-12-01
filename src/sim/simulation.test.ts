@@ -702,7 +702,9 @@ describe('simulation', () => {
                     y: from.truck.y + p.truckFront * Math.sin(from.truck.heading),
                   };
             expect(dist2(mid, centre)).toBeLessThan(1e-9);
-            expect(dist2(left, right)).toBeCloseTo(gear === 'R' ? p.trailerWidth : p.truckWidth, 9);
+            // a housing between its wheels: its rear end is the housing's
+            const rear = p.trailerHousing?.width ?? p.trailerWidth;
+            expect(dist2(left, right)).toBeCloseTo(gear === 'R' ? rear : p.truckWidth, 9);
           }
         }
       }
@@ -1029,5 +1031,25 @@ describe('rigid drawbar', () => {
     expect(drawbar.cx - drawbar.halfLength).toBeCloseTo(front, 9);
     expect(trailer.cx + trailer.halfLength).toBeCloseTo(front, 9);
     expect(drawbar.cx + drawbar.halfLength).toBeCloseTo(s.coupling.x, 9);
+  });
+
+  it('boxes a housing between its wheels as the housing, then its mudguards across the axle', () => {
+    const p = resolveCombination(truckById('man-le-18-280'), trailerById('avs-dw-50-de-15'));
+    const s = createSimulation(p, origin, noContacts).snapshot();
+    const { trailerHousing } = p;
+    if (trailerHousing === undefined) throw new Error('no housing');
+    const [body, guards, ...rest] = bodyFootprints(p, s)
+      .filter((b) => b.body === 'trailer')
+      .map((b) => b.obb);
+    if (body === undefined || guards === undefined) throw new Error('no trailer boxes');
+    expect(rest).toEqual([]);
+    expect(body.halfWidth).toBeCloseTo(trailerHousing.width / 2, 9);
+    expect(guards.halfWidth).toBeCloseTo(p.trailerWidth / 2, 9);
+    expect(guards.halfLength).toBeCloseTo(trailerHousing.guardLength / 2, 9);
+    expect(guards.cx).toBeCloseTo(s.trailer.x, 9);
+    // both inside the full-width body they replace
+    expect(guards.cx + guards.halfLength).toBeLessThan(body.cx + body.halfLength);
+    expect(guards.cx - guards.halfLength).toBeGreaterThan(body.cx - body.halfLength);
+    expect(body.halfWidth).toBeLessThan(guards.halfWidth);
   });
 });

@@ -9,7 +9,7 @@ const split =
   'a 3.5 m housing and a 1.75 m A-frame drawbar splitting the 5,250 mm length to eye; no source found';
 const flap = 'below the mudguards over the outboard tyres (render model); no source found';
 
-/** THW Fachgruppe N light-mast generator (NEA 50 kVA): a central-axle tandem on a rigid A-frame drawbar. */
+/** THW Fachgruppe N light-mast generator (NEA 50 kVA): a central single axle on a rigid A-frame drawbar. */
 export const avsDw50De15: RigidTrailerSpec = {
   id: 'avs-dw-50-de-15',
   name: 'AVS DW 50 DE 15 Lichtmast',
@@ -30,14 +30,13 @@ export const avsDw50De15: RigidTrailerSpec = {
     shank: estimate(500, eyeBasis),
   },
   rearAxleCount: estimate(
-    2,
-    `the maker's mobile 20–125 kVA units ride on a tandem axle with a rigid drawbar (${family}); not stated for this unit`,
+    1,
+    `one wheel each side in every photo at ${SOURCES.THW_SE}, unlike the tandem of the maker's mobile 20–125 kVA units (${family}); not stated for this unit`,
   ),
-  rearAxleSpacing: estimate(850, 'tyre diameter plus a gap, typical for a 3.5 t tandem'),
   frontOverhang: estimate(1850, `the housing length less the rear overhang; ${split}`),
   rearOverhang: estimate(
     1650,
-    `axle group 0.1 m behind the housing's middle, so the drawbar carries the 150 kg support load (${SOURCES.THW_SE}); ${split}`,
+    `axle 0.1 m behind the housing's middle, so the drawbar carries the 150 kg support load (${SOURCES.THW_SE}); ${split}`,
   ),
   lengthToEye: estimate(
     5250,
@@ -53,6 +52,10 @@ export const avsDw50De15: RigidTrailerSpec = {
   housingWidth: estimate(
     1800,
     `the overall width less a wheel and mudguard each side, which stand outboard of the housing in the photos at ${SOURCES.THW_SE}; the rear lamps at its corners keep UN R48 6.5.4's 400 mm from the overall width; no source found`,
+  ),
+  mudguardLength: estimate(
+    700,
+    `the mudguard over each wheel, out to the overall width (photos at ${SOURCES.THW_SE}): a tyre of about 630 mm plus its clearance; no source found`,
   ),
   couplingLimit: estimate(80, 'mechanical stop near 90°: A-frame meets the truck frame end'),
   underrunGuard: {
