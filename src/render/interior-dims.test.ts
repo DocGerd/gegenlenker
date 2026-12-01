@@ -14,7 +14,9 @@ import {
   VIEW_FOV_DEG,
   VIEW_PITCH_DEG,
   viewCoords,
+  wheelPivot,
 } from './interior-dims';
+import { add, anchorsOf, cross, dot, sub } from './interior/kernel';
 
 describe('the camera and cone copies', () => {
   it('equal the cockpit camera and the flat overlay', () => {
@@ -68,6 +70,30 @@ describe.each(trucks)('interior of $id', (spec) => {
     const lateral = rim.map(([, y]) => y);
     expect((Math.max(...lateral) + Math.min(...lateral)) / 2).toBeCloseTo(eye.y, 2);
     expect(Math.min(...rim.map(([x]) => x))).toBeGreaterThan(eye.x);
+  });
+
+  it('shades the wheel smooth: a unit normal per vertex that agrees with every face', () => {
+    for (const part of params.meshes.wheel) {
+      const { normals = [], verts, faces } = part;
+      expect(normals, part.hue).toHaveLength(verts.length);
+      for (const n of normals) expect(Math.hypot(...n)).toBeCloseTo(1, 3);
+      for (const face of faces) {
+        const [p, q, r] = face.map((v) => verts[v] as Vec3);
+        const geometric = cross(sub(q as Vec3, p as Vec3), sub(r as Vec3, p as Vec3));
+        const average = face.reduce<Vec3>((sum, v) => add(sum, normals[v] as Vec3), [0, 0, 0]);
+        expect(dot(geometric, average)).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('turns the wheel about its centre, on an axis normal to the rim', () => {
+    const { centre, axis } = wheelPivot(anchorsOf(spec));
+    expect(Math.hypot(...axis)).toBeCloseTo(1, 9);
+    const [rim] = params.meshes.wheel;
+    const reach = (rim?.verts ?? []).map((v) => Math.hypot(...sub(v, centre)));
+    for (const v of rim?.verts ?? [])
+      expect(Math.abs(dot(sub(v, centre), axis))).toBeLessThan(0.0171);
+    expect(Math.max(...reach)).toBeCloseTo(0.21, 3);
   });
 
   it('puts the door tops against the cab sides', () => {
