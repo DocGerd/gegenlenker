@@ -17,10 +17,10 @@ seats) shades smooth; one without shades flat. Four vertex-coloured meshes in th
 Ambient occlusion (#692): every corner but the wheel's carries the float attribute "_AO", which the
 interior material multiplies into the albedo: how little of a short, cosine-weighted hemisphere of
 fixed rays the cab's faces and the windscreen ("glass") block. A flat face the params' eye sees, where
-its occlusion varies, gets points about SPACING apart along its edges and, beside the shaded ones,
-inside it. An edge is cut at points of its own alone and on both its faces, so they still meet corner
-to corner; an edge of an unseen face is never cut, so outlines stay straight. The wheel neither takes
-nor casts occlusion: it turns, and interior-glb.ts splits its mesh by triangle centroid.
+its occlusion varies, gets points about SPACING apart along its edges and inside it. An edge is cut at
+points of its own alone and on both its faces, so they still meet corner to corner; an edge of an
+unseen face is never cut, so outlines stay straight. The wheel neither takes nor casts occlusion: it
+turns, and interior-glb.ts splits its mesh by triangle centroid.
 
 Tested Blender version: 5.3.0 (bpy.app.version_string is printed and recorded in the manifest).
 """
@@ -135,10 +135,9 @@ def inside(poly, point, margin):
     return True
 
 
-def triangulate(corners, cut, pick=None):
-    """The face with its edges cut where cut(a, b) says, and the points of its inner grid that
-    pick({(i, j): point}) keeps (none without pick), as (points, triangles) winding as the face does;
-    the face itself where nothing is cut or kept."""
+def triangulate(corners, cut, fill):
+    """The face with its edges cut where cut(a, b) says, and a grid of inner points where fill, as
+    (points, triangles) winding as the face does; the face itself where nothing is cut or filled."""
     boundary = []
     for i, a in enumerate(corners):
         boundary.extend(edge_points(a, corners[(i + 1) % len(corners)], cut(a, corners[(i + 1) % len(corners)])))
@@ -146,17 +145,14 @@ def triangulate(corners, cut, pick=None):
     origin = corners[0]
     flat = [((p - origin).dot(u), (p - origin).dot(v)) for p in boundary]
     inner = []
-    if pick is not None:
+    if fill:
         (u0, u1), (v0, v1) = [(min(c), max(c)) for c in zip(*flat)]
         nu, nv = max(1, round((u1 - u0) / SPACING)), max(1, round((v1 - v0) / SPACING))
-        grid = {}
         for i in range(1, nu):
             for j in range(1, nv):
                 p = (u0 + (u1 - u0) * i / nu, v0 + (v1 - v0) * j / nv)
                 if inside(flat, p, SPACING / 2):
-                    grid[(i, j)] = p
-        kept = pick({k: origin + u * x + v * y for k, (x, y) in grid.items()})
-        inner = [grid[k] for k in sorted(kept)]
+                    inner.append(p)
     if len(boundary) == len(corners) and not inner:
         return corners, [tuple(range(len(corners)))]
     planar = flat + inner
@@ -197,17 +193,6 @@ def shade(points, corners, normal, tree):
     return [ambient(tree, p, normal, centre) for p in points]
 
 
-def near_shade(corners, normal, tree):
-    """A pick for triangulate: the grid points beside a shaded one, so open stretches stay coarse."""
-
-    def pick(grid):
-        values = dict(zip(grid, shade(list(grid.values()), corners, normal, tree)))
-        dark = {k for k, a in values.items() if a < 1 - EVEN}
-        return {(i, j) for i, j in grid if any((i + di, j + dj) in dark for di in (-1, 0, 1) for dj in (-1, 0, 1))}
-
-    return pick
-
-
 def colour(solid, hues, surfaces):
     return hues[solid["hue"]][:3] + [surfaces[solid["surface"]] / 255]
 
@@ -244,7 +229,7 @@ def build(solids, hues, surfaces, tree, eye):
                 if not seen:
                     silhouette.update(edges_of(corners))
                     continue
-                values = shade(triangulate(corners, lambda a, b: True, lambda grid: grid)[0], corners, normal, tree)
+                values = shade(triangulate(corners, lambda a, b: True, True)[0], corners, normal, tree)
                 if max(values) - min(values) > EVEN:
                     uneven.append(corners)
     filled = {tuple(key(c) for c in corners) for corners in uneven}
@@ -261,8 +246,8 @@ def build(solids, hues, surfaces, tree, eye):
                 ao.extend(ambient(tree, Vector(solid["verts"][i]), Vector(n), Vector(solid["verts"][i])) for i, n in zip(face, own))
             continue
         for corners, normal, seen in flat_faces(solid, eye):
-            pick = near_shade(corners, normal, tree) if tuple(key(c) for c in corners) in filled else None
-            points, triangles = triangulate(corners, lambda a, b: edge_key(a, b) in cut, pick)
+            fill = tuple(key(c) for c in corners) in filled
+            points, triangles = triangulate(corners, lambda a, b: edge_key(a, b) in cut, fill)
             values = shade(points, corners, normal, tree) if seen else [1.0] * len(points)
             shape.add([tuple(p) for p in points], triangles, tint)
             for tri in triangles:
