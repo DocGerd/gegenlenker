@@ -2194,6 +2194,11 @@ const PAIR_TUNING: Readonly<Record<string, Tune>> = {
   'slalom:tail:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { weave: 3.4 },
   'slalom:steering:man-tgm-18-290-gkw:krone-azw-18': { weave: 2.7 },
   'slalom:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { weave: 2.7 },
+  'dock-ramp:tail:arocs-1835-ak:kaeser-m42-thw': { R: 13 },
+  'dock-ramp:tail:man-tgm-18-290-gkw:kaeser-m42-thw': { R: 18 },
+  'dock-ramp:tail:man-tgm-18-290-mzgw:kaeser-m42-thw': { R: 14 },
+  'reverse-bay:tail:man-tgm-18-290-mzgw:kaeser-m42-thw': { R: 16 },
+  'slalom:steering:man-tgm-18-290-mzgw:kaeser-m42-thw': { weave: 2.8 },
 };
 
 /** Every truck with every trailer. */
