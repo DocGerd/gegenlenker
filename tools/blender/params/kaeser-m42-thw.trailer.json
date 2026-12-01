@@ -3,6 +3,7 @@
   "schema": 4,
   "kind": "compressor",
   "width": 1.5,
+  "housingWidth": 1.5,
   "rearX": -1,
   "frontX": 1.1,
   "deck": 0.75,

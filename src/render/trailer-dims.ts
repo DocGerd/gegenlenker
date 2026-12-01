@@ -52,7 +52,11 @@ export const DRAWBAR_SHELL = {
 /** What a body needs whatever its joint. Body frame: the effective rear axle is the origin. */
 export function bodyFrame(spec: TrailerSpec) {
   const a = trailerAnchors(spec);
-  const hw = spec.width.value / 2000;
+  // a light-mast housing stands between its wheels, narrower than the overall width
+  const outerHw = spec.width.value / 2000;
+  const hw = (spec.housingWidth ?? spec.width).value / 2000;
+  const look: TrailerLook = TRAILER_LOOKS[spec.id];
+  const wheelWidth = look.wheelWidth ?? TRAILER_WHEEL_WIDTH;
   const track = spec.track.value / 1000;
   const deck = spec.deckHeight.value / 1000;
   // a closed body on the deck: a swap body, a light-mast housing or a compressor canopy
@@ -70,7 +74,7 @@ export function bodyFrame(spec: TrailerSpec) {
     radius - AXLE_HALF_THICKNESS,
     radius + AXLE_HALF_THICKNESS,
   ];
-  return { a, hw, track, deck, isBox, bodyHeight, underside, radius, axleZ };
+  return { a, hw, outerHw, track, wheelWidth, deck, isBox, bodyHeight, underside, radius, axleZ };
 }
 
 /**
@@ -320,6 +324,7 @@ export function rigidShellParams(
     schema: 4,
     kind: look.kind,
     width: metres(spec.width),
+    housingWidth: round(2 * f.hw),
     rearX: round(a.rearX),
     frontX: round(a.frontX),
     deck: round(f.deck),
@@ -328,7 +333,7 @@ export function rigidShellParams(
     track: round(f.track),
     wheelRadius: round(f.radius),
     axleZ: f.axleZ.map(round),
-    wheelWidth: TRAILER_WHEEL_WIDTH,
+    wheelWidth: f.wheelWidth,
     axleHalf: AXLE_HALF_THICKNESS,
     rearAxleXs: a.rearAxles.map((axle) => round(axle.x)),
     rail: { halfGap: RAIL_HALF_GAP, width: RAIL_WIDTH },

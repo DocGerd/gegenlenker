@@ -68,6 +68,8 @@ const RIGID_IDS = TRAILER_IDS.filter((id) => trailerById(id).joint === 'rigid');
 const MIN_VERTICES = { trailer: 600, dolly: 250, drawbar: 500 } as const;
 /** Meshopt quantisation moves positions by a couple of millimetres. */
 const TOLERANCE = 5e-3;
+/** A mudguard's outer radius over its tyre's: `MUDGUARD` gap and thickness in `trailer_shell.py`. */
+const MUDGUARD_REACH = 0.04;
 const COLOUR_TOLERANCE = 1 / 255;
 
 /** Plan distance from (tx, 0) to the segment p-q, in three space (x, z). */
@@ -719,8 +721,20 @@ describe.each(RIGID_IDS)('rigid trailer shell of %s', (id) => {
     expect(box.min.x).toBeCloseTo(f.a.rearX, 2);
     expect(box.max.x).toBeLessThanOrEqual(eyeRim + TOLERANCE);
     expect(box.max.x).toBeCloseTo(eyeRim, 2);
-    expect(Math.max(-box.min.z, box.max.z)).toBeLessThanOrEqual(f.hw + TOLERANCE);
-    expect(Math.max(-box.min.z, box.max.z)).toBeCloseTo(f.hw, 2);
+    expect(Math.max(-box.min.z, box.max.z)).toBeLessThanOrEqual(f.outerHw + TOLERANCE);
+    // only mudguards over outboard wheels pass the housing's half width, which the housing fills
+    const arch = f.radius + MUDGUARD_REACH + TOLERANCE;
+    const v = new Vector3();
+    const position = mesh.geometry.getAttribute('position');
+    let housing = 0;
+    for (let i = 0; i < position.count; i++) {
+      v.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
+      if (v.y > f.deck) housing = Math.max(housing, Math.abs(v.z));
+      if (Math.abs(v.z) <= f.hw + TOLERANCE) continue;
+      expect(f.a.rearAxles.some((axle) => Math.abs(v.x - axle.x) <= arch)).toBe(true);
+      expect(v.y).toBeLessThanOrEqual(f.radius + arch);
+    }
+    expect(housing).toBeCloseTo(f.hw, 2);
     expect(box.min.y).toBeGreaterThan(0);
     expect(box.max.y).toBeLessThanOrEqual(top + TOLERANCE);
     expect(box.max.y).toBeCloseTo(top, 2);

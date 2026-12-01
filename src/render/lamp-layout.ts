@@ -131,6 +131,12 @@ const TRAILER_FRONT = { bracket: 0.1, inset: 0.005, gap: 0.01 } as const;
 /** Width (m) above which end-outline markers may be fitted: R48 6.13.1, StVZO §51b(2) with §49a(1). */
 const END_OUTLINE_FROM = 1.8;
 const DOLLY_MARKER = { behindKink: 0.3, bracket: 0.05, relief: 0.02 } as const;
+/**
+ * A front position lamp on the front mudguard of wheels outboard of the body: `reach` is the
+ * mudguard's outer radius over the tyre's (gap and thickness of `MUDGUARD` in `trailer_shell.py`), and
+ * the bracket stands `along` that radius ahead of the axle, `rise` above the arch.
+ */
+const MUDGUARD_LAMP = { reach: 0.04, along: 0.7, rise: 0.08, depth: 0.04, inset: 0.02 } as const;
 const REAR_CORNER = { length: 0.3, width: 0.1, height: 0.12 } as const; // lafette rear side marker block
 const PLATE_LAMP = { halfWidth: 0.06, height: 0.03, belowGuardTop: 0.01 } as const;
 /**
@@ -583,7 +589,7 @@ export function trailerSideRun(spec: TrailerSpec, variant: LampVariant): SideRun
  */
 export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayout {
   const f = bodyFrame(spec);
-  const { a, hw, deck, underside, isBox, bodyHeight } = f;
+  const { a, hw, outerHw, deck, underside, isBox, bodyHeight } = f;
   const kind = TRAILER_LOOKS[spec.id].kind;
   const shell = ownShellLayout(spec, variant);
   const lafette = shell && kind === 'lafette';
@@ -592,7 +598,8 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
   const lamp = (l: Omit<Lamp, 'shell' | 'seat'> & Partial<Pick<Lamp, 'shell' | 'seat'>>): void => {
     sink.lamps.push({ shell: false, seat: 'part', ...l });
   };
-  const outlined = 2 * hw > END_OUTLINE_FROM;
+  const outlined = 2 * outerHw > END_OUTLINE_FROM;
+  const outboard = outerHw > hw;
 
   // front: position and end-outline markers side by side at each corner
   const frontZ: Range = isBox
@@ -628,6 +635,38 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
         hue: HUE.plateWhite,
         seat,
       });
+    }
+    if (outboard) {
+      // within 150 mm of the overall width (6.9.4): on the front mudguard, as on the AVS
+      const ax = Math.max(...a.rearAxles.map((axle) => axle.x));
+      const reach = f.radius + MUDGUARD_LAMP.reach;
+      const dx = MUDGUARD_LAMP.along * reach;
+      const crown = f.radius + Math.sqrt(reach ** 2 - dx ** 2);
+      const y = lateral(
+        side,
+        outerHw - MUDGUARD_LAMP.inset - SMALL_LAMP.width,
+        outerHw - MUDGUARD_LAMP.inset,
+      );
+      const top = crown + MUDGUARD_LAMP.rise;
+      sink.brackets.push({
+        part: 'trailer',
+        box: boxOf([ax + dx, ax + dx + MUDGUARD_LAMP.depth], y, [crown - MUDGUARD_LAMP.depth, top]),
+        shell: false,
+      });
+      lamp({
+        id: `front-position-${sideName(side)}`,
+        fns: ['front-position'],
+        side,
+        part: 'trailer',
+        facing: 'front',
+        box: boxOf([ax + dx + MUDGUARD_LAMP.depth, ax + dx + MUDGUARD_LAMP.depth + LENS_DEPTH], y, [
+          top - SMALL_LAMP.height,
+          top,
+        ]),
+        hue: HUE.plateWhite,
+        seat: 'detail',
+      });
+      continue;
     }
     const position = outline - width - TRAILER_FRONT.gap;
     lamp({
@@ -792,7 +831,13 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
         hue: HUE.tailLamp,
       });
     }
-    rearViewLamps(sink, 'trailer', a.rearX, hw, outline.edge, outline.z);
+    // past a narrow housing, the stalks reach out to the overall width, where the mirrors see them
+    if (outboard) {
+      const edge = outerHw - (hw - outline.edge);
+      rearViewLamps(sink, 'trailer', a.rearX, outerHw, edge, outline.z, edge - outline.edge);
+    } else {
+      rearViewLamps(sink, 'trailer', a.rearX, hw, outline.edge, outline.z);
+    }
   }
   // a low, narrow body (a compressor canopy) takes them nearer its top and inside its width
   const flush = (x: number, top: number, below: number = WORK_LAMP.belowTop): void => {

@@ -7,7 +7,7 @@ const eyeBasis =
 const family = 'https://www.avs-aggregatebau.de/produkte/40-125-fahrbar/';
 const split =
   'a 3.5 m housing and a 1.75 m A-frame drawbar splitting the 5,250 mm length to eye; no source found';
-const flap = 'below the housing frame over 15-inch tyres (render model); no source found';
+const flap = 'below the mudguards over the outboard tyres (render model); no source found';
 
 /** THW Fachgruppe N light-mast generator (NEA 50 kVA): a central-axle tandem on a rigid A-frame drawbar. */
 export const avsDw50De15: RigidTrailerSpec = {
@@ -44,12 +44,16 @@ export const avsDw50De15: RigidTrailerSpec = {
     `overall length 5,250 mm (${SOURCES.THW_SE}), taken as eye to body rear: the page does not say whether it includes the drawbar`,
   ),
   width: sourced(2350, SOURCES.THW_SE),
-  track: estimate(1900, 'tyres under the housing, inside its width; no source found'),
-  deckHeight: estimate(
-    900,
-    'housing floor over the chassis frame and 15-inch tyres; no source found',
+  track: estimate(
+    2080,
+    `the wheels stand outboard of the housing (photos at ${SOURCES.THW_SE}); their mudguards end at the overall width; no source found`,
   ),
+  deckHeight: estimate(900, 'housing floor over the chassis frame; no source found'),
   housingHeight: sourced(2550, SOURCES.THW_SE),
+  housingWidth: estimate(
+    1800,
+    `the overall width less a wheel and mudguard each side, which stand outboard of the housing in the photos at ${SOURCES.THW_SE}; the rear lamps at its corners keep UN R48 6.5.4's 400 mm from the overall width; no source found`,
+  ),
   couplingLimit: estimate(80, 'mechanical stop near 90°: A-frame meets the truck frame end'),
   underrunGuard: {
     depth: estimate(50, typical),
@@ -60,7 +64,10 @@ export const avsDw50De15: RigidTrailerSpec = {
     strutWidth: estimate(100, typical),
   },
   tailLamp: {
-    inset: estimate(150, typical),
+    inset: estimate(
+      20,
+      `at the housing's rear corners (photos at ${SOURCES.THW_SE}), inside UN R48 6.5.4's 400 mm from the overall width`,
+    ),
     width: estimate(360, typical),
     sill: estimate(
       100,
