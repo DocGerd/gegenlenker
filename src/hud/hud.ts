@@ -28,7 +28,6 @@ import {
   hasTopDown,
   messageColumn,
   readSafeInsets,
-  sightCueBox,
   type MeasuredLegend,
 } from '../render/viewports';
 import { actionFor, isAction, signSlots, type Action } from '../input/keymap';
@@ -38,8 +37,8 @@ import { aidSwatch, sightSwatch } from './aid-swatches';
 import type { Ahead } from '../sim/predict';
 import { createCounters } from './counters';
 import { place, query, setHidden } from './dom';
+import { createEinweiserReadout } from './einweiser-readout';
 import { createGauge, type Gauge } from './gauges';
-import { SIGHT_CUE_KEY, sightCue, type SightCue } from './sight-cue';
 import { signPictogram } from './sign-pictogram';
 import { createSplitDivider, type SplitAction } from './split-divider';
 import './hud.css';
@@ -491,11 +490,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   const hitchEl = hud.querySelector<HTMLElement>('[data-hud="hitch"]');
   const uncouple = hud.querySelector<HTMLButtonElement>('[data-hud="uncouple"]');
   // the Einweiser's alone
-  const sightBox = hud.querySelector<HTMLElement>('[data-hud="sight"]');
-  const sightText = hud.querySelector<HTMLElement>('[data-hud="sightText"]');
-  const signName = hud.querySelector<HTMLElement>('[data-hud="signName"]');
-  const lockHint = hud.querySelector<HTMLElement>('[data-hud="lockHint"]');
-  const signSlots = [...hud.querySelectorAll<HTMLElement>('[data-sign]')];
+  const einweiser = createEinweiserReadout(hud);
   const action = query(hud, 'action', HTMLElement);
   const goalCue = query(hud, 'goalCue', HTMLElement);
   const goalCueView = createGoalCueView(goalCue);
@@ -938,19 +933,6 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   /** A gear other than P has been selected: the start hint is done. */
   let started = false;
 
-  let shownSign: SignId | null = null;
-  let shownCue: SightCue | null = null;
-  /** Marks `sign`'s slot and names it beside the bar. */
-  const showSign = (sign: SignId | null): void => {
-    shownSign = sign;
-    if (signName !== null) signName.textContent = t(sign === null ? 'signNone' : SIGN_NAME[sign]);
-    for (const slot of signSlots) {
-      if (slot.dataset['sign'] === sign) slot.setAttribute('aria-current', 'true');
-      else slot.removeAttribute('aria-current');
-    }
-  };
-  showSign(null);
-
   const writeSpeed = (tenths: number): void => {
     shownTenths = tenths;
     if (speed) speed.textContent = `${formatNumber(tenths / 10, 1)} km/h`;
@@ -1088,12 +1070,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
         }
       });
       const insets = readSafeInsets();
-      if (c && sightBox !== null) {
-        // in the cockpit element's frame
-        const box = sightCueBox(c, insets);
-        sightBox.style.left = `${box.x - c.x}px`;
-        sightBox.style.top = `${box.y - c.y}px`;
-      }
+      if (c) einweiser.placeCue(c, insets);
       const column = messageColumn(views, laidOutLegend(), insets);
       toastWrap.style.left = `${column.x}px`;
       toastWrap.style.top = `${column.y}px`;
@@ -1214,21 +1191,10 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
       goalCueView.set(cue);
     },
     setEinweiser(state) {
-      if (signName === null) return;
-      const sign = state?.sign ?? null;
-      if (sign !== shownSign) showSign(sign);
-      const cue =
-        state === null ? null : sightCue(state.sight, state.unclear, state.refusal, state.coupled);
-      if (cue === shownCue || sightBox === null || sightText === null) return;
-      shownCue = cue;
-      setHidden(sightBox, cue === null);
-      if (cue === null) return;
-      sightText.textContent = t(SIGHT_CUE_KEY[cue]);
-      const warns = cue === 'none' || cue === 'unclear' || cue === 'cutBack' || cue === 'halted';
-      sightBox.dataset['sight'] = warns ? cue : 'seen';
+      einweiser.set(state);
     },
     setMouseLocked(locked) {
-      if (lockHint !== null) setHidden(lockHint, !locked);
+      einweiser.setMouseLocked(locked);
     },
     onAction(cb) {
       listeners.push(cb);
