@@ -715,24 +715,25 @@ describe('the interior check', () => {
 });
 
 describe.each(trucks)('interior surfaces of $id', (spec) => {
-  it('lays every drawn triangle on a source face of its own surface, and loses no area', async () => {
+  it('lays every drawn triangle on a source face of its own surface, and covers every source face', async () => {
     const interior = createGlbInterior(spec);
     interior.attach(await glb(spec.id));
     // in the glb's frame (x, z, -y); a face counter-clockwise, by Newell's normal
     type Face = { surface: number; corners: Vector3[]; normal: Vector3; area: number };
+    const faceOf = (surface: number, corners: Vector3[]): Face => {
+      const sum = corners.reduce(
+        (n, p, i) => n.add(p.clone().cross(corners[(i + 1) % corners.length] as Vector3)),
+        new Vector3(),
+      );
+      return { surface, corners, area: sum.length() / 2, normal: sum.normalize() };
+    };
     const faces: Face[] = [];
     for (const solids of Object.values(interiorShellParams(spec).meshes)) {
       for (const { verts, faces: own, surface } of solids) {
         const points = verts.map(([x, y, z]) => new Vector3(x, z, -y));
         for (const face of own) {
           const corners = face.map((i) => points[i] as Vector3);
-          const sum = corners.reduce(
-            (n, p, i) => n.add(p.clone().cross(corners[(i + 1) % corners.length] as Vector3)),
-            new Vector3(),
-          );
-          const area = sum.length() / 2;
-          const normal = sum.normalize();
-          faces.push({ surface: SURFACES.indexOf(surface ?? 'plastic'), corners, normal, area });
+          faces.push(faceOf(SURFACES.indexOf(surface ?? 'plastic'), corners));
         }
       }
     }
@@ -750,25 +751,31 @@ describe.each(trucks)('interior surfaces of $id', (spec) => {
         return length === 0 || edge.cross(p.clone().sub(c)).dot(normal) / length > -NEAR;
       });
     const CELL = 0.25;
-    const cells = new Map<string, Face[]>();
     const cellKey = (x: number, y: number, z: number): string => `${x},${y},${z}`;
-    for (const face of faces) {
-      const box = new Box3().setFromPoints(face.corners).expandByScalar(NEAR);
-      const [lo, hi] = [box.min, box.max].map((v) => v.clone().divideScalar(CELL).floor());
-      if (lo === undefined || hi === undefined) continue;
-      for (let x = lo.x; x <= hi.x; x++)
-        for (let y = lo.y; y <= hi.y; y++)
-          for (let z = lo.z; z <= hi.z; z++) {
-            const k = cellKey(x, y, z);
-            cells.set(k, [...(cells.get(k) ?? []), face]);
-          }
-    }
+    const cellsOf = (list: readonly Face[]): ((p: Vector3) => Face[]) => {
+      const cells = new Map<string, Face[]>();
+      for (const face of list) {
+        const box = new Box3().setFromPoints(face.corners).expandByScalar(NEAR);
+        const [lo, hi] = [box.min, box.max].map((v) => v.clone().divideScalar(CELL).floor());
+        if (lo === undefined || hi === undefined) continue;
+        for (let x = lo.x; x <= hi.x; x++)
+          for (let y = lo.y; y <= hi.y; y++)
+            for (let z = lo.z; z <= hi.z; z++) {
+              const k = cellKey(x, y, z);
+              cells.set(k, [...(cells.get(k) ?? []), face]);
+            }
+      }
+      return (p: Vector3): Face[] => {
+        const at = p.clone().divideScalar(CELL).floor();
+        return cells.get(cellKey(at.x, at.y, at.z)) ?? [];
+      };
+    };
+    const sources = cellsOf(faces);
     const want: number[] = [];
     for (const { surface, area } of faces) want[surface] = (want[surface] ?? 0) + area;
     const got: number[] = [];
     const misses: string[] = [];
-    const corner = [new Vector3(), new Vector3(), new Vector3()] as const;
-    const centroid = new Vector3();
+    const drawn: Face[] = [];
     for (const mesh of interior.meshes) {
       const index = mesh.geometry.getIndex();
       const surfaces = mesh.geometry.getAttribute(SURFACE_ATTRIBUTE);
@@ -778,19 +785,38 @@ describe.each(trucks)('interior surfaces of $id', (spec) => {
         const own = [0, 1, 2].map((k) => surfaces.getX(index.getX(i + k)));
         expect(new Set(own).size).toBe(1);
         const surface = own[0] as number;
-        corner.forEach((p, k) => p.fromBufferAttribute(position, index.getX(i + k)));
-        const [a, b, c] = corner;
-        const area = b.clone().sub(a).cross(c.clone().sub(a)).length() / 2;
-        got[surface] = (got[surface] ?? 0) + area;
-        centroid.copy(a).add(b).add(c).divideScalar(3);
-        const near = centroid.clone().divideScalar(CELL).floor();
-        const under = cells.get(cellKey(near.x, near.y, near.z)) ?? [];
-        if (!under.some((f) => f.surface === surface && on(f, centroid))) {
+        const triangle = faceOf(
+          surface,
+          [0, 1, 2].map((k) => new Vector3().fromBufferAttribute(position, index.getX(i + k))),
+        );
+        drawn.push(triangle);
+        got[surface] = (got[surface] ?? 0) + triangle.area;
+        const [a, b, c] = triangle.corners as [Vector3, Vector3, Vector3];
+        const centroid = a.clone().add(b).add(c).divideScalar(3);
+        if (!sources(centroid).some((f) => f.surface === surface && on(f, centroid))) {
           misses.push(`${mesh.name} triangle ${String(i / 3)} (${String(SURFACES[surface])})`);
         }
       }
     }
     expect(misses.slice(0, 5), `${String(misses.length)} misplaced`).toEqual([]);
+    // the other way: a point inside each fan triangle of a source face lies on a drawn triangle of its
+    // surface facing its way, so no face is lost, however small
+    const shown = cellsOf(drawn);
+    const lost: string[] = [];
+    faces.forEach(({ surface, corners, normal }, n) => {
+      const [first, ...rest] = corners as [Vector3, ...Vector3[]];
+      for (let k = 0; k + 1 < rest.length; k++) {
+        const p = first
+          .clone()
+          .add(rest[k] as Vector3)
+          .add(rest[k + 1] as Vector3)
+          .divideScalar(3);
+        if (!shown(p).some((t) => t.surface === surface && t.normal.dot(normal) > 0 && on(t, p))) {
+          lost.push(`face ${String(n)} (${String(SURFACES[surface])}) fan ${String(k)}`);
+        }
+      }
+    });
+    expect(lost.slice(0, 5), `${String(lost.length)} uncovered`).toEqual([]);
     // the glb's positions are quantised: a share of each surface's area, and a floor for the small ones
     SURFACES.forEach((name, i) => {
       const area = want[i] ?? 0;
