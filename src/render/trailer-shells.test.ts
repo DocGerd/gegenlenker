@@ -560,15 +560,24 @@ describe.each(TRAILER_IDS)('trailer shell swap of %s', (id) => {
         expect(casting).toHaveLength(1);
         return casting[0]?.geometry.getAttribute('position').count ?? 0;
       });
+    // the detailed wheels are meshes of their own, outside each part's baked skin
+    const wheels = (): number[] =>
+      Object.values(partsOf(visual)).map((part) =>
+        meshesOf(part)
+          .filter((m) => m.visible && m.name === WHEEL_SET_NAME)
+          .reduce((n, m) => n + m.geometry.getAttribute('position').count, 0),
+      );
     const discs = skins();
     const reported = [...d.attached];
     visual.setLook(lookFor({ ...BALANCED, wheelDetail: true }, 'day'));
     const detailed = skins();
-    // the wheels are meshes of their own: the dolly and trailer lose their discs, the drawbar has none
+    const rolling = wheels();
+    // the dolly and trailer swap their discs for richer wheels; the drawbar has none to detail
     const [dollyDiscs, trailerDiscs, drawbarDiscs] = discs;
-    expect(detailed[0]).not.toBe(dollyDiscs);
-    expect(detailed[1]).not.toBe(trailerDiscs);
+    expect((detailed[0] ?? 0) + (rolling[0] ?? 0)).toBeGreaterThan(dollyDiscs ?? Infinity);
+    expect((detailed[1] ?? 0) + (rolling[1] ?? 0)).toBeGreaterThan(trailerDiscs ?? Infinity);
     expect(detailed[2]).toBe(drawbarDiscs);
+    expect(rolling[2]).toBe(0);
     visual.setLook(lookFor(BALANCED, 'day'));
     expect(skins()).toEqual(discs);
     expect(d.attached).toEqual(reported);

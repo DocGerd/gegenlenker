@@ -90,6 +90,21 @@ describe('createOdometer', () => {
     expect(odometer.distance).toBe(0);
   });
 
+  it('sums the path of a body on a circle, not the chord from its start', () => {
+    const odometer = createOdometer();
+    const radius = 10;
+    const steps = 50;
+    for (let i = 0; i <= steps; i++) {
+      const angle = ((Math.PI / 2) * i) / steps;
+      odometer.advance(i, {
+        x: radius * Math.sin(angle),
+        y: radius * (1 - Math.cos(angle)),
+        heading: angle,
+      });
+    }
+    expect(odometer.distance).toBeCloseTo((Math.PI / 2) * radius, 2);
+  });
+
   it('rolls a steered axle further than the axle midpoint', () => {
     const odometer = createOdometer();
     odometer.advance(0, heading(0), 0.4);
@@ -167,6 +182,35 @@ describe('the truck wheels', () => {
         expect(leftness(pivot)).toBeGreaterThan(0);
       }
       for (const pivot of steered(-0.2)) expect(leftness(pivot)).toBeLessThan(0);
+    });
+
+    it('rolls the front rims by the path of the steered hub, further than the rear axle goes', () => {
+      const visual = proceduralTruck(truck, palette);
+      visual.setLook(HIGH);
+      const shots = drive(params, { steer: 1, lever: 1 }, 150);
+      for (const shot of shots) visual.update(shot);
+      const last = shots.at(-1) as SimSnapshot;
+      expect(last.roadWheelAngle).toBeGreaterThan(0.5);
+      const hub = ({ truck: t }: SimSnapshot): [number, number] => [
+        t.x + frontAxleX * Math.cos(t.heading),
+        t.y + frontAxleX * Math.sin(t.heading),
+      ];
+      const travelled = (at: (s: SimSnapshot) => [number, number]): number =>
+        shots.slice(1).reduce((sum, shot, i) => {
+          const [x0, y0] = at(shots[i] as SimSnapshot);
+          const [x1, y1] = at(shot);
+          return sum + Math.hypot(x1 - x0, y1 - y0);
+        }, 0);
+      const path = travelled(hub);
+      const rear = travelled(({ truck: t }) => [t.x, t.y]);
+      // within one turn of the tyre, so the wrap does not hide a miss
+      expect(path).toBeLessThan(2 * Math.PI * TRUCK_WHEEL_RADIUS);
+      expect(path - rear).toBeGreaterThan(0.2);
+      const rims = pivots(visual.object).flatMap((p) =>
+        p.children.filter((c): c is Mesh => c instanceof Mesh && c.rotation.z !== 0),
+      );
+      expect(rims).toHaveLength(2);
+      for (const rim of rims) expect(-rim.rotation.z * TRUCK_WHEEL_RADIUS).toBeCloseTo(path, 2);
     });
 
     it('never turns past the steer limit', () => {

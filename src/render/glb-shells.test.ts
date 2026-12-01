@@ -591,12 +591,18 @@ describe.each(TRUCK_IDS)('shell swap of %s', (id) => {
       expect(casting).toHaveLength(1);
       return casting[0]?.geometry.getAttribute('position').count ?? 0;
     };
+    // the detailed wheels are meshes of their own, outside the baked skin
+    const wheels = (): number =>
+      meshesOf(group)
+        .filter((m) => m.visible && m.name === WHEEL_SET_NAME)
+        .reduce((n, m) => n + m.geometry.getAttribute('position').count, 0);
     const discs = skin();
+    expect(wheels()).toBe(0);
     const reported = [...d.attached];
     visual.setLook(lookFor({ ...BALANCED, wheelDetail: true }, 'day'));
     const detailed = skin();
-    // the wheels are meshes of their own: the detail swaps its discs for the running gear
-    expect(detailed).not.toBe(discs);
+    // the skin gives up its discs, and the wheels that replace them carry more than they did
+    expect(detailed + wheels()).toBeGreaterThan(discs);
     visual.setLook(lookFor(BALANCED, 'day'));
     expect(skin()).toBe(discs);
     expect(d.attached).toEqual(reported);
