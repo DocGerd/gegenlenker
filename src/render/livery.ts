@@ -39,11 +39,16 @@ export const TRUCK_LOOKS = {
 export type TrailerShellKind = 'low-loader' | 'lafette' | 'light-mast' | 'compressor';
 
 /** The perspective look of a trailer: a Hüffermann low-loader in THW blue, a bare Krone swap-body chassis, an AVS light-mast generator or a Kaeser compressor. */
-export type TrailerLook = { readonly kind: TrailerShellKind };
+export type TrailerLook = {
+  readonly kind: TrailerShellKind;
+  /** Tyre width (m) where it differs from `TRAILER_WHEEL_WIDTH`. */
+  readonly wheelWidth?: number;
+};
 
 export const TRAILER_LOOKS = {
   'hueffermann-hpa-24-81-l': { kind: 'low-loader' },
   'krone-azw-18': { kind: 'lafette' },
-  'avs-dw-50-de-15': { kind: 'light-mast' },
+  // tyres about 215 mm wide in the THW-SE photos
+  'avs-dw-50-de-15': { kind: 'light-mast', wheelWidth: 0.22 },
   'kaeser-m42-thw': { kind: 'compressor' },
 } as const satisfies Record<TrailerId, TrailerLook>;

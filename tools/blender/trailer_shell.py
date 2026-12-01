@@ -28,7 +28,7 @@ Both kinds have black half-shell mudguards over the body's tyres (not the dolly'
 no room at the turntable) and a silver turntable ring: the lower race on the dolly plate, the upper
 race under the frame.
 
-A rigid-drawbar trailer ("light-mast": a THW-blue generator housing on a central-axle tandem) exports
+A rigid-drawbar trailer ("light-mast": a THW-blue generator housing between the wheels of a central-axle tandem) exports
 "trailer" (and its lenses), "jockey" and "jockey-leg" only, in the body frame: the housing with louvred doors between a frame of
 rails and posts, the retracted light mast and its floodlight head standing in a well at the housing
 front, the chassis rails, axles and mudguards, and the A-frame drawbar with its eye, overrun
@@ -693,7 +693,7 @@ def housing(p, shape, hues):
     """The generator housing: a wall set back behind a frame of bottom and top rails and posts on each
     side (the side marking and its lamps sit on the rails), louvred doors with handles, a full rear
     wall for the lamps, and the mast well cut into the front. Returns the well's floor."""
-    hw, rear, front, deck, top = p["width"] / 2, p["rearX"], p["frontX"], p["deck"], p["top"]
+    hw, rear, front, deck, top = p["housingWidth"] / 2, p["rearX"], p["frontX"], p["deck"], p["top"]
     base, black, grey = hues["base"], hues["black"], hues["grey"]
     inset, bottom, top_rail, post = FRAME
     wall = hw - inset
@@ -761,7 +761,9 @@ def chassis_rigid(p, shape, hues):
         shape.box((x, x + 0.1), (-rail["halfGap"], rail["halfGap"]), (under + 0.05, deck), black)
     for x in p["rearAxleXs"]:
         shape.box((x - p["axleHalf"], x + p["axleHalf"]), (-p["track"] / 2, p["track"] / 2), p["axleZ"], black)
-    mudguards(p, shape, under, black)
+    # wheels outboard of the housing leave their mudguards whole
+    outboard = p["track"] / 2 - p["wheelWidth"] / 2 - MUDGUARD[2] > p["housingWidth"] / 2
+    mudguards(p, shape, p["top"] if outboard else under, black)
 
 
 def a_frame(p, shape, hues):
@@ -810,16 +812,16 @@ def jockey_leg(p, shape, hues):
 
 
 def check_rigid(p, shape, lamps=True):
-    """Inside the housing's box, but for the A-frame inside its own spread up to the eye's rim; clear of
-    the underrun guard; every procedural lamp seated (`lamps`)."""
+    """Inside the overall width and the housing's length and height, but for the A-frame inside its own
+    spread up to the eye's rim; clear of the underrun guard; every procedural lamp seated (`lamps`)."""
     hw, f = p["width"] / 2, p["aFrame"]
-    half_guard = hw - p["guard"]["inset"]
+    half_guard = p["housingWidth"] / 2 - p["guard"]["inset"]
     reach = f["spread"] + f["width"] / 2
     for (x0, x1), (y0, y1), (z0, z1) in shape.extents():
         if x0 < p["rearX"] - EPS:
             raise ValueError("a face lies behind the rear face, where the tail lamps are")
         if max(abs(y0), abs(y1)) > hw + EPS:
-            raise ValueError("a face passes the half width, where the side marking is")
+            raise ValueError("a face passes the overall half width")
         if z1 > p["top"] + EPS or z0 < -EPS:
             raise ValueError("a face passes the overall height or the road")
         if x1 > p["frontX"] + EPS and (max(abs(y0), abs(y1)) > reach + EPS or x1 > f["eyeX"] + p["eye"]["width"] / 2 + EPS):

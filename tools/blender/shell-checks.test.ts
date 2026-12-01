@@ -164,7 +164,7 @@ describe.skipIf(!python)('trailer_shell.py light-mast checks', () => {
   });
 
   it('refuse a mast well wider than the housing', () => {
-    expect(run({ ...params, width: 0.9 })).toMatch(/mast well does not fit/);
+    expect(run({ ...params, housingWidth: 0.9 })).toMatch(/mast well does not fit/);
   });
 
   it('refuse an A-frame part beyond the eye', () => {

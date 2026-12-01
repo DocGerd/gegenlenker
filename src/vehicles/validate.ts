@@ -64,6 +64,12 @@ export function validateTrailer(t: TrailerSpec): string[] {
       `${t.id}: housing height must be set exactly for light-mast and compressor bodies`,
     );
   }
+  if (
+    t.housingWidth !== undefined &&
+    (t.body !== 'light-mast' || !(t.housingWidth.value < t.width.value))
+  ) {
+    problems.push(`${t.id}: housing width must be a light-mast's and less than its width`);
+  }
   if (t.joint === 'rigid') {
     if (
       t.lengthToEye !== undefined &&

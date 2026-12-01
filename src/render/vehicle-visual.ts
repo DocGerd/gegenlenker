@@ -1405,6 +1405,7 @@ function proceduralRigidTrailer(
     a,
     hw,
     track,
+    wheelWidth,
     deck,
     isBox,
     bodyHeight,
@@ -1460,7 +1461,7 @@ function proceduralRigidTrailer(
     }
   }
   const wheels = a.rearAxles.flatMap((axle) =>
-    [-1, 1].map((side) => wheelAt(radius, TRAILER_WHEEL_WIDTH, axle.x, (side * track) / 2)),
+    [-1, 1].map((side) => wheelAt(radius, wheelWidth, axle.x, (side * track) / 2)),
   );
 
   const chassisMaterial = res.material(palette.chassis);
@@ -1471,7 +1472,7 @@ function proceduralRigidTrailer(
     rearAxleXs: a.rearAxles.map((axle) => axle.x),
     track,
     wheelRadius: radius,
-    wheelWidth: TRAILER_WHEEL_WIDTH,
+    wheelWidth,
     arms: [-1, 1].map((side) => armPath(side).map(([x, y]) => [x, y] as const)),
   });
 
@@ -1486,7 +1487,7 @@ function proceduralRigidTrailer(
     isBox,
     radius,
     track,
-    wheelWidth: TRAILER_WHEEL_WIDTH,
+    wheelWidth,
     rearAxleXs: a.rearAxles.map((axle) => axle.x),
     axleTop: axleZ[1],
     shellDeck: null,
@@ -1511,7 +1512,7 @@ function proceduralRigidTrailer(
     },
     bodyBlob(a.rearX, a.frontX, -hw, hw, BODY_SHADOW.alpha),
     ...a.rearAxles.flatMap((axle) =>
-      [-1, 1].map((side) => wheelBlob(radius, TRAILER_WHEEL_WIDTH, axle.x, (side * track) / 2)),
+      [-1, 1].map((side) => wheelBlob(radius, wheelWidth, axle.x, (side * track) / 2)),
     ),
   ];
 

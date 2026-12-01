@@ -319,7 +319,7 @@ describe.each(vehicles)('R48 lamps of $name', (v) => {
   });
 
   // 6.13.2(a): two more white lamps visible from the front, as close to the rear as practicable
-  // (6.13.4.3), beside the red end-outline lamps; 6.13.9 asks that the main mirrors show them.
+  // (6.13.4.3), beside the red end-outline lamps; rear-outline-mirror.test.ts checks the mirrors show them.
   it('fit a white stalk lens facing forward at each rear top corner (6.13.2(a), 6.13.4)', () => {
     const lamps = v.lamps.filter(isRearView);
     expect(lamps.map((l) => l.side).sort()).toEqual(outlined(v) ? [-1, 1] : []);

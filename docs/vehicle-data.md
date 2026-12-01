@@ -262,8 +262,9 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | AVS DW 50 DE 15 Lichtmast | frontOverhang | 1850 mm | the housing length less the rear overhang; a 3.5 m housing and a 1.75 m A-frame drawbar splitting the 5,250 mm length to eye; no source found |
 | AVS DW 50 DE 15 Lichtmast | rearOverhang | 1650 mm | axle group 0.1 m behind the housing's middle, so the drawbar carries the 150 kg support load (https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/); a 3.5 m housing and a 1.75 m A-frame drawbar splitting the 5,250 mm length to eye; no source found |
 | AVS DW 50 DE 15 Lichtmast | lengthToEye | 5250 mm | overall length 5,250 mm (https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/), taken as eye to body rear: the page does not say whether it includes the drawbar |
-| AVS DW 50 DE 15 Lichtmast | track | 1900 mm | tyres under the housing, inside its width; no source found |
-| AVS DW 50 DE 15 Lichtmast | deckHeight | 900 mm | housing floor over the chassis frame and 15-inch tyres; no source found |
+| AVS DW 50 DE 15 Lichtmast | track | 2080 mm | the wheels stand outboard of the housing (photos at https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/); their mudguards end at the overall width; no source found |
+| AVS DW 50 DE 15 Lichtmast | deckHeight | 900 mm | housing floor over the chassis frame; no source found |
+| AVS DW 50 DE 15 Lichtmast | housingWidth | 1800 mm | the overall width less a wheel and mudguard each side, which stand outboard of the housing in the photos at https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/; the rear lamps at its corners keep UN R48 6.5.4's 400 mm from the overall width; no source found |
 | AVS DW 50 DE 15 Lichtmast | couplingLimit | 80 ° | mechanical stop near 90°: A-frame meets the truck frame end |
 | AVS DW 50 DE 15 Lichtmast | underrunGuard.depth | 50 mm | typical for the vehicle class, no source found |
 | AVS DW 50 DE 15 Lichtmast | underrunGuard.inset | 100 mm | typical for the vehicle class, no source found |
@@ -271,13 +272,13 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | AVS DW 50 DE 15 Lichtmast | underrunGuard.height | 250 mm | typical for the vehicle class, no source found |
 | AVS DW 50 DE 15 Lichtmast | underrunGuard.strutOffset | 640 mm | typical for the vehicle class, no source found |
 | AVS DW 50 DE 15 Lichtmast | underrunGuard.strutWidth | 100 mm | typical for the vehicle class, no source found |
-| AVS DW 50 DE 15 Lichtmast | tailLamp.inset | 150 mm | typical for the vehicle class, no source found |
+| AVS DW 50 DE 15 Lichtmast | tailLamp.inset | 20 mm | at the housing's rear corners (photos at https://www.thw-se.de/neue-ausstattung-netzersatzanlage-50-kva-nea-50-mit-lichtmast-fgr-n/), inside UN R48 6.5.4's 400 mm from the overall width |
 | AVS DW 50 DE 15 Lichtmast | tailLamp.width | 360 mm | typical for the vehicle class, no source found |
 | AVS DW 50 DE 15 Lichtmast | tailLamp.sill | 100 mm | on the housing's rear face, chosen inside UN R48 6.4.4.2's 1,200 mm; no source found |
 | AVS DW 50 DE 15 Lichtmast | tailLamp.height | 200 mm | typical for the vehicle class, no source found |
 | AVS DW 50 DE 15 Lichtmast | mudflap.gap | 100 mm | typical for the vehicle class, no source found |
-| AVS DW 50 DE 15 Lichtmast | mudflap.clearance | 150 mm | below the housing frame over 15-inch tyres (render model); no source found |
-| AVS DW 50 DE 15 Lichtmast | mudflap.height | 450 mm | below the housing frame over 15-inch tyres (render model); no source found |
+| AVS DW 50 DE 15 Lichtmast | mudflap.clearance | 150 mm | below the mudguards over the outboard tyres (render model); no source found |
+| AVS DW 50 DE 15 Lichtmast | mudflap.height | 450 mm | below the mudguards over the outboard tyres (render model); no source found |
 | Kaeser M42 Drucklufterzeuger | drawbar | 2810 mm | length to eye − rear overhang |
 | Kaeser M42 Drucklufterzeuger | eye.bore | 40 mm | a drawbar eye (owner, #682; https://www.thw-mannheim.de/unser-thw-ortsverband/unsere-fahrzeuge/fgr-r-dle/ lists a coupling changeable between ball and eye), taken as the standard eye of ISO 8755 / DIN 74054; no datasheet found |
 | Kaeser M42 Drucklufterzeuger | eye.thickness | 30 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
