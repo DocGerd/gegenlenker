@@ -33,7 +33,7 @@ import {
 } from './body-dims';
 import { cabShadowCaster } from './cab-shadow';
 import { CAB_HEIGHT, CAB_LENGTH, FRAME_TOP, RAIL_BOTTOM, TRUCK_WHEEL_RADIUS } from './cab-dims';
-import { BOLT_LIFT, LEVER_PIVOT, LEVER_SWING } from './coupling-dims';
+import { BOLT_LIFT, couplingHeadYaw, LEVER_PIVOT, LEVER_SWING, slewHeadYaw } from './coupling-dims';
 import {
   applyShell,
   type CouplingShell,
@@ -129,9 +129,10 @@ const DRAWBAR_SHADOW_ALPHA = 0.25;
 export const HINGE_NAME = 'drawbar-hinge';
 /** The group a rigid trailer pitches in, about its axle; its only child is the body frame. */
 export const TILT_NAME = 'trailer-tilt';
-/** The truck's Blender coupling: its mount at the pin, the bolt's group that lifts and the lever's that swings. */
+/** The truck's Blender coupling: its mount at the pin, the head that swivels and in it the bolt's group that lifts and the lever's that swings. */
 export const COUPLING_NAMES = {
   mount: 'coupling',
+  head: 'coupling-head',
   bolt: 'coupling-bolt',
   lever: 'coupling-lever',
 } as const;
@@ -643,6 +644,9 @@ export function proceduralTruck(
   const couplingMount = new Group();
   couplingMount.name = COUPLING_NAMES.mount;
   couplingMount.position.set(a.coupling.x, a.coupling.z, -a.coupling.y);
+  const couplingHead = new Group();
+  couplingHead.name = COUPLING_NAMES.head;
+  let headTime = Number.NEGATIVE_INFINITY;
   const boltMount = new Group();
   boltMount.name = COUPLING_NAMES.bolt;
   const leverPivot = new Group();
@@ -651,7 +655,8 @@ export function proceduralTruck(
   const leverMount = new Group();
   leverMount.position.set(-LEVER_PIVOT.x, -LEVER_PIVOT.z, LEVER_PIVOT.y);
   leverPivot.add(leverMount);
-  couplingMount.add(boltMount, leverPivot);
+  couplingHead.add(boltMount, leverPivot);
+  couplingMount.add(couplingHead);
   group.add(couplingMount);
 
   // each front wheel yaws about its own kingpin, so the two share one geometry; the detailed rims face out, one each
@@ -822,7 +827,8 @@ export function proceduralTruck(
   const attachCoupling = (shell: CouplingShell): void => {
     const material = res.detailMaterial();
     const nodes = [
-      [couplingMount, shell.housing, [couplingBox]],
+      [couplingMount, shell.mount, []],
+      [couplingHead, shell.housing, [couplingBox]],
       [boltMount, shell.bolt, []],
       [leverMount, shell.lever, []],
     ] as const;
@@ -859,6 +865,13 @@ export function proceduralTruck(
       const open = snapshot.hitch?.jawOpen ?? false;
       boltMount.position.y = open ? BOLT_LIFT : 0;
       leverPivot.rotation.z = open ? LEVER_SWING : 0;
+      // without a parked trailer the truck is coupled (or solo, where the angle is 0)
+      couplingHead.rotation.y = slewHeadYaw(
+        couplingHead.rotation.y,
+        couplingHeadYaw(snapshot.hitch?.coupled ?? true, snapshot.couplingAngle),
+        snapshot.time - headTime,
+      );
+      headTime = snapshot.time;
       res.updateLamps(snapshot, switches);
       res.syncBlobs();
     },

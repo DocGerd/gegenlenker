@@ -172,22 +172,28 @@ export function trailerShellFrom(meshes: readonly Mesh[]): TrailerShell {
   return { trailer: find('trailer'), dolly: find('dolly'), drawbar: find('drawbar') };
 }
 
-/** The coupling's rigid groups: the static housing, the bolt that lifts and the lever that swings. */
+/** The coupling's rigid groups: the static mount, the head (housing) that swivels, and in it the bolt that lifts and the lever that swings. */
 export type CouplingShell = {
+  readonly mount: Shell;
   readonly housing: Shell;
   readonly bolt: Shell;
   readonly lever: Shell;
 };
 
-/** The housing, bolt and lever shells among already decoded meshes. */
+/** The mount, housing, bolt and lever shells among already decoded meshes. */
 export function couplingShellFrom(meshes: readonly Mesh[]): CouplingShell {
-  const groups = groupMeshes(meshes, ['housing', 'bolt', 'lever']);
+  const groups = groupMeshes(meshes, ['mount', 'housing', 'bolt', 'lever']);
   const find = (name: string): Shell => {
     const shell = groups.get(name);
     if (shell === undefined) throw new Error(`coupling shell lacks "${name}"`);
     return shell;
   };
-  return { housing: find('housing'), bolt: find('bolt'), lever: find('lever') };
+  return {
+    mount: find('mount'),
+    housing: find('housing'),
+    bolt: find('bolt'),
+    lever: find('lever'),
+  };
 }
 
 async function fetchShell(url: string, key: string): Promise<Shell> {
