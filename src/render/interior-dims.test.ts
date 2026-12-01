@@ -17,7 +17,13 @@ import {
   WHEEL,
   wheelPivot,
 } from './interior-dims';
-import { interiorStyle, SURFACES, surfaceAlpha, surfaceIndex } from './interior/interior-style';
+import {
+  ALPHA_STEP,
+  interiorStyle,
+  SURFACES,
+  surfaceAlpha,
+  surfaceIndex,
+} from './interior/interior-style';
 import { add, anchorsOf, cross, dot, mul, sub } from './interior/kernel';
 
 describe('the camera and cone copies', () => {
@@ -29,9 +35,10 @@ describe('the camera and cone copies', () => {
 });
 
 describe('the surface alpha', () => {
-  it('decodes every surface from its byte, a step either side included', () => {
+  it('decodes every surface from any byte nearer its own than a neighbour’s', () => {
+    const reach = ALPHA_STEP / 2 - 1;
     for (const surface of SURFACES) {
-      for (const jitter of [-1, 0, 1]) {
+      for (let jitter = -reach; jitter <= reach; jitter++) {
         const byte = Math.min(255, surfaceAlpha(surface) + jitter);
         expect(SURFACES[surfaceIndex(byte / 255)], `${surface} ${jitter}`).toBe(surface);
       }

@@ -36,7 +36,7 @@ export const surfaceOfHue = (hue: RealismHueKey): InteriorSurface => HUE_SURFACE
  * The glb carries each surface as its vertex colour's alpha byte: plastic opaque, the others in steps
  * an 8-bit quantisation keeps apart.
  */
-const ALPHA_STEP = 16;
+export const ALPHA_STEP = 16;
 export const surfaceAlpha = (surface: InteriorSurface): number =>
   255 - ALPHA_STEP * SURFACES.indexOf(surface);
 
