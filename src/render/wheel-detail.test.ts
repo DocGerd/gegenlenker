@@ -74,17 +74,63 @@ describe('tyre profile', () => {
       expect(Math.hypot(R - p.r, W / 2 - Math.abs(p.h))).toBeGreaterThan(0.4 * L.shoulder);
     }
     const floors = profile.filter((p) => Math.abs(p.r - (R - L.grooveDepth)) < EPS);
-    expect(floors).toHaveLength(2 * L.grooves.length);
+    expect(floors).toHaveLength(L.grooves.length);
   });
 });
 
 describe('detailed wheel', () => {
-  it(`revolves the tyre in ${String(WHEEL_LOOK.segments)} segments`, () => {
+  it(`revolves the tyre in ${String(WHEEL_LOOK.segments)} segments, two triangles a quad`, () => {
     const [tyre] = detailedWheel(OPTIONS[0] as WheelOptions);
     expect(tyre?.getAttribute('position').count).toBe(
-      (WHEEL_LOOK.segments + 1) * tyreProfile(R, W).length,
+      WHEEL_LOOK.segments * (tyreProfile(R, W).length - 1) * 6,
     );
   });
+
+  it('notches every other tread column down to the lug depth', () => {
+    const [tyre] = detailedWheel(OPTIONS[0] as WheelOptions);
+    const position = tyre?.getAttribute('position');
+    if (position === undefined) throw new Error('no tyre');
+    const radii = new Set<number>();
+    for (let i = 0; i < position.count; i++) {
+      // the axle runs along Three z
+      radii.add(Math.round(Math.hypot(position.getX(i), position.getY(i)) * 1e5));
+    }
+    expect(radii.has(Math.round(R * 1e5))).toBe(true);
+    expect(radii.has(Math.round((R - WHEEL_LOOK.lugDepth) * 1e5))).toBe(true);
+  });
+
+  it.each(OPTIONS.map((o) => [label(o), o] as const))(
+    'looks different after turning by any whole step of the tyre, the nuts or the valve (%s)',
+    (_label, options) => {
+      const signature = (angle: number): string => {
+        const [c, s] = [Math.cos(angle), Math.sin(angle)];
+        const seen: string[] = [];
+        for (const g of detailedWheel(options)) {
+          const position = g.getAttribute('position');
+          const color = g.getAttribute('color');
+          for (let i = 0; i < position.count; i++) {
+            const [x, y] = [position.getX(i), position.getY(i)];
+            const key = [x * c - y * s, x * s + y * c, position.getZ(i)]
+              .map((v) => Math.round(v * 1e4))
+              .join(',');
+            seen.push(
+              `${key}:${[0, 1, 2].map((k) => Math.round(color.getComponent(i, k) * 50)).join(',')}`,
+            );
+          }
+        }
+        return [...new Set(seen)].sort().join('|');
+      };
+      const rest = signature(0);
+      const steps = WHEEL_LOOK.segments;
+      for (let k = 1; k < steps; k++) {
+        const same = signature((2 * Math.PI * k) / steps) === rest;
+        // a rim face shows the nuts and the valve; a bare tyre only its lugs, two steps apart
+        if (options.rimFace || k % 2 === 1) expect(same, `${String(k)} steps`).toBe(false);
+      }
+      const nutPitch = (2 * Math.PI) / WHEEL_LOOK.nuts.count;
+      if (options.rimFace) expect(signature(nutPitch)).not.toBe(rest);
+    },
+  );
 
   it.each(OPTIONS.map((o) => [label(o), o] as const))(
     'faces every triangle the way its normals point (%s)',
@@ -135,10 +181,10 @@ describe('detailed wheel', () => {
     },
   );
 
-  it('costs at most 1300 triangles a wheel', () => {
+  it('costs at most 1800 triangles a wheel', () => {
     for (const options of OPTIONS) {
       const total = detailedWheel(options).reduce((sum, g) => sum + triangles(g), 0);
-      expect(total, label(options)).toBeLessThanOrEqual(1300);
+      expect(total, label(options)).toBeLessThanOrEqual(1800);
     }
   });
 });
@@ -266,13 +312,13 @@ describe('wheelDetail on the vehicles', () => {
     expect(wheels).toBeGreaterThanOrEqual(4);
   });
 
-  it('adds at most 6.8k triangles to a truck and trailer pair', () => {
+  it('adds at most 16.5k triangles to a truck and trailer pair', () => {
     const added = (make: () => Visual): number => {
       const { discs, detailed } = both(make);
       return detailed.triangles - discs.triangles;
     };
     const worst = (ids: readonly string[]): number =>
       Math.max(...visuals.filter(([id]) => ids.includes(id)).map(([, make]) => added(make)));
-    expect(worst(TRUCK_IDS) + worst(TRAILER_IDS)).toBeLessThanOrEqual(6800);
+    expect(worst(TRUCK_IDS) + worst(TRAILER_IDS)).toBeLessThanOrEqual(16500);
   });
 });
