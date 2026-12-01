@@ -150,6 +150,7 @@ export const WORK_LAMP = {
 } as const;
 /** A swap-body carrier's rear lamps stay this far under its deck, which the swap body sets down over. */
 const UNDER_DECK = 0.02;
+const CARRIER_RELIEF = 0.01;
 
 /**
  * The height the truck's work lamps stand on: a tarp's or a box's roof, or a tipper's wall top, which
@@ -590,7 +591,9 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
   // a swap-body carrier: its rear lamps stay on the frame, so it can drive out from under the body
   const carrier = kind === 'lafette';
   const lafette = shell && carrier;
-  const lowDeck = shell && kind === 'low-loader' ? lowLoaderDeck(spec) : null;
+  // the procedural low-loader's stand-in ramps carry no lamps either: they take the shell's carrier
+  const lowDeck = kind === 'low-loader' ? lowLoaderDeck(spec) : null;
+  const ownCarrier = !shell && (carrier || lowDeck !== null);
   const sink: Sink = { lamps: [], brackets: [] };
   const lamp = (l: Omit<Lamp, 'shell' | 'seat'> & Partial<Pick<Lamp, 'shell' | 'seat'>>): void => {
     sink.lamps.push({ shell: false, seat: 'part', ...l });
@@ -766,17 +769,25 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
       facing: 'rear',
       hue: HUE.tailLamp,
       shell: false,
-      seat: hung ? 'detail' : 'part',
+      seat: hung || ownCarrier ? 'detail' : 'part',
     },
     rearX,
     tailZ,
   );
   const bar: Range = [a.rearX, a.rearX + LAFETTE.lampBar.depth];
-  // the shell draws the carrier's lamp bar; the procedural trailer needs it as a bracket
-  if (carrier && !lafette) {
+  // the shell draws the lamp bar or carrier; the procedural trailer needs it as a bracket
+  if (ownCarrier) {
     sink.brackets.push({
       part: 'trailer',
-      box: boxOf(bar, [-hw, hw], [underside, deck]),
+      box:
+        lowDeck === null
+          ? boxOf(bar, [-hw, hw], [underside, deck])
+          : // proud of the stand-in ramps' rear faces, so the two never share a plane
+            boxOf(
+              [a.rearX - CARRIER_RELIEF, lowDeck.carrierX],
+              [-hw, hw],
+              [deck, lowDeck.carrierTop],
+            ),
       shell: false,
     });
   }
@@ -802,7 +813,7 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
         facing: 'rear',
         box: boxOf(rearX, outline.y(side), outline.z),
         hue: HUE.tailLamp,
-        seat: carrier && !lafette ? 'detail' : 'part',
+        seat: ownCarrier ? 'detail' : 'part',
       });
     }
     rearViewLamps(sink, 'trailer', a.rearX, hw, outline.edge, outline.z);

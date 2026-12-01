@@ -516,13 +516,15 @@ export function trailerDetail(p: TrailerDetailParams): {
   const rearContour = (sink: Sink, z: number): void => {
     sink.box(rear, [-(hw - STRIP), hw - STRIP], [z - STRIP / 2, z + STRIP / 2], HUE.contourRear);
   };
-  // the lower rear contour stays with a bare chassis on its lamp carrier; a lafette's drops to its lamp bar
+  // the lower rear contour stays with a bare chassis on its lamp carrier; a lafette's drops to its
+  // lamp bar, and a low-loader's sits on its carrier, which the procedural trailer copies
   const barContour = lafetteRearContour(p.spec);
-  rearContour(barContour === null ? flat : replaced, run.zc);
-  if (barContour !== null) rearContour(shellOnly, barContour);
   if (deck !== null) {
     sideMarking(shellOnly, trailerSideRun(p.spec, 'shell'), hw);
-    rearContour(shellOnly, deck.contourZ);
+    rearContour(c, deck.contourZ);
+  } else {
+    rearContour(barContour === null ? c : replaced, run.zc);
+    if (barContour !== null) rearContour(shellOnly, barContour);
   }
   if (p.isBox) {
     const top = p.bodyTop - STRIP;

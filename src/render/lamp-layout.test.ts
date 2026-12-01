@@ -15,7 +15,7 @@ import {
 } from './lamp-layout';
 import { TRAILER_LOOKS, TRUCK_LOOKS } from './livery';
 import { REALISM_HUES as HUE } from './realism-hues';
-import { lowLoaderDeck, RAMP_HEIGHT, SWAP_BODY_HEIGHT, trailerFrame } from './trailer-dims';
+import { lowLoaderDeck, SWAP_BODY_HEIGHT, trailerFrame } from './trailer-dims';
 
 /*
  * UN R48 (06 series, Supplement 10), https://eur-lex.europa.eu/eli/reg/2019/57/oj/eng, for an N3
@@ -66,15 +66,15 @@ function truckVehicle(id: (typeof TRUCK_IDS)[number], cabLength: number): Vehicl
 
 /**
  * A trailer body's rear top: the housing, a swap-body carrier's deck (the trailer drives out from
- * under its swap body), a low-loader's carrier or ramps.
+ * under its swap body), a low-loader's lamp carrier (its ramps carry no lamps), or the swap body.
  */
-function trailerRearTop(spec: TrailerSpec, variant: 'procedural' | 'shell'): number {
+function trailerRearTop(spec: TrailerSpec): number {
   const deck = spec.deckHeight.value / 1000;
   if (spec.housingHeight !== undefined) return spec.housingHeight.value / 1000;
   const kind = TRAILER_LOOKS[spec.id].kind;
   if (kind === 'lafette') return deck;
-  if (variant === 'shell' && kind === 'low-loader') return lowLoaderDeck(spec).carrierTop + 0.01;
-  return deck + (spec.body === 'box' ? SWAP_BODY_HEIGHT : RAMP_HEIGHT);
+  if (kind === 'low-loader') return lowLoaderDeck(spec).carrierTop + 0.01;
+  return deck + SWAP_BODY_HEIGHT;
 }
 
 function trailerVehicle(
@@ -99,7 +99,7 @@ function trailerVehicle(
     halfWidth: spec.width.value / 2000,
     front: turntableX + a.eye.x,
     rear: a.rearX,
-    rearTop: trailerRearTop(spec, variant),
+    rearTop: trailerRearTop(spec),
     work: TRAILER_LOOKS[id].kind !== 'low-loader',
     lamps: trailerLamps(spec, variant).lamps.map(shift),
   };
@@ -429,6 +429,21 @@ describe('work floodlight mounts', () => {
           .map((b): [string, Box3] => [`bracket ${JSON.stringify(b.box)}`, b.box]),
       ].filter(([, box]) => box[0][0] < a.rearX + 1);
       for (const [name, box] of rear) expect(box[2][1], name).toBeLessThanOrEqual(deck + EPS);
+    },
+  );
+
+  it.each(['procedural', 'shell'] as const)(
+    'keep the low-loader rear (%s) at or below its lamp carrier, off the folded ramps',
+    (variant) => {
+      const spec = turntableTrailerById('hueffermann-hpa-24-81-l');
+      const { a } = trailerFrame(spec);
+      const top = lowLoaderDeck(spec).carrierTop + 0.01;
+      const { lamps, brackets } = trailerLamps(spec, variant);
+      const rear = [...lamps, ...brackets].filter(
+        (l) => l.part === 'trailer' && l.box[0][0] < a.rearX + 1,
+      );
+      expect(rear.length).toBeGreaterThan(0);
+      for (const l of rear) expect(l.box[2][1], JSON.stringify(l)).toBeLessThanOrEqual(top + EPS);
     },
   );
 
