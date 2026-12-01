@@ -187,6 +187,54 @@ export function orientedBox(
   );
 }
 
+const along = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
+
+/** Outward-facing faces of a convex solid, whose caps may have collinear leading vertices. */
+function outwardFaces(verts: readonly Vec3[], faces: readonly (readonly number[])[]): number[][] {
+  const centre = mean(verts);
+  return faces.map((face) => {
+    const points = face.map((i) => verts[i] as Vec3);
+    let normal: Vec3 = [0, 0, 0];
+    points.forEach((p, i) => {
+      normal = add(normal, cross(p, points[(i + 1) % points.length] as Vec3));
+    });
+    return dot(normal, sub(mean(points), centre)) < 0 ? [...face].reverse() : [...face];
+  });
+}
+
+/**
+ * The convex `ring` swept by `by`: a prism whose sides are planar. `hidden` lists faces nothing sees
+ * from the cab: 0 and 1 are the caps at the start and the end, 2 + i the side on edge i of the ring.
+ */
+export function sweep(
+  hue: RealismHueKey,
+  ring: readonly Vec3[],
+  by: Vec3,
+  hidden: readonly number[] = [],
+): Solid {
+  const n = ring.length;
+  const verts = [...ring, ...ring.map((p) => add(p, by))].map((p): Vec3 => [
+    Math.round(p[0] * 1e4) / 1e4,
+    Math.round(p[1] * 1e4) / 1e4,
+    Math.round(p[2] * 1e4) / 1e4,
+  ]);
+  const faces = [along(n), along(n).map((i) => n + i)];
+  for (let i = 0; i < n; i++) faces.push([i, (i + 1) % n, n + ((i + 1) % n), n + i]);
+  return solid(
+    hue,
+    verts,
+    outwardFaces(verts, faces).filter((_, i) => !hidden.includes(i)),
+  );
+}
+
+/** A regular polygon of `sides` corners and `radius` in the plane through `centre` spanned by `u` and `v`. */
+export function polygon(centre: Vec3, u: Vec3, v: Vec3, radius: number, sides: number): Vec3[] {
+  return along(sides).map((i) => {
+    const angle = (2 * Math.PI * (i + 0.5)) / sides;
+    return add(centre, add(mul(u, radius * Math.cos(angle)), mul(v, radius * Math.sin(angle))));
+  });
+}
+
 export type Anchors = ReturnType<typeof anchorsOf>;
 
 export function anchorsOf(spec: TruckSpec) {
