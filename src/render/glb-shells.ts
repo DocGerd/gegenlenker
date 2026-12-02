@@ -26,6 +26,7 @@ import mzgwBodyUrl from './assets/man-tgm-18-290-mzgw-body.glb?url';
 import mzgwCabUrl from './assets/man-tgm-18-290-mzgw-cab.glb?url';
 import { DARK_SLOT, SLOT_ATTRIBUTE } from './lamp-lens';
 import { AIDS_LAYER } from './seams';
+import { releaseGlassRole } from './vehicle-pbr';
 
 /*
  * Blender shells (tools/blender, issues #68 and #133): one vertex-coloured mesh per rigid group, a
@@ -148,6 +149,8 @@ function groupMeshes(meshes: readonly Mesh[], groups: readonly string[]): Map<st
     );
   }
   const byName = (name: string): Mesh | null => meshes.find((m) => m.name === name) ?? null;
+  const glasses = groups.map(glassName);
+  for (const mesh of meshes) if (!glasses.includes(mesh.name)) releaseGlassRole(mesh);
   return new Map(
     groups.map(
       (g) =>

@@ -60,12 +60,32 @@ export const ROLE_TOLERANCE = [0.015, 0.04] as const;
 
 /**
  * The hue that selects a role in the shader. Anthracite is reserved for glass: dark plastic and
- * rubber use `chevronBlack`, which stays matte.
+ * rubber use `chevronBlack`, which stays matte, and dark painted parts `darkGrey`.
  */
 export const ROLE_HUES = {
   glass: REALISM_HUES.anthracite,
   metal: REALISM_HUES.whiteAluminium,
 } as const;
+
+/**
+ * Lifts every vertex of a non-glass glb mesh that the glass role would claim to `darkGrey`: the
+ * glbs bake `anthracite` into the louvres, compressor tub, lamp housings and coupling too, and
+ * they share the vehicle material with the glass.
+ */
+export function releaseGlassRole(mesh: Mesh): void {
+  const colors = mesh.geometry.getAttribute('color');
+  const glass = new Color(ROLE_HUES.glass);
+  const grey = new Color(REALISM_HUES.darkGrey);
+  const reach = ROLE_TOLERANCE[1] / 2;
+  for (let i = 0; i < colors.count; i++) {
+    const d = Math.hypot(
+      colors.getX(i) - glass.r,
+      colors.getY(i) - glass.g,
+      colors.getZ(i) - glass.b,
+    );
+    if (d < reach) colors.setXYZ(i, grey.r, grey.g, grey.b);
+  }
+}
 
 /** Named in the generated shader, so a shader error can be traced to this material. */
 export const VEHICLE_SHADER_MARKER = 'vehicleGlass';
