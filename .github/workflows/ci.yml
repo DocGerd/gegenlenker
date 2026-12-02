@@ -151,8 +151,10 @@ jobs:
   # ran e2e on. The `develop` ruleset is not strict, so a PR's e2e may have run on a base that has
   # since moved: pushes to `develop` run it (a superseded waiting run is dropped for the newer one),
   # and `check` requires it there. A PR that changes docs-like paths only skips it (`changes`).
+  # Waits for `lint` and `unit`, so a push that fails either, or is superseded while they run,
+  # never starts these jobs. `check` already fails on that skip, since `lint` or `unit` failed.
   e2e:
-    needs: changes
+    needs: [changes, lint, unit]
     if: >-
       needs.changes.outputs.e2e == 'true' &&
       (github.event_name != 'push' || github.ref == 'refs/heads/develop')
