@@ -11,7 +11,7 @@ export const REALISM_HUES = {
   plateInk: 0x0a0a0a,
   plateEuBlue: 0x003399,
   plateEuStar: 0xffcc00,
-  anthracite: 0x293133, // RAL 7016; the glass role, so no other part wears it
+  anthracite: 0x293133, // RAL 7016; the vehicle material's glass role, so no other vehicle part wears it
   darkGrey: 0x353d3f, // anthracite lifted clear of the glass role, for dark painted and plastic parts
   whiteAluminium: 0xa5a5a5, // RAL 9006
   containerBlue: 0x1e4a8a,

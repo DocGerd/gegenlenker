@@ -170,15 +170,30 @@ describe('glass role', () => {
   const glass = new Color(ROLE_HUES.glass);
   const reach = ROLE_TOLERANCE[1] / 2;
   const distance = (a: Color, b: Color): number => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+  /** Samples along every triangle edge that fall in the glass role, the vertices included. */
   const claimed = (geometry: BufferGeometry): number => {
     const colors = geometry.getAttribute('color');
+    const index = geometry.getIndex();
+    const corners = index === null ? colors.count : index.count;
+    const at = (k: number): number => (index === null ? k : index.getX(k));
+    const near = (c: Color): boolean => distance(c, glass) < reach;
+    const pick = (i: number): Color => new Color(colors.getX(i), colors.getY(i), colors.getZ(i));
+    const positions = geometry.getAttribute('position');
+    const corner = (i: number): Vector3 =>
+      new Vector3(positions.getX(i), positions.getY(i), positions.getZ(i));
     let n = 0;
-    for (let i = 0; i < colors.count; i++) {
-      if (
-        Math.hypot(colors.getX(i) - glass.r, colors.getY(i) - glass.g, colors.getZ(i) - glass.b) <
-        reach
-      )
-        n++;
+    for (let k = 0; k < corners; k += 3) {
+      // a zero-area triangle (a lathe's coincident rings) shows no blend
+      const [p, q, r] = [corner(at(k)), corner(at(k + 1)), corner(at(k + 2))];
+      if (q.sub(p).cross(r.sub(p)).lengthSq() < 1e-12) continue;
+      for (const [a, b] of [
+        [0, 1],
+        [1, 2],
+        [2, 0],
+      ] as const) {
+        const [from, to] = [pick(at(k + a)), pick(at(k + b))];
+        for (let t = 0; t <= 8; t++) if (near(from.clone().lerp(to, t / 8))) n++;
+      }
     }
     return n;
   };
@@ -194,7 +209,7 @@ describe('glass role', () => {
         ? Object.values(value as Record<string, unknown>).flatMap(meshesOf)
         : [];
 
-  it('is claimed only by glass meshes of the glbs', async () => {
+  it('is claimed only by glass meshes of the glbs, vertex or blend between vertices', async () => {
     const shells: unknown[] = [couplingShellFrom(await parseMeshes(bytesOf('coupling')))];
     for (const id of TRUCK_IDS) {
       shells.push(await parseShell(bytesOf(`${id}-cab`), 'cab'));
@@ -212,32 +227,6 @@ describe('glass role', () => {
   });
 
   it('is claimed by no detailed wheel part, vertex or blend between vertices', () => {
-    const claimedAlong = (geometry: BufferGeometry): number => {
-      const colors = geometry.getAttribute('color');
-      const index = geometry.getIndex();
-      const corners = index === null ? colors.count : index.count;
-      const at = (k: number): number => (index === null ? k : index.getX(k));
-      const near = (c: Color): boolean => distance(c, glass) < reach;
-      const pick = (i: number): Color => new Color(colors.getX(i), colors.getY(i), colors.getZ(i));
-      const positions = geometry.getAttribute('position');
-      const corner = (i: number): Vector3 =>
-        new Vector3(positions.getX(i), positions.getY(i), positions.getZ(i));
-      let n = 0;
-      for (let k = 0; k < corners; k += 3) {
-        // a zero-area triangle (a lathe's coincident rings) shows no blend
-        const [p, q, r] = [corner(at(k)), corner(at(k + 1)), corner(at(k + 2))];
-        if (q.sub(p).cross(r.sub(p)).lengthSq() < 1e-12) continue;
-        for (const [a, b] of [
-          [0, 1],
-          [1, 2],
-          [2, 0],
-        ] as const) {
-          const [from, to] = [pick(at(k + a)), pick(at(k + b))];
-          for (let t = 0; t <= 8; t++) if (near(from.clone().lerp(to, t / 8))) n++;
-        }
-      }
-      return n;
-    };
     for (const truck of [true, false]) {
       for (const [rimFace, drum] of [
         [true, false],
@@ -245,7 +234,7 @@ describe('glass role', () => {
       ] as const) {
         const parts = detailedWheel({ radius: 0.5, width: 0.3, outward: 1, truck, rimFace, drum });
         expect(
-          parts.map(claimedAlong).reduce((a, b) => a + b, 0),
+          parts.map(claimed).reduce((a, b) => a + b, 0),
           `${truck} ${rimFace}`,
         ).toBe(0);
       }
