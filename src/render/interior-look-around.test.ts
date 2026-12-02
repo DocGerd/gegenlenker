@@ -16,6 +16,7 @@ import { truckAnchors } from '../vehicles/anchors';
 import { cabGlass, sillAt } from '../vehicles/cab';
 import { trucks } from '../vehicles/registry';
 import { CAB_HEIGHT, cabShellParams, FRAME_TOP } from './cab-dims';
+import { cabOpenings } from './cab-shadow';
 import { COCKPIT_FOV, COCKPIT_PITCH } from './cockpit-camera';
 import { parseMeshes } from './glb-shells';
 import { interiorShellFrom } from './interior-glb';
@@ -253,11 +254,12 @@ describe.each(trucks)('cab interior for looking around, $id', (spec) => {
   const glassTop = sill + cab.cab.glassHeight;
   const glass = frontX - GLASS_SETBACK;
   const { sideRear: bPillarFront, sideSill } = cabGlass(spec);
+  const panes = cabOpenings(spec).sides;
   const origin = toThree([eye.x, eye.y, eye.z]);
 
   /**
-   * Whether a ray the interior lets through leaves where the cab is open: the side window from the
-   * A-pillar back to the B-pillar, or anywhere ahead of the eye, which is the forward
+   * Whether a ray the interior lets through leaves where the cab is open: the side windows (a crew
+   * cab's rear one too) over their lower edge, or anywhere ahead of the eye, which is the forward
    * view's to keep (the second test pins that it does not change). That includes its open roof
    * corners, which an upward glance to the side can still reach.
    */
@@ -269,9 +271,9 @@ describe.each(trucks)('cab interior for looking around, $id', (spec) => {
     }
     if (dy !== 0) {
       const [x, , z] = at(((dy > 0 ? inner : -inner) - eye.y) / dy);
-      const lowest = sillAt(sideSill, x);
-      if (x >= bPillarFront && x <= eye.x && z >= lowest && z <= glassTop) return true;
-      if (x > eye.x && x <= glass && z >= lowest) return true;
+      const pane = panes.find((p) => x >= p.x[0] && x <= Math.min(p.x[1], eye.x));
+      if (pane !== undefined && z >= sillAt(pane.sill, x) && z <= glassTop) return true;
+      if (x > eye.x && x <= glass && z >= sillAt(sideSill, x)) return true;
     }
     return false;
   };

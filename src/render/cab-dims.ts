@@ -15,6 +15,8 @@ export const TRUCK_WHEEL_RADIUS = 0.5;
 export const PLATE_RELIEF = 0.06; // plate stands this far ahead of the bumper face
 /** The cab's white side stripe above the frame top (cab_shell.py STRIPE); the tipper's stripe lines up with it. */
 export const CAB_STRIPE = [0.62, 0.76] as const;
+/** The crew cab's second side window behind the first (cab_shell.py CREW_GLASS): the pillar gap and its length. */
+export const CREW_GLASS = [0.74, 0.82] as const;
 
 export { metres, round } from '../vehicles/cab';
 export const hex = (rgb: number): string => `#${rgb.toString(16).padStart(6, '0')}`;

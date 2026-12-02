@@ -27,8 +27,7 @@ const DOOR_BOTTOM = 1.55;
 export const DOOR_TOP_OVER_SILL = 0.07;
 
 /** Height of the door tops: just over the side glass's lower edge. */
-const doorTop = (a: Anchors, x: number): number =>
-  sillAt(a.sideSill, x) + DOOR_TOP_OVER_SILL;
+const doorTop = (a: Anchors, x: number): number => sillAt(a.sideSill, x) + DOOR_TOP_OVER_SILL;
 
 const doorBack = (a: Anchors): number => Math.max(a.eye[0] - DOOR_BACK, a.sideRear);
 
@@ -262,9 +261,20 @@ export function doorLinings(a: Anchors, style: InteriorStyle): Solid[] {
       ),
       // the sill panel under the door, which the forward door leaves open below its bottom
       box(hue, [bPillar, a.glass], lining, [FRAME_TOP, DOOR_BOTTOM], skin),
-      // the rear quarter panel behind the B-pillar, floor to roof lining
-      box(hue, [wall, quarterFront], lining, [FRAME_TOP, ROOF_TOP], skin),
     );
+    // the rear quarter panel behind the B-pillar, floor to roof lining, open at a crew cab's rear window
+    if (a.rearPane === null) {
+      parts.push(box(hue, [wall, quarterFront], lining, [FRAME_TOP, ROOF_TOP], skin));
+    } else {
+      const [x0, x1] = a.rearPane;
+      const sill = (a.sideSill[0]?.[1] ?? a.sill) + DOOR_TOP_OVER_SILL;
+      parts.push(
+        box(hue, [wall, x0], lining, [FRAME_TOP, ROOF_TOP], skin),
+        box(hue, [x0, x1], lining, [FRAME_TOP, sill], skin),
+        box(hue, [x0, x1], lining, [a.glassTop, ROOF_TOP], skin),
+        box(hue, [x1, quarterFront], lining, [FRAME_TOP, ROOF_TOP], skin),
+      );
+    }
   }
   return parts;
 }

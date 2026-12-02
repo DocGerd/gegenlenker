@@ -1,7 +1,7 @@
 import { BoxGeometry, type BufferGeometry } from 'three';
 import type { TruckSpec } from '../contracts/vehicle';
 import { type SillPoint, sillAt } from '../vehicles/cab';
-import { cabShellParams } from './cab-dims';
+import { cabShellParams, CREW_GLASS } from './cab-dims';
 import { box, merge } from './vehicle-geometry';
 
 /*
@@ -38,8 +38,8 @@ export function cabOpenings(spec: TruckSpec): CabOpenings {
   const front = p.frontX - cab.sideGlassSetback;
   const sides = [{ x: [front - cab.sideGlassLength, front] as Range, sill: cab.sideSill }];
   if (p.style === 'crew') {
-    // cab_shell.py CREW_GLASS: the pillar gap and length of the second side window, level with the first's rear
-    const [gap, length] = [0.74, 0.82];
+    // level with the first's rear end
+    const [gap, length] = CREW_GLASS;
     const near = front - cab.sideGlassLength - gap;
     const level = sillAt(cab.sideSill, near);
     sides.unshift({
