@@ -128,6 +128,9 @@ export function couplingShellParams() {
       dark: hex(REALISM_HUES.chevronBlack),
       steel: hex(REALISM_HUES.whiteAluminium),
       indicator: hex(REALISM_HUES.contourRear),
+      // the air coupling heads' covers: red supply line, yellow control line
+      supply: hex(REALISM_HUES.contourRear),
+      control: hex(REALISM_HUES.signalYellow),
     },
   };
 }

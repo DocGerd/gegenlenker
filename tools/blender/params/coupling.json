@@ -33,5 +33,12 @@
     "arm": [0.075, 0.009],
     "knob": [0.03, 0.016]
   },
-  "hues": { "body": "#293133", "dark": "#101214", "steel": "#a5a5a5", "indicator": "#d0201c" }
+  "hues": {
+    "body": "#293133",
+    "dark": "#101214",
+    "steel": "#a5a5a5",
+    "indicator": "#d0201c",
+    "supply": "#d0201c",
+    "control": "#f9a800"
+  }
 }
