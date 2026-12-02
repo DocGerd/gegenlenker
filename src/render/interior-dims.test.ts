@@ -27,6 +27,7 @@ import {
   surfaceIndex,
 } from './interior/interior-style';
 import { add, anchorsOf, cross, dot, mul, sub } from './interior/kernel';
+import { doorCards } from './interior/doors';
 import { pillars } from './interior/pillars';
 
 describe('the camera and cone copies', () => {
@@ -247,6 +248,36 @@ describe.each(trucks)('interior of $id', (spec) => {
         expect(yaw(v), v.join()).toBeLessThan(Math.max(...yaws) - margin);
         expect(pitch(v), v.join()).toBeGreaterThan(Math.max(...ring(Math.min(...zs))) + margin);
         expect(pitch(v), v.join()).toBeLessThan(Math.min(...ring(Math.max(...zs))) - margin);
+      }
+    }
+  });
+
+  it('keeps the door release on the upper panel, under its top roll, where the sill steps down', () => {
+    const a = anchorsOf(spec);
+    const { doors } = interiorStyle(spec);
+    const cards = doorCards(a, interiorStyle(spec));
+    for (const side of [-1, 1]) {
+      const own = cards.filter((part) => Math.sign(part.verts[0]?.[1] ?? 0) === side);
+      const panel = own.find((part) => part.hue === doors.panel);
+      const column = (i: number): { x: number; bottom: number; top: number } => ({
+        x: panel?.verts[4 * i]?.[0] ?? NaN,
+        bottom: panel?.verts[4 * i]?.[2] ?? NaN,
+        top: panel?.verts[4 * i + 2]?.[2] ?? NaN,
+      });
+      const columns = Array.from({ length: (panel?.verts.length ?? 0) / 4 }, (_, i) => column(i));
+      const release = own.filter(
+        (part) =>
+          (part.hue === doors.switchPlate || part.hue === doors.pull) &&
+          Math.min(...part.verts.map((v) => v[0])) > eye.x + 0.39,
+      );
+      expect(release).toHaveLength(2);
+      for (const [x, , z] of vertices(release)) {
+        const k = columns.findIndex((_, i) => x <= (columns[i + 1]?.x ?? Infinity));
+        const [lo, hi] = [columns[k], columns[k + 1]];
+        if (lo === undefined || hi === undefined) throw new Error(`no panel at x=${String(x)}`);
+        const t = (x - lo.x) / (hi.x - lo.x);
+        expect(z, `x=${x}`).toBeGreaterThan(lo.bottom + t * (hi.bottom - lo.bottom));
+        expect(z, `x=${x}`).toBeLessThan(lo.top + t * (hi.top - lo.top) - 0.03);
       }
     }
   });

@@ -84,8 +84,8 @@ const DOOR_CARD = {
   handle: { underArmrest: 0.04, proud: 0.07, radius: 0.015 },
   /** The window switches on the armrest: their plate and keys. */
   switches: { plateProud: 0.075, keys: 4, pitch: 0.04 },
-  /** The door release in the upper panel ahead of the armrest: its plate (metres ahead of the eye, and under the panel's top) and the lever on it. */
-  release: { from: 0.43, to: 0.57, under: [0.09, 0.036], plateProud: 0.011, leverProud: 0.028 },
+  /** The door release in the upper panel ahead of the armrest and clear of the sill's step down: its plate (metres ahead of the eye, and under the panel's top) and the lever on it. */
+  release: { from: 0.4, to: 0.51, under: [0.09, 0.036], plateProud: 0.011, leverProud: 0.028 },
 } as const;
 
 /**
@@ -185,15 +185,14 @@ export function doorCards(a: Anchors, style: InteriorStyle): Solid[] {
     parts.push(
       ridge(
         style.doors.switchPlate,
-        [ex + release.from, ex + release.to],
+        bends(a, ex + release.from, ex + release.to),
         strip(release.plateProud),
         (x) => cardTop(x) - release.under[0],
         (x) => cardTop(x) - release.under[1],
       ),
-      // the lever, hinged at its front end
       ridge(
         style.doors.pull,
-        [ex + release.from + 0.012, ex + release.to - 0.04],
+        bends(a, ex + release.from + 0.012, ex + release.to - 0.02),
         strip(release.leverProud),
         (x) => cardTop(x) - release.under[0] + 0.014,
         (x) => cardTop(x) - release.under[1] - 0.014,
