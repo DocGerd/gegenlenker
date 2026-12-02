@@ -135,6 +135,15 @@ describe.skipIf(!python)('trailer_shell.py geometry checks', () => {
       /lamp side-marker-0-left has no surface/,
     );
   });
+
+  it('refuse an axle too high for its air springs under the rails', () => {
+    expect(run({ ...krone, axleZ: [0.6, 0.74] })).toMatch(/no room for the air springs/);
+  });
+
+  it('refuse a dolly plate too low for the springs over its axle', () => {
+    const dolly = { ...krone.dolly, plateBottom: 0.6 };
+    expect(run({ ...krone, dolly })).toMatch(/no room for the dolly's springs/);
+  });
 });
 
 describe.skipIf(!python)('trailer_shell.py low-loader checks', () => {
@@ -275,5 +284,10 @@ describe.skipIf(!python)('coupling_shell.py geometry checks', () => {
   it('refuse a funnel wider than the rails leave room for', () => {
     const mouth = { ...committed.mouth, width: 0.72 };
     expect(coupling({ ...committed, mouth })).toMatch(/housing reaches past the rails/);
+  });
+
+  it('refuse a funnel whose lip swings into the crossmember fittings', () => {
+    const mouth = { ...committed.mouth, depth: 0.2 };
+    expect(coupling({ ...committed, mouth })).toMatch(/fitting stands in the funnel's swing/);
   });
 });
