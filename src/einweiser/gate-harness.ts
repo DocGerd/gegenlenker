@@ -2182,7 +2182,7 @@ const COUPLINGS: Partial<Record<ExerciseId, Coupling>> = {
 
 /**
  * Pairs whose legs depart from the default geometry, by `exercise:mode:truck:trailer` (GKW and MzGW, #685;
- * the rigid trailers, #703): the defaults dead-end in `place`/`walk` for them, and neighbouring values often do too, so
+ * the rigid trailers, #703; the Arocs side glass, #754): the defaults dead-end in `place`/`walk` for them, and neighbouring values often do too, so
  * re-sweep a value rather than nudge it.
  */
 const PAIR_TUNING: Readonly<Record<string, Tune>> = {
@@ -2197,6 +2197,9 @@ const PAIR_TUNING: Readonly<Record<string, Tune>> = {
   'slalom:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { weave: 2.7 },
   'dock-ramp:steering:man-tgm-18-290-gkw:avs-dw-50-de-15': { R: 18 },
   'dock-ramp:steering:arocs-1835-ak:avs-dw-50-de-15': { R: 18 },
+  'dock-ramp:steering:arocs-1835-ak:krone-azw-18': { R: 17 },
+  'reverse-bay:steering:arocs-1835-ak:krone-azw-18': { lane: 38, radius: 11 },
+  'reverse-bay:steering:arocs-1835-ak:hueffermann-hpa-24-81-l': { R: 17 },
   'slalom:steering:arocs-1835-ak:avs-dw-50-de-15': { weave: 2.7 },
   'slalom:steering:man-tgm-18-290-mzgw:kaeser-m42-thw': { weave: 2.85 },
 };
