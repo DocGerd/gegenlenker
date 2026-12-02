@@ -11,7 +11,18 @@ import {
   Scene,
   type Texture,
 } from 'three';
-import { distance, float, max, mix, smoothstep, uniform, vec3, vertexColor } from 'three/tsl';
+import {
+  attribute,
+  distance,
+  float,
+  max,
+  mix,
+  smoothstep,
+  step,
+  uniform,
+  vec3,
+  vertexColor,
+} from 'three/tsl';
 import {
   MeshStandardNodeMaterial,
   type Node,
@@ -30,7 +41,13 @@ import {
   wgslAccepted,
   type Compiled,
 } from './shader-check';
-import { createLampEmission, type LampEmission, withSlot } from './lamp-lens';
+import {
+  createLampEmission,
+  GLASS_SLOT,
+  type LampEmission,
+  SLOT_ATTRIBUTE,
+  withSlot,
+} from './lamp-lens';
 import { REALISM_HUES } from './realism-hues';
 import { enableLayers, gpuLost, TOP_DOWN_LAYERS } from './seams';
 import { GRIME_MARKER, weatheringNodes } from './vehicle-weathering';
@@ -55,17 +72,11 @@ const GLASS_ROUGHNESS = 0.15;
 const GLASS_REFLECTANCE = 0.075;
 const METAL_ROUGHNESS = 0.3;
 const METAL_METALNESS = 0.5;
-/** Linear-space distance within which a vertex colour counts as a role's hue. */
+/** Linear-space distance within which a vertex colour counts as the metal hue. */
 export const ROLE_TOLERANCE = [0.015, 0.04] as const;
 
-/**
- * The hue that selects a role in the shader. Anthracite is reserved for glass: dark plastic and
- * rubber use `chevronBlack`, which stays matte.
- */
-export const ROLE_HUES = {
-  glass: REALISM_HUES.anthracite,
-  metal: REALISM_HUES.whiteAluminium,
-} as const;
+/** The hue that selects the metal role in the shader; glass is selected by `GLASS_SLOT`. */
+export const METAL_HUE = REALISM_HUES.whiteAluminium;
 
 /** Named in the generated shader, so a shader error can be traced to this material. */
 export const VEHICLE_SHADER_MARKER = 'vehicleGlass';
@@ -105,9 +116,9 @@ export class VehicleLightingModel extends PhysicalLightingModel {
 }
 
 /**
- * Roles from the vertex colour: glass and aluminium get their own roughness, metalness and specular
- * share. Everything but glass weathers (`vehicle-weathering.ts`) by `weathering`, a uniform, so the
- * `vehicleWeathering` flag shares one program.
+ * Roles: glass (`GLASS_SLOT`) and aluminium (by vertex colour) get their own roughness, metalness
+ * and specular share. Everything but glass weathers (`vehicle-weathering.ts`) by `weathering`, a
+ * uniform, so the `vehicleWeathering` flag shares one program.
  */
 export class VehicleNodeMaterial extends MeshStandardNodeMaterial {
   static override get type(): string {
@@ -115,6 +126,8 @@ export class VehicleNodeMaterial extends MeshStandardNodeMaterial {
   }
 
   readonly specularShare: Node<'float'>;
+  /** 1 on glass, else 0. */
+  readonly glass: Node<'float'>;
   readonly weathering = uniform(0);
 
   constructor(envMap: Texture) {
@@ -122,12 +135,12 @@ export class VehicleNodeMaterial extends MeshStandardNodeMaterial {
     super({ vertexColors: false, roughness: PAINT_ROUGHNESS, metalness: 0, envMap });
     const [lo, hi] = ROLE_TOLERANCE;
     const rgb = vertexColor().rgb;
-    const role = (hue: number, near: number, far: number) => {
-      const c = new Color(hue);
-      return float(1).sub(smoothstep(near, far, distance(rgb, vec3(c.r, c.g, c.b))));
-    };
-    const metal = role(ROLE_HUES.metal, lo, hi);
-    const glass = role(ROLE_HUES.glass, lo / 2, hi / 2).toVar(VEHICLE_SHADER_MARKER);
+    const hue = new Color(METAL_HUE);
+    const metal = float(1).sub(smoothstep(lo, hi, distance(rgb, vec3(hue.r, hue.g, hue.b))));
+    const glass = step(GLASS_SLOT - 0.5, attribute<'float'>(SLOT_ATTRIBUTE)).toVar(
+      VEHICLE_SHADER_MARKER,
+    );
+    this.glass = glass;
     const weather = weatheringNodes(this.weathering);
     this.colorNode = mix(weather.albedo(rgb), vec3(GLASS_REFLECTANCE), glass);
     this.roughnessNode = mix(

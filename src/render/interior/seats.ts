@@ -33,6 +33,9 @@ const SEAT = {
   benchHalfWidth: 0.33,
 } as const;
 
+/** The seams that quilt the fabric inserts: how many cross the backrest and the cushion, their width, how far they stand off the insert and end short of its sides. */
+const CHANNELS = { back: 3, cushion: 2, width: 0.008, proud: 0.002, inset: 0.004 } as const;
+
 const SEAT_LEAN = SEAT.recline / SEAT.backHeight;
 const LEAN_LENGTH = Math.hypot(1, SEAT_LEAN);
 /** The backrest's axes: its forward normal, across the cab and up its face. */
@@ -189,6 +192,37 @@ function place(p: Place, style: InteriorStyle): Solid[] {
     // the headrest, on two posts
     backPad(s.headrest, p, y, 0.135, [backTop + 0.045, backTop + 0.245], -0.01, 0.09, 0.04, wall),
   ].map(fabric);
+  for (let k = 1; k <= CHANNELS.back; k++) {
+    const z = insertZ[0] + ((insertZ[1] - insertZ[0]) * k) / (CHANNELS.back + 1);
+    parts.push(
+      fabric(
+        leaning(
+          s.seam,
+          y,
+          w - 0.1 - CHANNELS.inset,
+          at(z - CHANNELS.width / 2) + 0.012 + CHANNELS.proud,
+          CHANNELS.proud + 0.001,
+          [z - CHANNELS.width / 2, z + CHANNELS.width / 2],
+          SEAT_LEAN,
+        ),
+      ),
+    );
+  }
+  for (let k = 1; k <= CHANNELS.cushion; k++) {
+    const x =
+      cushionInsert[0] + ((cushionInsert[1] - cushionInsert[0]) * k) / (CHANNELS.cushion + 1);
+    parts.push(
+      fabric(
+        box(
+          s.seam,
+          [x - CHANNELS.width / 2, x + CHANNELS.width / 2],
+          [y - (w - 0.075 - CHANNELS.inset), y + (w - 0.075 - CHANNELS.inset)],
+          [cushion + 0.011, cushion + 0.012 + CHANNELS.proud],
+          [FACE.z0],
+        ),
+      ),
+    );
+  }
   for (const side of [-1, 1]) {
     const edge = y + side * (w - bolster);
     const hidden = side === p.outer ? wall : [];

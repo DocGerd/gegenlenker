@@ -7,13 +7,16 @@ import {
   CEILING,
   EYE_PLANE_LAP,
   FACE,
+  finish,
   lane,
+  orientedBox,
   ROOF_TOP,
   SKIN_GAP,
   type Solid,
   sweep,
   type Vec3,
 } from './kernel';
+import { pillow } from './soft';
 
 /** Metres the A-pillars reach back from the glass. */
 export const PILLAR_DEPTH = 0.09;
@@ -22,6 +25,13 @@ const FILLET = 0.035;
 const HEAD = 0.17;
 /** Metres the seam between trim and head is cut into the pillar, and thick it is. */
 const SEAM = 0.012;
+
+/**
+ * The grab handle on each A-pillar: a bar `proud` off the trim on two stand-offs, from `overSill` above
+ * the glass sill. It stands on the line from the pillar to the driver's eye, so from there it covers
+ * nothing the pillar does not (`interior-dims.test.ts`).
+ */
+const GRAB = { radius: 0.012, proud: 0.04, overSill: 0.12, length: 0.34, mount: 0.035 } as const;
 
 /** The sweep faces on the glass line, on the cab's skin and on the first facet round the corner by it, which face away from the cab. */
 const OUTSIDE = [2, 3, 4];
@@ -37,6 +47,63 @@ const mean2 = (points: readonly Point2[]): Point2 => [
   points.reduce((s, p) => s + p[0], 0) / points.length,
   points.reduce((s, p) => s + p[1], 0) / points.length,
 ];
+
+/** Metres from `from`, inside the convex `outline`, along the unit `dir` to its edge. */
+function reach(outline: readonly Point2[], from: Point2, dir: Point2): number {
+  let nearest = Infinity;
+  outline.forEach((p, i) => {
+    const q = outline[(i + 1) % outline.length] as Point2;
+    const edge: Point2 = [q[0] - p[0], q[1] - p[1]];
+    const w: Point2 = [p[0] - from[0], p[1] - from[1]];
+    const det = dir[0] * edge[1] - dir[1] * edge[0];
+    if (Math.abs(det) < 1e-12) return;
+    const t = (w[0] * edge[1] - w[1] * edge[0]) / det;
+    const u = (w[0] * dir[1] - w[1] * dir[0]) / det;
+    if (t > 0 && u >= 0 && u <= 1) nearest = Math.min(nearest, t);
+  });
+  return nearest;
+}
+
+/** The grab handle of the pillar with the `section` around `middle`: a rubberised bar and its two stand-offs. */
+function grabHandle(
+  a: Anchors,
+  style: InteriorStyle,
+  section: readonly Point2[],
+  middle: Point2,
+): Solid[] {
+  const dir = toward([0, 0], [a.eye[0] - middle[0], a.eye[1] - middle[1]], 1);
+  const off = reach(section, middle, dir);
+  const at = (d: number, z: number): Vec3 => [middle[0] + dir[0] * d, middle[1] + dir[1] * d, z];
+  const axes: [Vec3, Vec3, Vec3] = [
+    [-dir[1], dir[0], 0],
+    [0, 0, 1],
+    [dir[0], dir[1], 0],
+  ];
+  const from = a.sill + GRAB.overSill;
+  const r = GRAB.radius;
+  const parts: Solid[] = [
+    finish(
+      'grip',
+      pillow(
+        style.pillars.grab,
+        at(off + GRAB.proud, from + GRAB.length / 2),
+        axes,
+        [r, GRAB.length / 2, r],
+        r,
+      ),
+    ),
+  ];
+  for (const z of [from + GRAB.mount, from + GRAB.length - GRAB.mount]) {
+    const post = orientedBox(style.pillars.grabMount, at(off + GRAB.proud / 2 - 0.005, z), axes, [
+      0.008,
+      0.011,
+      GRAB.proud / 2 + 0.005,
+    ]);
+    // without the end sunk in the trim
+    parts.push({ ...post, faces: post.faces.slice(1) });
+  }
+  return parts;
+}
 
 /** The corner `at` between `before` and `after`, cut into a rounded run of points inside it. */
 function fillet(before: Point2, at: Point2, after: Point2): Point2[] {
@@ -73,12 +140,16 @@ export function pillars(a: Anchors, style: InteriorStyle): Solid[] {
     ];
     const parts: Solid[] = [
       sweep(style.pillars.trim, ...rise(bottom, seam - SEAM / 2), [0, 1, ...OUTSIDE]),
-      sweep(style.pillars.seal, ...rise(seam - SEAM / 2 - 0.001, seam + SEAM / 2 + 0.001, 0.86), [
-        0,
-        1,
-        ...OUTSIDE,
-      ]),
+      finish(
+        'rubber',
+        sweep(style.pillars.seal, ...rise(seam - SEAM / 2 - 0.001, seam + SEAM / 2 + 0.001, 0.86), [
+          0,
+          1,
+          ...OUTSIDE,
+        ]),
+      ),
       sweep(style.pillars.cap, ...rise(seam + SEAM / 2, top), [1, ...OUTSIDE]),
+      ...grabHandle(a, style, section, middle),
     ];
     return parts;
   });

@@ -9,11 +9,12 @@ Run inside Blender with runpy.run_path(<this file>, init_globals={...}):
 Three vertex-coloured meshes in the sim body frame (blender_common.py): "cab", "cab-glass" with the
 windows (a node of their own so the renderer can keep them out of the sun shadow, #159), and "cab-lens"
 with the lamp lenses of `lenses` (src/render/lamp-layout.ts). Livery is colours only: no lettering, emblems or
-maker logos. Both styles carry door shut lines and handles, black window surrounds, wipers and black headlamp
-bezels. Styles: "day" (short day cab, after the Arocs: two-tone grille, skid plate under the
-bumper, light bar with end guards) and "crew" (double cab after the MAN L2000: a second side window
-row, wide arch flares, a roof rack, a light bar in a tubular frame and a front tow coupling). Both
-carry black mirror heads in the "cab" mesh, round the mirror cameras of `mirrors`.
+maker logos. Both styles carry door shut lines and handles, black window surrounds, wipers, black headlamp
+bezels, a barred grille, an air intake in the bumper, a roof hatch and roof beads. Styles: "day" (short day
+cab, after the Arocs: two-tone grille, skid plate under the bumper, light bar with end guards) and "crew"
+(double cab after the MAN L2000: a second side window row, wide arch flares, a roof rack, a light bar in a
+tubular frame and a front tow coupling). Both carry black mirror heads in the "cab" mesh, round the mirror
+cameras of `mirrors`.
 
 Tested Blender version: 5.3.0 (bpy.app.version_string is printed and recorded in the manifest).
 """
@@ -74,6 +75,16 @@ WIPER = (0.8, 5.0, 0.03)  # blade length as a share of the windscreen's half wid
 SHUT = (0.015, 0.06)
 HANDLE = (0.2, 0.05, 0.04)  # length, height, gap ahead of the door's rear edge
 BEZEL = 0.03  # black margin round each headlamp cluster, inside the bumper
+# Grille: a black frame at the relief round a back panel standing GRILLE_BACK proud, with bars at the relief.
+# The bars, the intake slats and the hatch seal are grey plastic, the `trim` hue.
+GRILLE_FRAME, GRILLE_BACK = 0.035, 0.01
+GRILLE_BARS = {"day": (3, 0.55), "crew": (6, 0.45)}  # count, and each bar's share of its pitch
+GRILLE_CROWN = 0.045  # the crew cab's bright strip along the top of the grille
+# Air intake in the bumper under the plate: half width, foot above the rail bottom, height, recess, slat height.
+INTAKE = (0.55, 0.03, 0.12, 0.03, 0.02)
+HATCH = (0.6, 0.8, 0.2, 0.012, 0.035)  # roof hatch: length, width, gap behind the light bar, seal and lid height
+RIBS = (0.05, 0.015, (0.45, 1.05))  # roof beads: width, height, lateral centres
+HEAD_TAPER = 0.035  # the side mirror housings' leading vertical edges are chamfered by this much
 
 
 def plan(rear, front, half, corner):
@@ -123,10 +134,10 @@ def front_fittings(p, shape, glass, hues):
     grille_y = (-c["grilleWidth"] / 2, c["grilleWidth"] / 2)
     if p["style"] == "day":
         black = c["grilleHeight"] * GRILLE_BLACK
-        shape.box(ahead, grille_y, above(c["grilleSill"], black), hues["grille"])
+        grille(p, shape, hues, grille_y, above(c["grilleSill"], black))
         shape.box(ahead, grille_y, above(c["grilleSill"] + black, c["grilleHeight"] - black), hues["body"])
     else:
-        shape.box(ahead, grille_y, above(c["grilleSill"], c["grilleHeight"]), hues["grille"])
+        grille(p, shape, hues, grille_y, above(c["grilleSill"], c["grilleHeight"]))
     for side in (-1, 1):
         pane = (hw, hw + relief - GLASS_RECESS) if side > 0 else (-hw - relief + GLASS_RECESS, -hw)
         edge = (hw, hw + relief) if side > 0 else (-hw - relief, -hw)
@@ -144,6 +155,29 @@ def front_fittings(p, shape, glass, hues):
         rb = p["railBottom"]
         section = [(rb, face - depth), (rb, face - 0.02), (rb - height, face - 0.1), (rb - height, face - depth)]
         shape.prism(section, -skid, skid, hues["silver"], frame="zx")
+
+
+def grille(p, shape, hues, y, z):
+    """A black frame round a recessed back panel with horizontal grey bars; the crew cab's has a bright crown strip."""
+    front, relief = p["frontX"], p["relief"]
+    proud = (front, front + relief)
+    bars_x = (front + GRILLE_BACK, front + relief)
+    inner_y = (y[0] + GRILLE_FRAME, y[1] - GRILLE_FRAME)
+    inner_z = (z[0] + GRILLE_FRAME, z[1] - GRILLE_FRAME)
+    shape.box(proud, y, (z[0], inner_z[0]), hues["grille"])
+    shape.box(proud, y, (inner_z[1], z[1]), hues["grille"])
+    for side in ((y[0], inner_y[0]), (inner_y[1], y[1])):
+        shape.box(proud, side, inner_z, hues["grille"])
+    shape.box((front, front + GRILLE_BACK), inner_y, inner_z, hues["grille"])
+    top = inner_z[1]
+    if p["style"] == "crew":
+        top -= GRILLE_CROWN
+        shape.box(bars_x, inner_y, (top, inner_z[1]), hues["silver"])
+    count, share = GRILLE_BARS[p["style"]]
+    pitch = (top - inner_z[0]) / count
+    for i in range(count):
+        foot = inner_z[0] + (i + (1 - share) / 2) * pitch
+        shape.box(bars_x, inner_y, (foot, foot + share * pitch), hues["trim"])
 
 
 def side_panes(p):
@@ -255,23 +289,33 @@ def headlamp_bezels(p, half):
 
 
 def bumper(p, shape, hues, face):
-    """The white bumper, tiled in bands so the black headlamp bezels share its front face without z-fighting."""
+    """The white bumper, tiled in bands so the black headlamp bezels share its front face without z-fighting,
+    with a recessed black air intake under the plate, crossed by two grey slats."""
     half = p["width"] / 2 - p["bumperInset"]
-    x = (face - BUMPER_DEPTH, face)
     bezels = headlamp_bezels(p, half)
-    zs = sorted({p["railBottom"], p["frameTop"], *(v for _, z in bezels for v in z)})
-    ys = sorted({-half, half, *(v for y, _ in bezels for v in y)})
+    width, foot, height, recess, slat = INTAKE
+    intake_z = (p["railBottom"] + foot, p["railBottom"] + foot + height)
+    if any(y[0] < width and -width < y[1] and z[0] < intake_z[1] for y, z in bezels):
+        raise ValueError("the bumper's air intake reaches a headlamp bezel")
+    # (y, z, recess behind the face): the bezels are flush
+    black = [(y, z, 0.0) for y, z in bezels] + [((-width, width), intake_z, recess)]
+    zs = sorted({p["railBottom"], p["frameTop"], *(v for _, z, _ in black for v in z)})
+    ys = sorted({-half, half, *(v for y, _, _ in black for v in y)})
     for za, zb in zip(zs, zs[1:]):
         runs = []
         for ya, yb in zip(ys, ys[1:]):
-            black = any(y[0] <= ya and yb <= y[1] and z[0] <= za and zb <= z[1] for y, z in bezels)
-            colour = hues["black"] if black else hues["white"]
-            if runs and runs[-1][2] == colour:
+            cell = [r for y, z, r in black if y[0] <= ya and yb <= y[1] and z[0] <= za and zb <= z[1]]
+            key = (hues["black"], cell[0]) if cell else (hues["white"], 0.0)
+            if runs and runs[-1][2] == key:
                 runs[-1][1] = yb
             else:
-                runs.append([ya, yb, colour])
-        for ya, yb, colour in runs:
-            shape.box(x, (ya, yb), (za, zb), colour)
+                runs.append([ya, yb, key])
+        for ya, yb, (colour, back) in runs:
+            shape.box((face - BUMPER_DEPTH, face - back), (ya, yb), (za, zb), colour)
+    gap = (height - 2 * slat) / 3
+    for i in range(2):
+        z = intake_z[0] + gap + i * (gap + slat)
+        shape.box((face - recess, face - recess / 3), (-width, width), (z, z + slat), hues["trim"])
 
 
 def door_lines(p):
@@ -429,10 +473,24 @@ def roof(p, shape, hues):
     front, z2 = p["frontX"], p["cabHeight"]
     rear = front - p["cabLength"]
     light_bar(p, shape, hues)
+    bar_rear = front - ROOF - BAR_SETBACK - BAR[1]
+    # roof hatch behind the light bar: a body-coloured lid on a grey seal
+    length, width, gap, seal, lid = HATCH
+    hatch = (bar_rear - gap - length, bar_rear - gap)
+    half = width / 2
+    shape.box(hatch, (-half, half), (z2, z2 + seal), hues["trim"])
+    shape.box((hatch[0] + 0.02, hatch[1] - 0.02), (0.02 - half, half - 0.02), (z2 + seal, z2 + lid), hues["body"])
+    # pressed beads along the roof, clear of the hatch, the light bar and the rack's legs
+    bead, height, centres = RIBS
+    for centre in centres:
+        for y in (-centre, centre):
+            shape.box((rear + 0.08, bar_rear - 0.12), (y - bead / 2, y + bead / 2), (z2, z2 + height), hues["body"])
     if p["style"] != "crew":
         return
     # roof rack: four legs, two rails, three cross bars
     x0, x1, y = rear + 0.45, rear + 1.45, 0.85
+    if x1 > hatch[0] - 0.05:
+        raise ValueError("the roof rack reaches the hatch")
     bar, leg, top = 0.04, 0.05, z2 + 0.05 + 0.04
     for xs in (x0, x1 - bar):
         for ys in (-y, y - bar):
@@ -466,19 +524,19 @@ def solid(shape, solids, x, y, z, colour):
 
 
 def mirror_head(shape, solids, hues, glass_x, y, z, size):
-    """A black housing ahead of an upright glass whose rear face is at glass_x."""
+    """A black housing ahead of an upright glass whose rear face is at glass_x. Its leading vertical edges are
+    chamfered inside its box, which is what `solids` records."""
     width, height = size
     hw, hh = width / 2, height / 2
     lateral = (y - hw, y + hw)
     solid(shape, solids, (glass_x, glass_x + GLASS_THICKNESS), lateral, (z - hh, z + hh), hues["silver"])
-    solid(
-        shape,
-        solids,
-        (glass_x + GLASS_THICKNESS, glass_x + GLASS_THICKNESS + HEAD_DEPTH),
-        (lateral[0] - HEAD_RIM, lateral[1] + HEAD_RIM),
-        (z - hh - HEAD_RIM, z + hh + HEAD_RIM),
-        hues["black"],
-    )
+    x0, x1 = glass_x + GLASS_THICKNESS, glass_x + GLASS_THICKNESS + HEAD_DEPTH
+    y0, y1 = lateral[0] - HEAD_RIM, lateral[1] + HEAD_RIM
+    tall = (z - hh - HEAD_RIM, z + hh + HEAD_RIM)
+    t = HEAD_TAPER
+    outline = [(x0, y0), (x1 - t, y0), (x1, y0 + t), (x1, y1 - t), (x1 - t, y1), (x0, y1)]
+    shape.prism(outline, *tall, hues["black"])
+    solids.append(((x0, x1), (y0, y1), tall))
 
 
 def arm_x(camera):

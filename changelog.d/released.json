@@ -1,5 +1,53 @@
 [
   {
+    "version": "1.11.0",
+    "date": "2026-12-02",
+    "entries": [
+      {
+        "id": "767.changed",
+        "category": "changed",
+        "prs": [767],
+        "en": "Looking around the cab now shows grab handles on the windscreen pillars, a door release lever in each door and stitched seat covers."
+      },
+      {
+        "id": "768.changed",
+        "category": "changed",
+        "prs": [768],
+        "en": "The truck bodies show more detail: side underrun guards under every body, roller shutters on the box body, and a centre stake, latches and hinges on the tipper sides."
+      },
+      {
+        "id": "769.changed",
+        "category": "changed",
+        "prs": [769],
+        "en": "Trailers and the coupling show more detail in the cockpit, mirror and Einweiser views: air coupling heads and sockets at the coupling, brake lines along the drawbar, springs under the dolly and chassis, ramp struts on the low-loader and a handbrake lever on the small trailers."
+      },
+      {
+        "id": "770.changed",
+        "category": "changed",
+        "prs": [770],
+        "en": "The buildings around the yard look weathered: dirt streaks on the hall and office walls, a window band on the hall and glazed panels in its doors."
+      },
+      {
+        "id": "771.changed",
+        "category": "changed",
+        "prs": [771],
+        "en": "The truck cabs show more detail from outside: a barred grille, an air intake in the bumper, a roof hatch with roof beads and shaped mirror housings."
+      },
+      {
+        "id": "772.fixed",
+        "category": "fixed",
+        "prs": [772],
+        "en": "Trailer louvres, the compressor tub, the coupling and the wheels no longer shine like mirror glass on High."
+      },
+      {
+        "id": "773.changed",
+        "category": "changed",
+        "prs": [773],
+        "en": "The cab dashboard, instrument binnacle, steering column and the other plastic trim now show as dark grey instead of near-black."
+      }
+    ]
+  },
+  {
     "version": "1.10.0",
     "date": "2026-12-02",
     "entries": [

@@ -71,6 +71,7 @@ Dev server: `pnpm dev`. `pnpm verify` (`pnpm check`, then `pnpm test:e2e`, which
 - Reversing with left steer, a turntable trailer's rear (and solo) first goes LEFT (double inversion); a rigid-drawbar trailer's (`joint: 'rigid'`) goes RIGHT; `src/sim/simulation.test.ts` pins both.
 - Rigid trailer (`joints()`): `dolly` is the effective axle, `trailer` sits on it with the same heading, and `turntableAngle` stays 0. A trailer may have several collision boxes (`trailerHousing`): consumers iterate all of them, and the aid takes the widest. The body box comes first; sight occludes the later (mudguard) boxes only up to `mudguardHeight`.
 - Solo (no trailer, `joints()` in `src/sim/kinematics.ts`): `trailer` is the truck's pose, `dolly` its coupling point and `trailerRear` its rear, and both angles stay 0, so rear-end consumers (scoring, follow framing) read the truck; `hasTrailer()` guards trailer-only code.
+- JSON stores -0 as 0: logged or snapshotted control numbers are normalised at the source (`+ 0`, `simulation.ts`, `copyControl`) so a replay equals the live run; Einweiser track `quantise` still emits -0 (cosmetic, known).
 
 ## Vehicle data
 
@@ -98,6 +99,7 @@ Dev server: `pnpm dev`. `pnpm verify` (`pnpm check`, then `pnpm test:e2e`, which
 Test logic and critical paths only; no blanket coverage, no tests without value.
 
 - Loosening a test bound or check needs evidence that a deliberately broken case still fails (state the measured margin in the PR).
+- Property tests (`fast-check`; its import also satisfies Scorecard Fuzzing) must assert the path they target is reached (e.g. `replay.test.ts` checks dedupe happened); random independent inputs often never hit it.
 - Perspective detail (decals, wear, AO) must never hint at the target: derive it from bay geometry, not from what an exercise parks or marks, and test it across every exercise.
 - e2e: await web-first assertions (`toHaveCount`, `toBeVisible`; `hudReady()` in `e2e/layout-helpers.ts`) before measuring DOM boxes.
 - Never spread a possibly empty list into `add()`: three reports that (and shader errors) only via `console.error`/`THREE.` warnings, not pageerror; `e2e/fixtures.ts` fails any test on those and on page errors, so specs import `test`/`expect` from it (lint-enforced) and exempt deliberate messages with `allow()`.
@@ -149,3 +151,5 @@ Test logic and critical paths only; no blanket coverage, no tests without value.
 - Start a PR's review as soon as it opens, in parallel with CI; green CI gates only the merge.
 - `release:cut` refuses while develop has no changelog fragment: CI, docs and deps work ships only with a user-visible change.
 - OpenSSF Best Practices project 17033: its current level and answers are at `https://www.bestpractices.dev/projects/17033.json`; keep `SECURITY.md`'s response process and `CONTRIBUTING.md`'s governance section true.
+- CodeQL is advanced setup (`.github/workflows/codeql.yml`, every PR plus develop/main pushes); default setup stays off, since enabling it makes GitHub reject the workflow's uploads.
+- Scorecard runs on develop only (the default branch): a code-scanning alert open only on `refs/heads/main` is a stale snapshot; check `alerts/<n>/instances` before acting.

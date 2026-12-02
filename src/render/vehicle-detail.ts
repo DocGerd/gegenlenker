@@ -18,7 +18,7 @@ import {
 } from './body-dims';
 import { PLATE_RELIEF, RELIEF } from './cab-dims';
 import { tint } from './tint';
-import { DARK_SLOT, slotOf, withSlot } from './lamp-lens';
+import { DARK_SLOT, GLASS_SLOT, slotOf, withSlot } from './lamp-lens';
 import {
   type LampLayout,
   type LampPart,
@@ -77,7 +77,7 @@ const lateral = (side: number, from: number, to: number): Range =>
   side > 0 ? [from, to] : [-to, -from];
 
 type Sink = {
-  /** `slot` picks the lamp lens emission (lamp-lens.ts); everything else stays dark. */
+  /** `slot` picks the lamp lens emission or marks glass (lamp-lens.ts); everything else stays dark. */
   add(geometry: BufferGeometry, hue: number, slot?: number): void;
   box(x: Range, y: Range, z: Range, hue: number, slot?: number): void;
   /** A part that brings its own linear vertex colours and no UVs. */
@@ -315,7 +315,7 @@ export function truckDetail(p: TruckDetailParams): {
   const glass = above(cab.glassSill, cab.glassHeight);
   const windscreen = hw - m(cab.windscreenInset);
 
-  cabFront.box(front, [-windscreen, windscreen], glass, HUE.anthracite);
+  cabFront.box(front, [-windscreen, windscreen], glass, HUE.anthracite, GLASS_SLOT);
   cabFront.box(
     front,
     [-m(cab.grilleWidth) / 2, m(cab.grilleWidth) / 2],
@@ -331,6 +331,7 @@ export function truckDetail(p: TruckDetailParams): {
       lateral(side, hw, hw + RELIEF),
       glass,
       HUE.anthracite,
+      GLASS_SLOT,
     );
   }
   const bumper: Range = [p.railBottom, p.frameTop];

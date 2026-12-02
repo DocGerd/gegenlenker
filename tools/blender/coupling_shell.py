@@ -9,7 +9,9 @@ Run inside Blender with runpy.run_path(<this file>, init_globals={...}):
 Geometry after the Ringfeder 4040/G150 drawing (src/render/coupling-dims.ts), without lettering or
 logos. Vertex-coloured meshes, one node each, in the coupling frame: origin on the pin axis at the
 jaw centre, +X toward the truck, +Y left, +Z up (blender_common.py's axes).
-  "mount"    static: the pin's boss, nut and bearing arm, shank, flange and the frame's crossmember
+  "mount"    static: the pin's boss, nut and bearing arm, shank, flange and the frame's crossmember with
+             its fittings: the air coupling heads (yellow control line left, red supply line right),
+             two trailer sockets and the bolts into the rails
   "housing"  the head, which the renderer swivels with the drawbar about the pin axis (Z): funnel,
              jaw and bolt housing
   "bolt"     the coupling bolt and its indicator pin, drawn closed, in the head; the renderer lifts it by
@@ -31,6 +33,11 @@ srgb = COMMON["srgb_to_linear"]
 
 ROUND = 16
 EPS = 1e-6
+# crossmember fittings: render estimates (m)
+AIR_HEAD = (0.28, 0.1, (0.012, 0.035), (0.07, 0.05, 0.04), (0.03, 0.012))  # lateral centre, height, stem radius and length, body, cover radius and depth
+SOCKET = (0.19, 0.16, 0.028, 0.04, (0.031, 0.008))  # lateral centre, height, radius, depth, lid radius and depth
+RAIL_BOLTS = (0.03, (-0.04, 0.055, 0.15), 0.012, 0.008)  # inset from the crossmember's end, heights, radius, head height
+SWING_CLEARANCE = 0.005
 
 
 def step(name):
@@ -160,6 +167,31 @@ def mounting(p, shape, hues):
         x += length
 
 
+def fittings(p, shape, hues):
+    """On the crossmember's rear face: an air coupling head each side, its cover closed, a trailer socket
+    inboard of each, and the bolts into the rails."""
+    face = p["shank"]["flange"] + p["flange"]["thickness"]
+    dark, steel = hues["dark"], hues["steel"]
+    yc, zc, (stem, reach), (length, width, height), (cover, depth) = AIR_HEAD
+    for side, hue in ((1, hues["control"]), (-1, hues["supply"])):
+        y = side * yc
+        shape.tube((face, y, zc), (face - reach, y, zc), stem, steel, 8)
+        back = face - reach - length
+        shape.box((back, face - reach), (y - width / 2, y + width / 2), (zc - height / 2, zc + height / 2), dark)
+        shape.tube((back, y, zc), (back - depth, y, zc), cover, hue, 12)
+    yc, zc, radius, reach, (lid, depth) = SOCKET
+    for side in (-1, 1):
+        y = side * yc
+        shape.tube((face, y, zc), (face - reach, y, zc), radius, steel, 12)
+        shape.tube((face - reach, y, zc), (face - reach - depth, y, zc), lid, dark, 12)
+        shape.box((face - reach - depth, face - reach + 0.01), (y - 0.012, y + 0.012), (zc + radius, zc + lid + 0.005), dark)
+    inset, heights, radius, head = RAIL_BOLTS
+    for side in (-1, 1):
+        for z in heights:
+            y = side * (p["crossmember"]["halfWidth"] - inset)
+            shape.tube((face, y, z), (face - head, y, z), radius, steel, 6)
+
+
 def bolt(p, shape, hues):
     """The bolt through the jaw with its head inside the housing, and the indicator pin up through the sleeve: flush with it while locked."""
     b, sleeve = p["bolt"], p["housing"]["sleeve"]
@@ -182,6 +214,16 @@ def lever(p, shape, hues):
     tip = tuple(c + knob * k for c, k in zip(end, d))
     shape.tube((px, py, pz), end, arm_radius, hues["body"], 8)
     shape.tube(end, tip, knob_radius, hues["dark"], ROUND)
+
+
+def check_fittings(p, extents):
+    """The crossmember's fittings stay out of the funnel's swing about the pin: beyond its lip's reach in plan, or above it."""
+    m, wall = p["mouth"], p["funnel"]["wall"]
+    reach = math.hypot(m["depth"], m["width"] / 2 + wall) + SWING_CLEARANCE
+    top = m["height"] / 2 + wall + SWING_CLEARANCE
+    for (x0, x1), (y0, y1), (z0, _) in extents:
+        if z0 < top and math.hypot(max(x0, 0.0, -x1), max(y0, 0.0, -y1)) < reach:
+            raise ValueError("a crossmember fitting stands in the funnel's swing")
 
 
 def check(p, parts):
@@ -220,6 +262,9 @@ def main():
     pivot(params, still, hues)
     step("shank, flange and crossmember")
     mounting(params, still, hues)
+    step("crossmember fittings")
+    fitted = len(still.faces)
+    fittings(params, still, hues)
     moving_bolt = Shape()
     step("bolt and indicator pin")
     bolt(params, moving_bolt, hues)
@@ -229,6 +274,7 @@ def main():
     objects = [("mount", still), ("housing", head), ("bolt", moving_bolt), ("lever", moving_lever)]
     step("checks")
     check(params, objects)
+    check_fittings(params, list(still.extents())[fitted:])
     step("export")
     return COMMON["export"](OUT_PATH, "coupling-shell", hashes, objects)
 

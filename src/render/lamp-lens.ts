@@ -7,8 +7,9 @@ import { type LampState, lensLevel } from './lamp-state';
 
 /*
  * Switchable lamp lenses. Every vertex of the vehicle detail and the shells carries a `lampSlot`:
- * a lens's slot picks its emission from a uniform array, everything else the dark slot. Lamps
- * switch by that uniform only, so no material, light or shader changes while driving.
+ * a lens's slot picks its emission from a uniform array, glass has the unlit `GLASS_SLOT`, everything
+ * else the dark slot. Lamps switch by that uniform only, so no material, light or shader changes
+ * while driving.
  */
 
 /** Every function combination a lens carries (lamp-layout.ts), in slot order after the dark slot. */
@@ -32,6 +33,9 @@ export const SLOT_ATTRIBUTE = 'lampSlot';
 
 /** The slot of everything that is not a lens; it never lights, and three reads a missing attribute as 0. */
 export const DARK_SLOT = 0;
+
+/** Windows: dark like `DARK_SLOT`, and the reflective vehicle material's glass role. */
+export const GLASS_SLOT = LENS_SLOTS.length + 1;
 
 /** A lens's slot: one past its index in `LENS_SLOTS`. */
 export function slotOf(fns: readonly LampFn[]): number {
@@ -101,7 +105,7 @@ export function tagShellLenses(
 export type LampEmission = {
   /** The emissive term, shared by every material that draws lenses. */
   readonly node: Node<'vec3'>;
-  /** Linear emission per slot, as the shader reads it; the dark slot first. */
+  /** Linear emission per slot, as the shader reads it; the dark slot first, the glass slot last. */
   readonly emission: readonly Color[];
   /** Sets every lens slot's emission from `state`. */
   update(state: LampState): void;
@@ -109,7 +113,7 @@ export type LampEmission = {
 
 export function createLampEmission(): LampEmission {
   const lit = LENS_SLOTS.map(([fn]) => new Color(EMISSION[LAMP_COLOURS[fn]]));
-  const emission = Array.from({ length: LENS_SLOTS.length + 1 }, () => new Color(0, 0, 0));
+  const emission = Array.from({ length: GLASS_SLOT + 1 }, () => new Color(0, 0, 0));
   const node = uniformArray(emission, 'color').element(
     attribute<'float'>(SLOT_ATTRIBUTE).add(0.5).toInt(),
   ) as unknown as Node<'vec3'>;
@@ -135,8 +139,9 @@ export function createDetailMaterial(lamps: LampEmission): MeshLambertNodeMateri
 }
 
 /**
- * Gives a shell's meshes their slots: the shell and its glass dark, its lens from `lamps` (the layout's shell
- * lenses). Throws when the glb's lens mesh and the layout disagree, so the procedural mesh stays.
+ * Gives a shell's meshes their slots: the shell dark, its lens from `lamps` (the layout's shell
+ * lenses); its glass has `GLASS_SLOT` from the parse. Throws when the glb's lens mesh and the layout
+ * disagree, so the procedural mesh stays.
  */
 export function slotShell(shell: Shell, lamps: readonly Lamp[]): void {
   if ((shell.lens === null) !== (lamps.length === 0)) {
@@ -144,9 +149,7 @@ export function slotShell(shell: Shell, lamps: readonly Lamp[]): void {
       `shell ${shell.mesh.name} has ${shell.lens === null ? 'no' : 'a'} lens mesh for ${lamps.length} shell lamps`,
     );
   }
-  for (const dark of [shell.mesh, shell.glass]) {
-    if (dark !== null && !dark.geometry.hasAttribute(SLOT_ATTRIBUTE)) withSlot(dark.geometry);
-  }
+  if (!shell.mesh.geometry.hasAttribute(SLOT_ATTRIBUTE)) withSlot(shell.mesh.geometry);
   if (shell.lens !== null && !shell.lens.geometry.hasAttribute(SLOT_ATTRIBUTE)) {
     shell.lens.geometry = tagShellLenses(shell.lens.geometry, shell.lens.matrixWorld, lamps);
   }
