@@ -8,14 +8,15 @@ Run inside Blender with runpy.run_path(<this file>, init_globals={...}):
 
 One vertex-coloured mesh, "body", in the sim body frame (blender_common.py). Livery is colours only: no
 lettering, emblems or maker logos. Kinds: "tipper" (three-way tipper body: low drop sides with
-horizontal profiles, a taller headboard, a tailgate hung from a top hinge bar with a red contour, on a
-black subframe over black mudguards; an aluminium box and a tank on the chassis), "box" (a closed full-width box body with corner posts, a white side stripe level with the
-cab's, side door seams and recessed rear doors with a red contour, over white half wings; a tank,
+horizontal profiles, a centre stake, latches and hinge lugs, a taller headboard, a tailgate hung from a top hinge bar with a red contour, on a
+black subframe over black mudguards; an aluminium box and a tank on the chassis), "box" (a closed full-width box body with corner posts, aluminium roller shutters along both sides that carry the white side stripe level with the
+cab's, and recessed rear doors with a red contour, over white half wings; a tank,
 battery box and spare wheel on the chassis) and "tarp" (flatbed with drop sides under a boxy tarpaulin that sags between its bows, a strap
 and buckle at each hem hook, a laced and strapped rear flap over a tailgate on hinges with latches,
 rear corner posts with warning stripes, white half wings over single tyres; a tank, battery box and
 spare wheel on the chassis).
-`rearTyres` gives the tyres each mudguard covers.
+`rearTyres` gives the tyres each mudguard covers. Every kind hangs side underrun guards (two aluminium rails on black
+stays) under its floor: ahead of the rear arch up to the kit at the body's side, and behind the mudflap.
 
 The shell stays inside the procedural body's footprint and out of the bands the procedural detail
 owns: the yellow side marking and amber markers at the floor height, and the lamps on the rear face.
@@ -56,11 +57,26 @@ LEVER = (0.03, 0.36)  # lock lever rod width and length
 GUARD_CLEARANCE = (0.04, 0.09)  # rear mudguard: inner and outer radius beyond the tyre
 GUARD_ANGLES = (25, 155)
 GUARD_MARGIN = 0.03  # past the tyres on either side
+LATCH = (0.03, 0.18, 0.05)  # drop-side latch levers beside the posts: width, length, how far they stand proud
+LUG = (0.08, 0.07, 0.045, 0.9)  # drop-side hinge lugs: width, height, how far they stand proud, pitch
+# side underrun guards
+SIDE_GUARD_RAILS = ((0.5, 0.6), (0.8, 0.9))  # the two rails, above the ground (UN R73: lower edge at most 550 mm)
+SIDE_GUARD_RAIL = (0.03, 0.005)  # rail thickness, and how far its face stays inside the body's side
+SIDE_GUARD_STAY = (0.05, 0.04, 1.2)  # stays: length, depth, greatest pitch
+SIDE_GUARD_MIN = 0.5  # a shorter run gets no guard
+SIDE_GUARD_ARCH = 0.06  # ahead of the rear mudguard
+SIDE_GUARD_FLAP = 0.25  # behind the rear tyre, clear of the procedural mudflap
+SIDE_GUARD_KIT = 0.05  # short of the kit at the body's side
 # box
 BOX_DOOR_SET = 0.04  # the rear doors are recessed this far behind the rear posts
 BOX_SEAM = (0.02, 0.01)  # shut line width, and how far it stands proud
-BOX_SIDE_DOOR = (0.9, 1.7)  # side access door: width, height above the floor
-BOX_HANDLE = (0.03, 0.25)  # door handle width, length
+SHUTTER_BAY = 1.35  # roller shutters: nominal bay width
+SHUTTER_PANEL = (0.15, 0.12)  # fixed panel at each end of the side, and between two bays
+SHUTTER_SILL = (0.06, 0.05)  # above the floor, and the bottom bar's height
+SHUTTER_HEAD = (0.04, 0.03)  # below the roof seam, and the header's height
+SLAT = (0.07, 0.01, 0.022)  # slat pitch; how far its top and bottom edges stand proud
+SHUTTER_GUIDE = (0.03, 0.028)  # guide rail width; how far it, the header and the bottom bar stand proud
+SHUTTER_GRIP = (0.3, 0.02, 0.04)  # grip on the bottom bar: length, height, how far it stands proud
 BOX_LOCK = (0.025, 0.9)  # rear lock rod width, length
 # tarp
 DROP_HEIGHT = 0.5  # drop sides
@@ -141,7 +157,8 @@ def cylinder_x(shape, x, y, z, radius, colour, segments=12):
 
 
 def chassis_kit(p, shape, hues):
-    """Kit hung off the chassis rails between the axles, inside the body's width."""
+    """Kit hung off the chassis rails between the axles, inside the body's width. Returns, per side,
+    where the kit standing at the body's side begins: the side guard stops short of it."""
     hw = p["width"] / 2
     silver, black = hues["silver"], hues["black"]
     rail = p["rail"]["halfGap"] + p["rail"]["width"] / 2
@@ -155,7 +172,7 @@ def chassis_kit(p, shape, hues):
         cylinder_x(shape, tank_x, -(rail + 0.32), 0.78, 0.27, silver)
         for x in (tank_x[0] + 0.15, tank_x[1] - 0.2):
             shape.box((x, x + 0.05), (-(rail + 0.6), -(rail + 0.04)), (0.5, 1.06), black)
-        return
+        return {1: box_x[0]}
     # tarp and box: a silver tank and a black battery box on the left, a spare wheel on the right
     front = p["bodyFront"]
     cylinder_x(shape, (front - 0.85, front - 0.05), rail + 0.3, 0.75, 0.24, silver)
@@ -166,6 +183,32 @@ def chassis_kit(p, shape, hues):
     shape.tube((x, -y[1], radius + 0.12), (x, -y[0], radius + 0.12), radius, black, 12)
     shape.tube((x, -y[0] - 0.01, radius + 0.12), (x, -y[0], radius + 0.12), radius * 0.62, black, 12)
     shape.tube((x, -y[0] - 0.02, radius + 0.12), (x, -y[0] - 0.01, radius + 0.12), 0.08, silver)
+    return {-1: x - radius}
+
+
+def side_guards(p, shape, hues, kit):
+    """Side underrun guards under the floor: two aluminium rails on black stays, inside the body's width."""
+    hw, radius = p["width"] / 2, p["wheelRadius"]
+    thick, inset = SIDE_GUARD_RAIL
+    length, depth, pitch = SIDE_GUARD_STAY
+    arch = (radius + GUARD_CLEARANCE[1]) * math.cos(math.radians(GUARD_ANGLES[0]))
+    # stays hang from the tipper's side rail, else from the floor
+    top = p["marking"]["zLow"] - 0.01 if p["kind"] == "tipper" else p["frameTop"]
+    face = hw - inset
+    for side in (-1, 1):
+        runs = (
+            (p["rearX"] + LAMP_BRACKET + 0.1, p["rearAxleX"] - radius - SIDE_GUARD_FLAP),
+            (p["rearAxleX"] + arch + SIDE_GUARD_ARCH, min(p["bodyFront"], kit.get(side, math.inf)) - SIDE_GUARD_KIT),
+        )
+        for x0, x1 in runs:
+            if x1 - x0 < SIDE_GUARD_MIN:
+                continue
+            for z in SIDE_GUARD_RAILS:
+                shape.box((x0, x1), mirror(side, face - thick, face), z, hues["silver"])
+            count = max(2, math.ceil((x1 - x0 - 0.2 - length) / pitch) + 1)
+            for i in range(count):
+                x = x0 + 0.1 + (x1 - x0 - 0.2 - length) * i / (count - 1)
+                shape.box((x, x + length), mirror(side, face - thick - depth, face - thick), (SIDE_GUARD_RAILS[0][0], top), hues["black"])
 
 
 def box_body(p, shape, hues):
@@ -173,7 +216,7 @@ def box_body(p, shape, hues):
     rear, front = p["rearX"], p["bodyFront"]
     b = p["box"]
     z0, top = p["floorTop"], b["top"]
-    body, white, black, silver, red = hues["body"], hues["white"], hues["black"], hues["silver"], hues["red"]
+    body, black, silver, red = hues["body"], hues["black"], hues["silver"], hues["red"]
     post_len, post_proud = POST
     stripe = tuple(b["stripe"])
     if not (z0 < stripe[0] < stripe[1] < top):
@@ -181,25 +224,12 @@ def box_body(p, shape, hues):
     face = rear + BOX_DOOR_SET
     shape.box((face, front), (-hw, hw), (z0, top), body)
     side_x = (rear + post_len, front - post_len)
-    line, gap = STRIPE_LINE
     seam, seam_proud = BOX_SEAM
-    door_w, door_h = BOX_SIDE_DOOR
-    door_x = (side_x[0] + 0.5, side_x[0] + 0.5 + door_w)
-    if door_x[1] > side_x[1]:
-        raise ValueError("the side door does not fit the box")
     for side in (-1, 1):
         for x in (rear, front - post_len):
             shape.box((x, x + post_len), mirror(side, hw - post_len, hw + post_proud), (z0, top), body)
-        shape.box(side_x, mirror(side, hw, hw + relief), (stripe[0], stripe[0] + line), white)
-        shape.box(side_x, mirror(side, hw, hw + relief), (stripe[0] + line + gap, stripe[1]), white)
-        edge = mirror(side, hw, hw + seam_proud)
-        shape.box(side_x, edge, (top - 0.12, top - 0.12 + seam), black)
-        for x in door_x:
-            shape.box((x - seam / 2, x + seam / 2), edge, (z0 + 0.05, z0 + door_h), black)
-        for z in (z0 + 0.05, z0 + door_h - seam):
-            shape.box(door_x, edge, (z, z + seam), black)
-        handle_w, handle_l = BOX_HANDLE
-        shape.box((door_x[1] - 0.12 - handle_w, door_x[1] - 0.12), mirror(side, hw, hw + seam_proud * 2), (z0 + 0.8, z0 + 0.8 + handle_l), silver)
+        shape.box(side_x, mirror(side, hw, hw + seam_proud), (top - 0.12, top - 0.12 + seam), black)
+        shutters(shape, side, hw, side_x, (z0, top - 0.12), stripe, relief, hues)
     # the beam over the rear opening, and the doors set back between the posts
     shape.box((rear, rear + post_len), (-hw, hw), (top - 0.12, top), body)
     lo, hi = z0 + 0.04, top - 0.12 - 0.04
@@ -213,6 +243,49 @@ def box_body(p, shape, hues):
     for side in (-1, 1):
         shape.box((face - 0.01, face), mirror(side, edge_y - 0.12 - CONTOUR, edge_y - 0.12), (lo + CONTOUR, hi - 0.1), red)
     shape.box((face - 0.01, face), (-edge_y + 0.12, edge_y - 0.12), (lo, lo + CONTOUR), red)
+
+
+def shutters(shape, side, hw, x, z, stripe, relief, hues):
+    """Aluminium roller shutters in bays along one side, each between guide rails under a header, with
+    a bottom bar and its grip. The slats tilt like lamellae, and those level with the stripe are
+    white; the fixed panels between the bays carry the stripe itself."""
+    end, between = SHUTTER_PANEL
+    span = x[1] - x[0] - 2 * end
+    bays = max(1, round(span / SHUTTER_BAY))
+    width = (span - (bays - 1) * between) / bays
+    pitch, near, far = SLAT
+    guide, proud = SHUTTER_GUIDE
+    sill, bar = SHUTTER_SILL
+    below, head = SHUTTER_HEAD
+    down = int((stripe[0] - (z[0] + sill + bar)) / pitch + EPS)
+    up = int((z[1] - below - head - stripe[0]) / pitch + EPS)
+    if width < 4 * guide or down < 1 or up < 1:
+        raise ValueError("the roller shutters do not fit the box")
+    line, gap = STRIPE_LINE
+    lo, hi = stripe[0] - down * pitch, stripe[0] + up * pitch
+    edges = [x[0]]
+    for i in range(bays):
+        x0 = x[0] + end + i * (width + between)
+        edges += [x0, x0 + width]
+        for xg in (x0, x0 + width - guide):
+            shape.box((xg, xg + guide), mirror(side, hw, hw + proud), (lo - bar, hi + head), hues["black"])
+        inner = (x0 + guide, x0 + width - guide)
+        shape.box(inner, mirror(side, hw, hw + proud), (hi, hi + head), hues["black"])
+        shape.box(inner, mirror(side, hw, hw + proud), (lo - bar, lo), hues["black"])
+        grip_l, grip_h, grip_proud = SHUTTER_GRIP
+        mid = (inner[0] + inner[1]) / 2
+        grip_z = lo - bar / 2 - grip_h / 2
+        shape.box((mid - grip_l / 2, mid + grip_l / 2), mirror(side, hw + proud, hw + grip_proud), (grip_z, grip_z + grip_h), hues["silver"])
+        for k in range(-down, up):
+            z0, z1 = stripe[0] + k * pitch, stripe[0] + (k + 1) * pitch
+            colour = hues["white"] if z0 > stripe[0] - EPS and z1 < stripe[1] + EPS else hues["silver"]
+            y0, y1 = side * (hw + near), side * (hw + far)
+            add_face(shape, [(inner[0], y1, z0), (inner[1], y1, z0), (inner[1], y0, z1), (inner[0], y0, z1)], colour, (0.0, side, 0.0))
+            add_face(shape, [(inner[0], y0, z0), (inner[1], y0, z0), (inner[1], y1, z0), (inner[0], y1, z0)], colour, (0.0, 0.0, -1.0))
+    edges.append(x[1])
+    for a, b in zip(edges[::2], edges[1::2]):
+        shape.box((a, b), mirror(side, hw, hw + relief), (stripe[0], stripe[0] + line), hues["white"])
+        shape.box((a, b), mirror(side, hw, hw + relief), (stripe[0] + line + gap, stripe[1]), hues["white"])
 
 
 def tipper(p, shape, hues):
@@ -240,6 +313,17 @@ def tipper(p, shape, hues):
             if z0 + z + height > stripe[0] - 0.03:
                 raise ValueError("a profile runs into the stripe")
             shape.box(side_x, mirror(side, hw, hw + proud), (z0 + z, z0 + z + height), body)
+        mid = (side_x[0] + side_x[1]) / 2
+        shape.box((mid - STAKE / 2, mid + STAKE / 2), mirror(side, hw, hw + post_proud), (z0, top + RIM), body)
+        latch_w, latch_l, latch_proud = LATCH
+        for x in (side_x[0] + 0.02, mid - STAKE / 2 - 0.02 - latch_w, mid + STAKE / 2 + 0.02, side_x[1] - 0.02 - latch_w):
+            shape.box((x, x + latch_w), mirror(side, hw, hw + latch_proud), (top - 0.02 - latch_l, top - 0.02), black)
+        lug_w, lug_h, lug_proud, lug_pitch = LUG
+        for a, b in ((side_x[0], mid - STAKE / 2), (mid + STAKE / 2, side_x[1])):
+            count = max(2, round((b - a) / lug_pitch) + 1)
+            for i in range(count):
+                x = a + 0.15 + (b - a - 0.3 - lug_w) * i / (count - 1)
+                shape.box((x, x + lug_w), mirror(side, hw, hw + lug_proud), (z0, z0 + lug_h), black)
     headboard(p, shape, body)
     tailgate(p, shape, body, black, hues["red"])
 
@@ -579,7 +663,7 @@ def main():
             box_body(params, shape, hues)
         else:
             tarp(params, shape, hues)
-    chassis_kit(params, shape, hues)
+    side_guards(params, shape, hues, chassis_kit(params, shape, hues))
     check_bands(params, shape)
     return COMMON["export"](OUT_PATH, "body-shell", hashes, [("body", shape)])
 
