@@ -73,6 +73,9 @@ export function validateTrailer(t: TrailerSpec): string[] {
   if ((t.mudguardLength !== undefined) !== (t.housingWidth !== undefined)) {
     problems.push(`${t.id}: mudguard length must be set exactly with a housing width`);
   }
+  if ((t.mudguardHeight !== undefined) !== (t.housingWidth !== undefined)) {
+    problems.push(`${t.id}: mudguard height must be set exactly with a housing width`);
+  }
   if (t.joint === 'rigid') {
     if (
       t.lengthToEye !== undefined &&

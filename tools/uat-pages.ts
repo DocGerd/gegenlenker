@@ -26,6 +26,9 @@ export const ENVIRONMENT = 'github-pages';
 export const UAT_REF = 'develop';
 export const UAT_DIR = 'uat';
 const MAIN_EVENTS = new Set(['push', 'workflow_dispatch']);
+// GitHub's API answers an occasional 5xx; only those and network errors are retried.
+const REQUEST_ATTEMPTS = 4;
+const REQUEST_BACKOFF_MS = 1_000;
 // A deploy job can report success a moment before its deployment's success status lands.
 const STATUS_ATTEMPTS = 6;
 const STATUS_WAIT_MS = 5000;
@@ -84,20 +87,38 @@ const nextLink = (link: string | null): string | undefined =>
     .map((part) => /<([^>]+)>;\s*rel="next"/.exec(part)?.[1])
     .find((url) => url !== undefined);
 
+class ServerError extends Error {}
+const httpError = (message: string, status: number): Error =>
+  status >= 500 ? new ServerError(message) : new Error(message);
+
 export const restApi = (
   { token, apiUrl }: { token: string; apiUrl: string },
   fetchFn: typeof fetch = fetch,
+  sleep: (ms: number) => Promise<void> = (ms) => delay(ms),
 ): Api => {
   const headers = {
     Accept: 'application/vnd.github+json',
     Authorization: `Bearer ${token}`,
     'X-GitHub-Api-Version': '2022-11-28',
   };
-  const request = async (url: string): Promise<Response> => {
-    const response = await fetchFn(url, { headers });
-    if (!response.ok) throw new Error(`GET ${url}: ${String(response.status)}`);
-    return response;
+  // Fetch rejects a network error with a `TypeError`; any other failure is final.
+  const retrying = async <T>(attempt: () => Promise<T>): Promise<T> => {
+    for (let n = 1; ; n++) {
+      try {
+        return await attempt();
+      } catch (error) {
+        const transient = error instanceof TypeError || error instanceof ServerError;
+        if (!transient || n === REQUEST_ATTEMPTS) throw error;
+      }
+      await sleep(REQUEST_BACKOFF_MS * 2 ** (n - 1));
+    }
   };
+  const request = (url: string): Promise<Response> =>
+    retrying(async () => {
+      const response = await fetchFn(url, { headers });
+      if (!response.ok) throw httpError(`GET ${url}: ${String(response.status)}`, response.status);
+      return response;
+    });
   return {
     list: async (path, key) => {
       const items: unknown[] = [];
@@ -122,16 +143,22 @@ export const restApi = (
       return items;
     },
     get: async (path) => (await request(`${apiUrl}${path}`)).json() as Promise<unknown>,
-    download: async (path) => {
-      // The redirect target is pre-signed storage, which must not receive the token.
-      const response = await fetchFn(`${apiUrl}${path}`, { headers, redirect: 'manual' });
-      const location = response.headers.get('location');
-      if (response.status !== 302 || location === null)
-        throw new Error(`GET ${path}: ${String(response.status)}, not a redirect`);
-      const blob = await fetchFn(location);
-      if (!blob.ok) throw new Error(`GET ${path} (redirect): ${String(blob.status)}`);
-      return Buffer.from(await blob.arrayBuffer());
-    },
+    // Both hops are retried together: the pre-signed redirect target expires.
+    download: (path) =>
+      retrying(async () => {
+        // The redirect target is pre-signed storage, which must not receive the token.
+        const response = await fetchFn(`${apiUrl}${path}`, { headers, redirect: 'manual' });
+        const location = response.headers.get('location');
+        if (response.status !== 302 || location === null)
+          throw httpError(
+            `GET ${path}: ${String(response.status)}, not a redirect`,
+            response.status,
+          );
+        const blob = await fetchFn(location);
+        if (!blob.ok)
+          throw httpError(`GET ${path} (redirect): ${String(blob.status)}`, blob.status);
+        return Buffer.from(await blob.arrayBuffer());
+      }),
   };
 };
 

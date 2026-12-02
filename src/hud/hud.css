@@ -226,7 +226,7 @@
   display: none;
 }
 
-/* On a short screen the open list is an overlay in the top-down pane (hud.ts sets --pane-* and --keys-top), where no mirror reaches: opening it neither resizes the legend nor moves the mirrors. It opens below the toolbar and the finish button, beside the divider strip; the toasts paint over it. */
+/* On a short screen the open list is an overlay in the top-down pane (`placeKeysList` in pane-layout.ts sets --pane-* and --keys-top), where no mirror reaches: opening it neither resizes the legend nor moves the mirrors. It opens below the toolbar and the finish button, beside the divider strip; the toasts paint over it. */
 .hud-legend[data-overlay] {
   z-index: 2;
 }
@@ -656,7 +656,7 @@
   border-radius: var(--radius-lg);
 }
 
-/* A wrapped control rounds the ends of each visual row (hud.ts sets the attributes). */
+/* A wrapped control rounds the ends of each visual row (`syncSegmentRows` in pane-layout.ts sets the attributes). */
 .hud-segment[data-row-start] {
   border-radius: var(--radius-lg) 0 0 var(--radius-lg);
 }
@@ -796,7 +796,7 @@
   gap: var(--space-2);
 }
 
-/* Set by hud.ts where the unreserved toolbar (or only its aid rows) would reach the lever column. */
+/* Set by `syncToolbarReserve` (pane-layout.ts) where the unreserved toolbar (or only its aid rows) would reach the lever column. */
 .hud-topdown[data-toolbar-reserve] .hud-toolbar,
 .hud-topdown[data-aids-reserve] .hud-aids {
   max-width: calc(100% - var(--size-target) * 1.5 - var(--space-3));
@@ -951,7 +951,7 @@
   transition: none;
 }
 
-/* Below 700 px (hud.ts sets data-short) the aid legend is an overlay on the top view, out of the panel flow: it opens under the aids chips (hud.ts sets --aid-top), clear of the divider strip and the lever column, and under the toasts and the divider (later in the DOM). */
+/* Below 700 px (hud.ts sets data-short) the aid legend is an overlay on the top view, out of the panel flow: it opens under the aids chips (`placeAidOverlay` in pane-layout.ts sets --aid-top), clear of the divider strip and the lever column, and under the toasts and the divider (later in the DOM). */
 .hud-topdown[data-short] .hud-aid-legend {
   --aid-left: calc(var(--size-target) + var(--space-2));
   --aid-side: calc(var(--size-target) * 1.5 + var(--space-4) + var(--safe-right) + var(--space-2));
@@ -983,7 +983,7 @@
   flex-basis: calc(var(--hud-dial) + 2 * var(--space-2) + 2px);
 }
 
-/* The counters stand beside the angle gauges: the gauges take only what their dials need, the counters their text. A row too narrow for both still wraps; never `nowrap`, which hud.ts's panel measure cannot see. */
+/* The counters stand beside the angle gauges: the gauges take only what their dials need, the counters their text. A row too narrow for both still wraps; never `nowrap`, which the panel measure (`measurePanelsBottom`, pane-layout.ts) cannot see. */
 .hud-topdown[data-short] .hud-gauges {
   --hud-dial: 84px;
   display: grid;
@@ -1366,7 +1366,7 @@
   align-self: center;
 }
 
-/* The sight cue: top left of his view (hud.ts places it, `sightCueBox`), in the toasts' type; never colour alone. */
+/* The sight cue: top left of his view (einweiser-readout.ts places it, `sightCueBox`), in the toasts' type; never colour alone. */
 .hud-sight {
   position: absolute;
   box-sizing: border-box;

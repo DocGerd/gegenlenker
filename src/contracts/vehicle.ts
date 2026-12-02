@@ -113,6 +113,7 @@ type TrailerBase = {
   readonly housingHeight?: Param; // housing top above the road (mast stowed); light-mast and compressor bodies only
   readonly housingWidth?: Param; // across the housing walls, where the wheels stand outboard of it; light-mast only
   readonly mudguardLength?: Param; // over each outboard wheel, the only part out to `width`; with `housingWidth` only
+  readonly mudguardHeight?: Param; // their top above the road, which the sight check reads; with `housingWidth` only
   readonly couplingLimit: Param;
   readonly underrunGuard: {
     readonly depth: Param;

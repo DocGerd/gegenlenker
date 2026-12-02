@@ -108,6 +108,24 @@ describe.each(pairs)('sight for $truck.id with $trailer.id', ({ truck, trailer }
   });
 });
 
+describe.each(trucks)('sight past the AVS mudguards behind $id', (truck) => {
+  const avs = trailers.find((t) => t.id === 'avs-dw-50-de-15');
+  if (avs === undefined) throw new Error('no AVS trailer');
+  const g = sightGeometry(truck, avs);
+  const s = combination(truck, avs);
+  const rear = s.trailerRear.x;
+
+  it('sees him over the mudguard beside the housing', () => {
+    const sight = sightOf(g, s, bodyPoints({ x: rear - 0.5, y: -1.05 }), []);
+    expect(sight.direct || sight.mirrors.length > 0).toBe(true);
+  });
+
+  it('does not see him behind the housing', () => {
+    const sight = sightOf(g, s, bodyPoints({ x: rear - 0.5, y: 0 }), []);
+    expect(sight).toEqual({ direct: false, mirrors: [] });
+  });
+});
+
 describe.each(trucks)('sight for $id solo', (truck) => {
   const g = sightGeometry(truck, null);
   const s = createSimulation(g.params, { truck: ORIGIN }, () => null).snapshot();

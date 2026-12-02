@@ -62,6 +62,7 @@ export const en = {
   uncouple: 'Uncouple',
   stepOpen: 'Open coupling',
   stepHeight: 'Set eye height',
+  stepHeightRigid: 'Crank the jockey wheel to coupling height',
   stepCheck: 'Check indicator pin',
   stepConnect: 'Connect lines, release parking brake',
   couplingKey: 'Coupling',

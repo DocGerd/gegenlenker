@@ -10,7 +10,7 @@ import { trailerById, turntableTrailerById, truckById } from '../vehicles/regist
 import { resolveCombination, resolveHousing } from '../vehicles/resolve';
 import { createSimulation } from '../sim/simulation';
 import { RAIL_HALF_GAP, RAIL_WIDTH } from './body-dims';
-import { FRAME_TOP, RAIL_BOTTOM } from './cab-dims';
+import { FRAME_TOP, metres, RAIL_BOTTOM } from './cab-dims';
 import { createMirror } from './mirror';
 import { REALISM_HUES } from './realism-hues';
 import {
@@ -756,6 +756,7 @@ describe.each(RIGID_IDS)('rigid trailer shell of %s', (id) => {
     const position = mesh.geometry.getAttribute('position');
     let housing = 0;
     let guardReach = 0;
+    let guardTop = 0;
     for (let i = 0; i < position.count; i++) {
       v.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
       if (v.y > f.deck) housing = Math.max(housing, Math.abs(v.z));
@@ -763,6 +764,7 @@ describe.each(RIGID_IDS)('rigid trailer shell of %s', (id) => {
       expect(f.a.rearAxles.some((axle) => Math.abs(v.x - axle.x) <= arch)).toBe(true);
       expect(v.y).toBeLessThanOrEqual(f.radius + arch);
       guardReach = Math.max(guardReach, Math.abs(v.x));
+      guardTop = Math.max(guardTop, v.y);
     }
     expect(housing).toBeCloseTo(f.hw, 2);
     // the collision footprint: the housing box, and across the axles only the drawn mudguards' length
@@ -774,6 +776,9 @@ describe.each(RIGID_IDS)('rigid trailer shell of %s', (id) => {
       expect(guardReach).toBeCloseTo(trailerHousing.guardLength / 2, 1);
       expect(guardReach).toBeLessThanOrEqual(trailerHousing.guardLength / 2 + TOLERANCE);
       expect(f.radius).toBeLessThanOrEqual(trailerHousing.guardLength / 2);
+      // the sight check's mudguard top is the drawn crown
+      if (spec.mudguardHeight === undefined) throw new Error('no mudguard height');
+      expect(Math.abs(metres(spec.mudguardHeight) - guardTop)).toBeLessThanOrEqual(TOLERANCE);
     }
     expect(box.min.y).toBeGreaterThan(0);
     expect(box.max.y).toBeLessThanOrEqual(top + TOLERANCE);

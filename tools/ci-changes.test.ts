@@ -1,22 +1,37 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { changedFiles, classify, isDocsLike, isGateIrrelevant, scopeFor } from './ci-changes.ts';
+import {
+  LAYOUT_COVERED,
+  changedFiles,
+  classify,
+  isDocsLike,
+  isGateIrrelevant,
+  isLayoutRelevant,
+  pushedFiles,
+  scopeFor,
+} from './ci-changes.ts';
 import { resolveRelative, runtimeSpecifiers } from './import-graph.ts';
 
 const ROOT = join(import.meta.dirname, '..');
-const FULL = { e2e: true, gate: true };
+const FULL = { e2e: true, gate: true, layout: true };
+const NONE = { e2e: false, gate: false, layout: false };
 
 describe('classify', () => {
   it('skips e2e and the gate for docs-like paths only', () => {
     const docs = ['docs/usage.md', 'README.md', '.claude/skills/release/SKILL.md', 'CLAUDE.md'];
-    expect(classify(docs)).toEqual({ e2e: false, gate: false });
-    expect(classify(['.github/CODEOWNERS', '.github/ISSUE_TEMPLATE/bug.yml'])).toEqual({
-      e2e: false,
-      gate: false,
-    });
+    expect(classify(docs)).toEqual(NONE);
+    expect(classify(['.github/CODEOWNERS', '.github/ISSUE_TEMPLATE/bug.yml'])).toEqual(NONE);
   });
 
   it('runs everything for anything the build or a test can read', () => {
@@ -24,7 +39,7 @@ describe('classify', () => {
       'src/sim/simulation.ts',
       'changelog.d/12.fix.md',
       'changelog.d/released.json',
-      'e2e/layout.spec.ts',
+      'e2e/layout-helpers.ts',
       'tools/changelog.ts',
       'public/favicon.svg',
       'package.json',
@@ -43,9 +58,22 @@ describe('classify', () => {
       expect(classify([path]).gate, path).toBe(true);
     }
     for (const path of ['src/render/a.ts', 'e2e/a.spec.ts', 'changelog.d/1.fix.md', 'tools/x.ts']) {
-      expect(classify([path]), path).toEqual({ e2e: true, gate: false });
+      expect(classify([path]), path).toEqual({ e2e: true, gate: false, layout: false });
     }
     expect(classify(['tools/ci-changes.ts']).gate).toBe(true);
+  });
+
+  it('runs the layout sweep only for a covered file or the sweep itself', () => {
+    for (const path of ['src/hud/pane-layout.ts', 'src/render/viewports.ts', 'src/i18n/de.ts']) {
+      expect(classify(['docs/a.md', path]).layout, path).toBe(true);
+    }
+    for (const path of ['src/sim/a.ts', 'src/hud/other.ts', 'docs/a.md', 'src/render/skyline.ts']) {
+      expect(classify([path]).layout, path).toBe(false);
+    }
+    expect(classify(['src/render/viewports.verify.ts']).layout).toBe(true);
+    expect(classify(['src/render/viewports-css.ts']).layout).toBe(true);
+    expect(classify(['vitest.verify.config.ts']).layout).toBe(true);
+    expect(classify(['src/render/viewports-css.test.ts']).layout).toBe(false);
   });
 
   it('runs everything for an empty list', () => {
@@ -56,6 +84,29 @@ describe('classify', () => {
     for (const path of ['docs/a.md', 'a.md', '.claude/a', '.github/CODEOWNERS']) {
       expect(isDocsLike(path) && !isGateIrrelevant(path), path).toBe(false);
     }
+  });
+});
+
+// `.claude/skills/verify-viewport-layout/SKILL.md` names the covered files twice: the bullets of
+// "When" and the staleness command of "Coverage record". Both must match what CI scopes on.
+describe('the layout sweep covers what its skill lists', () => {
+  const skill = readFileSync(join(ROOT, '.claude/skills/verify-viewport-layout/SKILL.md'), 'utf8');
+  const sorted = [...LAYOUT_COVERED].sort();
+
+  it('lists the same files in its When bullets', () => {
+    const when = skill.slice(skill.indexOf('## When'), skill.indexOf('## Run'));
+    const listed = [...when.matchAll(/`(src\/[^`\s]+\.(?:ts|css))`/g)].map((m) => m[1] ?? '');
+    expect([...new Set(listed)].sort()).toEqual(sorted);
+  });
+
+  it('lists the same files in its staleness command', () => {
+    const command = /^git log .* -- (.+)$/m.exec(skill)?.[1] ?? '';
+    expect(command.split(' ').sort()).toEqual(sorted);
+  });
+
+  it('names files that exist', () => {
+    for (const path of LAYOUT_COVERED) expect(existsSync(join(ROOT, path)), path).toBe(true);
+    expect(isLayoutRelevant('src/render/viewports.verify.ts')).toBe(true);
   });
 });
 
@@ -136,7 +187,7 @@ describe('changed paths of a PR merge commit', () => {
   it('lists the PR changes only, not what the base gained since the branch point', () => {
     const { dir, head } = merged((d) => write(d, 'docs/b.md', 'b\n'));
     expect(changedFiles(dir, head)).toEqual(['docs/b.md']);
-    expect(scopeFor('pull_request', 'develop', head, dir)).toEqual({ e2e: false, gate: false });
+    expect(scopeFor('pull_request', 'develop', head, dir)).toEqual(NONE);
   });
 
   it('lists both sides of a rename, so source moved into docs still runs e2e', () => {
@@ -144,7 +195,7 @@ describe('changed paths of a PR merge commit', () => {
       git('mv', 'src/old.ts', 'docs/moved.md');
     });
     expect(changedFiles(dir, head)?.sort()).toEqual(['docs/moved.md', 'src/old.ts']);
-    expect(scopeFor('pull_request', 'develop', head, dir)).toEqual(FULL);
+    expect(scopeFor('pull_request', 'develop', head, dir)).toEqual({ ...FULL, layout: false });
   });
 
   it('is full for a PR head that merged its base in, whose first-parent diff is docs only', () => {
@@ -180,9 +231,53 @@ describe('changed paths of a PR merge commit', () => {
     expect(scopeFor('push', '', '', docsOnly.dir)).toEqual(FULL);
     expect(scopeFor('workflow_dispatch', '', '', docsOnly.dir)).toEqual(FULL);
     expect(scopeFor('pull_request', 'main', docsOnly.head, docsOnly.dir)).toEqual(FULL);
-    expect(scopeFor('pull_request', 'release/1.0.0', docsOnly.head, docsOnly.dir)).toEqual({
-      e2e: false,
+    expect(scopeFor('pull_request', 'release/1.0.0', docsOnly.head, docsOnly.dir)).toEqual(NONE);
+  });
+
+  it('lists the PR changes of a covered path, and runs the sweep for it', () => {
+    const { dir, head } = merged((d) => write(d, 'src/hud/pane-layout.ts', 'export {};\n'));
+    expect(changedFiles(dir, head)).toEqual(['src/hud/pane-layout.ts']);
+    expect(scopeFor('pull_request', 'develop', head, dir)).toEqual({
+      e2e: true,
       gate: false,
+      layout: true,
+    });
+  });
+
+  describe('a push', () => {
+    // `e2e` and the gate run on every push; only the sweep is narrowed, and only for a push of one
+    // commit on top of the tip it was pushed over.
+    const pushed = (path: string): { dir: string; before: string; after: string } => {
+      const { dir, git } = repo();
+      write(dir, 'src/a.ts', 'export {};\n');
+      git('add', '.');
+      git('commit', '-q', '-m', 'base');
+      const before = git('rev-parse', 'HEAD').trim();
+      git('switch', '-q', '-c', 'pr');
+      write(dir, path, 'x\n');
+      git('add', '.');
+      git('commit', '-q', '-m', 'pr');
+      git('switch', '-q', 'develop');
+      git('merge', '-q', '--no-ff', '-m', 'merge', 'pr');
+      return { dir, before, after: git('rev-parse', 'HEAD').trim() };
+    };
+
+    it('skips the sweep when the merge leaves the covered files alone', () => {
+      const { dir, before } = pushed('docs/b.md');
+      expect(pushedFiles(dir, before)).toEqual(['docs/b.md']);
+      expect(scopeFor('push', '', '', dir, before)).toEqual({ ...FULL, layout: false });
+    });
+
+    it('runs the sweep when the merge touches a covered file', () => {
+      const { dir, before } = pushed('src/hud/hud.ts');
+      expect(scopeFor('push', '', '', dir, before)).toEqual(FULL);
+    });
+
+    it('runs the sweep when the pushed-over tip is not the first parent', () => {
+      const { dir } = pushed('docs/b.md');
+      expect(pushedFiles(dir, '0'.repeat(40))).toBeUndefined();
+      expect(scopeFor('push', '', '', dir, '0'.repeat(40))).toEqual(FULL);
+      expect(scopeFor('push', '', '', dir, '')).toEqual(FULL);
     });
   });
 });

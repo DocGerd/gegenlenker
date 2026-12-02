@@ -4,7 +4,7 @@
  * integer CSS (width, height) in the bounds below, for a named, sampled list of config variants.
  *
  * The properties come from CLAUDE.md ("Layering"), the doc comments in `viewports.ts` and
- * `expectMessagesClear` in `e2e/layout.spec.ts`, not from what `viewports.test.ts` tolerates. A failure
+ * `expectMessagesClear` in `e2e/layout-helpers.ts`, not from what `viewports.test.ts` tolerates. A failure
  * is a counterexample list, never a reason to shrink the bounds or loosen a property.
  */
 import { describe, it } from 'vitest';

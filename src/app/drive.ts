@@ -339,7 +339,7 @@ export function startDrive(
       ? { solo: true as const }
       : hasTurntable(params)
         ? { couplingLimit: params.couplingLimit, turntableLimit: params.turntableLimit }
-        : { couplingLimit: params.couplingLimit }),
+        : { couplingLimit: params.couplingLimit, rigid: true as const }),
     mode: exercise === null ? 'yard' : 'exercise',
     exercise:
       exercise === null

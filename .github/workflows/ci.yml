@@ -26,6 +26,7 @@ jobs:
     outputs:
       e2e: ${{ steps.scope.outputs.e2e }}
       gate: ${{ steps.scope.outputs.gate }}
+      layout: ${{ steps.scope.outputs.layout }}
     steps:
       # Depth 2 holds both parents of the PR's merge commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,6 +42,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
 
   lint:
     runs-on: ubuntu-latest
@@ -107,6 +109,16 @@ jobs:
                 for (c in n) if (c != "heavy" && c != "slow" && c != "layout" && c != "light") bad = bad " " c
                 if (bad) { print "e2e slice table is not a partition:" bad; exit 1 }
               }'
+      # Every webgpu test must carry a slice tag, or no slice would run it (`--list` fails on none).
+      - name: Check webgpu slice tags
+        run: |
+          tags=$(grep -o "slice: [a-z-]*, grep: '[^']*'" .github/workflows/ci.yml | sed "s/.*grep: '//; s/'$//" | paste -sd'|')
+          [ -n "$tags" ] || { echo "no webgpu slices found" >&2; exit 1; }
+          status=0
+          out=$(pnpm exec playwright test --project webgpu --list --grep-invert "$tags" 2>&1) || status=$?
+          if [ "$status" = 0 ] || ! grep -q 'Total: 0 tests' <<<"$out"; then
+            echo "webgpu tests outside every slice (or --list failed):" >&2; echo "$out" >&2; exit 1
+          fi
 
   unit:
     runs-on: ubuntu-latest
@@ -126,7 +138,7 @@ jobs:
   # Software GL (SwiftShader) draws the multisample frame target slowly. Playwright cuts a suite
   # into runs of equal test count, so the suite is first split by cost class: `@heavy` (Balanced and
   # High draws, preset comparisons, many stepped frames), `@slow` (several times a `@heavy` test),
-  # the layout spec (many short tests), and the rest (`light`). Each class is cut into slices
+  # the layout specs (`e2e/*layout.spec.ts`, many short tests), and the rest (`light`). Each class is cut into slices
   # (`suite:i/n` in `runs`) and each job runs the slices packed to even its worst-case cost (the
   # slowest recorded run of each slice, plus setup), from recorded per-test durations: a job must
   # stay well under its timeout on a slow runner, so never pair a `slow` slice with a costly
@@ -152,24 +164,24 @@ jobs:
       matrix:
         include:
           - { id: 1, runs: 'heavy:1/24 heavy:17/24' }
-          - { id: 2, runs: 'heavy:2/24 slow:6/17 slow:7/17 slow:12/17 layout:11/12' }
-          - { id: 3, runs: 'heavy:3/24 slow:14/17 layout:1/12' }
+          - { id: 2, runs: 'heavy:2/24 slow:6/17 slow:7/17 slow:12/17 layout:1/12' }
+          - { id: 3, runs: 'heavy:3/24 slow:14/17 layout:4/12' }
           - { id: 4, runs: 'heavy:4/24 slow:9/17 light:1/6' }
           - { id: 5, runs: 'heavy:5/24 heavy:7/24 heavy:19/24 slow:15/17' }
           - { id: 6, runs: 'heavy:6/24 heavy:15/24 slow:16/17' }
           - { id: 7, runs: 'heavy:8/24 heavy:21/24 heavy:23/24' }
-          - { id: 8, runs: 'heavy:9/24 heavy:13/24 slow:4/17 layout:5/12' }
+          - { id: 8, runs: 'heavy:9/24 heavy:13/24 slow:4/17 layout:3/12' }
           - { id: 9, runs: 'heavy:10/24 light:2/6 light:4/6' }
           - { id: 10, runs: 'heavy:11/24 light:3/6' }
-          - { id: 11, runs: 'heavy:12/24 layout:6/12' }
-          - { id: 12, runs: 'heavy:14/24 slow:2/17 slow:8/17 layout:4/12 layout:8/12 light:6/6' }
-          - { id: 13, runs: 'heavy:16/24 layout:3/12 layout:10/12' }
-          - { id: 14, runs: 'heavy:18/24 layout:7/12' }
-          - { id: 15, runs: 'heavy:20/24 layout:9/12' }
-          - { id: 16, runs: 'heavy:22/24 heavy:24/24' }
+          - { id: 11, runs: 'heavy:12/24 layout:5/12' }
+          - { id: 12, runs: 'heavy:14/24 slow:2/17 slow:8/17 layout:9/12 light:6/6' }
+          - { id: 13, runs: 'heavy:16/24 layout:6/12 layout:7/12' }
+          - { id: 14, runs: 'heavy:18/24 layout:11/12' }
+          - { id: 15, runs: 'heavy:20/24 layout:10/12' }
+          - { id: 16, runs: 'heavy:22/24 heavy:24/24 layout:2/12' }
           - { id: 17, runs: 'slow:1/17 slow:3/17 slow:5/17 slow:11/17 light:5/6' }
           - { id: 18, runs: 'slow:10/17 slow:13/17 slow:17/17' }
-          - { id: 19, runs: 'layout:2/12 layout:12/12' }
+          - { id: 19, runs: 'layout:8/12 layout:12/12' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -203,7 +215,15 @@ jobs:
           if compgen -G "$HOME/.cache/playwright-debs/*.deb" >/dev/null; then
             sudo cp --update=none "$HOME"/.cache/playwright-debs/*.deb /var/cache/apt/archives/
           fi
-      - run: pnpm exec playwright install --with-deps chromium
+      # The apt mirrors flake; the seeded .debs make a retry cheap.
+      - name: Install Chromium and its OS deps
+        run: |
+          for attempt in 1 2 3; do
+            pnpm exec playwright install --with-deps chromium && exit 0
+            echo "::warning::playwright install failed (attempt $attempt)"
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
+          done
+          exit 1
       - name: Collect .debs for the cache
         if: steps.debs.outputs.cache-hit != 'true'
         run: |
@@ -246,11 +266,23 @@ jobs:
 
   # Advisory: not in `check.needs`. Software WebGPU (SwiftShader, Chromium's new headless mode)
   # builds every pipeline of each preset, so a WGSL error fails here. Skipped on push, and with e2e.
+  # Each slice runs the tests carrying its `grep` tag (`e2e/webgpu`); the lint job checks that every
+  # test carries one. Pack by the worst-case slice cost from the per-test durations the `list`
+  # reporter logs, and keep every slice well under the timeout.
   webgpu:
     if: github.event_name != 'push' && needs.changes.outputs.e2e == 'true'
     needs: [changes, lint, unit]
+    name: webgpu ${{ matrix.slice }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { slice: high-day, grep: '@high-day' }
+          - { slice: high-night, grep: '@high-night' }
+          - { slice: balanced, grep: '@balanced' }
+          - { slice: fallback, grep: '@fallback' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -282,7 +314,15 @@ jobs:
           if compgen -G "$HOME/.cache/playwright-debs/*.deb" >/dev/null; then
             sudo cp --update=none "$HOME"/.cache/playwright-debs/*.deb /var/cache/apt/archives/
           fi
-      - run: pnpm exec playwright install --with-deps chromium
+      # The apt mirrors flake; the seeded .debs make a retry cheap.
+      - name: Install Chromium and its OS deps
+        run: |
+          for attempt in 1 2 3; do
+            pnpm exec playwright install --with-deps chromium && exit 0
+            echo "::warning::playwright install failed (attempt $attempt)"
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
+          done
+          exit 1
       - name: Collect .debs for the cache
         if: steps.debs.outputs.cache-hit != 'true'
         run: |
@@ -291,11 +331,11 @@ jobs:
           else
             echo '::warning::no .debs to cache'
           fi
-      - run: pnpm test:e2e:webgpu
+      - run: pnpm test:e2e:webgpu --reporter=list --grep '${{ matrix.grep }}'
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results-webgpu
+          name: test-results-webgpu-${{ matrix.slice }}
           path: test-results/
 
   # Advisory: not in `check.needs`. The Einweiser gate (`docs/einweiser-spike.md` §9) drives every
@@ -322,6 +362,27 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:gate --shard=${{ matrix.shard }}/4
+
+  # Advisory: not in `check.needs`. `pnpm verify:layout` sweeps every integer viewport size in its
+  # bounds (`.claude/skills/verify-viewport-layout`); it reports, but does not hold a merge. Runs on a
+  # PR into a branch other than `main` and on a `develop` push, only when `changes` finds a covered
+  # file (`LAYOUT_COVERED`, `tools/ci-changes.ts`) in it.
+  verify-layout:
+    if: needs.changes.outputs.layout == 'true' && github.ref != 'refs/heads/main' && github.base_ref != 'main'
+    needs: [changes, lint, unit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm verify:layout
 
   # The UAT build shares the production origin and scope prefix: the production dist with a UAT build
   # inside `uat/` proves each channel leaves the other's pages, keys and caches alone. Unlike e2e it
@@ -364,7 +425,34 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
           restore-keys: playwright-${{ runner.os }}-
-      - run: pnpm exec playwright install --with-deps chromium
+      - id: debs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/playwright-debs
+          key: playwright-debs-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Seed apt with cached .debs
+        run: |
+          mkdir -p ~/.cache/playwright-debs
+          if compgen -G "$HOME/.cache/playwright-debs/*.deb" >/dev/null; then
+            sudo cp --update=none "$HOME"/.cache/playwright-debs/*.deb /var/cache/apt/archives/
+          fi
+      # The apt mirrors flake; the seeded .debs make a retry cheap.
+      - name: Install Chromium and its OS deps
+        run: |
+          for attempt in 1 2 3; do
+            pnpm exec playwright install --with-deps chromium && exit 0
+            echo "::warning::playwright install failed (attempt $attempt)"
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
+          done
+          exit 1
+      - name: Collect .debs for the cache
+        if: steps.debs.outputs.cache-hit != 'true'
+        run: |
+          if compgen -G '/var/cache/apt/archives/*.deb' >/dev/null; then
+            cp --update=none /var/cache/apt/archives/*.deb ~/.cache/playwright-debs/
+          else
+            echo '::warning::no .debs to cache'
+          fi
       - run: pnpm test:e2e:channels
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -475,7 +563,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment-retry.outputs.page_url || steps.deployment.outputs.page_url }}
     steps:
       # `deploy-pages` can list the run's artifacts before the upload is visible (#636).
       - name: Wait for the Pages artifact
@@ -490,6 +578,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      # `deploy-pages` can still miss the artifact it was just handed. No failure leaves a Pages
+      # deployment running (none created, a final status, or cancelled), and the job keeps one
+      # environment deployment, so one retry of the same artifact is safe; a second failure fails
+      # the job.
+      - if: steps.deployment.outcome == 'failure'
+        run: sleep 20
+      - id: deployment-retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   # `develop` deploys the UAT build to `/gegenlenker/uat/`; the Pages artifact also republishes the
@@ -547,7 +645,7 @@ jobs:
       id-token: write
     environment:
       name: uat-pages
-      url: ${{ steps.deployment.outputs.page_url }}uat/
+      url: ${{ steps.deployment-retry.outputs.page_url || steps.deployment.outputs.page_url }}uat/
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -590,6 +688,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      # `deploy-pages` can still miss the artifact it was just handed. No failure leaves a Pages
+      # deployment running (none created, a final status, or cancelled), and the job keeps one
+      # environment deployment, so one retry of the same artifact is safe; a second failure fails
+      # the job.
+      - if: steps.deployment.outcome == 'failure'
+        run: sleep 20
+      - id: deployment-retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   # Tags and publishes the GitHub Release once the version is live; a no-op while released.json
