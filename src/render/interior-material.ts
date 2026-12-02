@@ -57,6 +57,8 @@ export const OCCLUSION_ATTRIBUTE = 'interiorOcclusion';
 type Finish = {
   /** Share of its hue the surface keeps. */
   readonly tone: number;
+  /** Linear reflectance added to the hue: no moulding is as black as the darkest hues, and the grain needs something to show on. */
+  readonly lift?: number;
   /** Albedo variation of the fine grain and the broad mottle, as shares of the hue. */
   readonly grain: number;
   readonly mottle: number;
@@ -71,11 +73,12 @@ type Finish = {
 const FINISH: Readonly<Record<InteriorSurface, Finish>> = {
   plastic: {
     tone: 1,
-    grain: 0.12,
+    lift: 0.045,
+    grain: 0.2,
     mottle: 0.12,
-    roughness: 0.75,
+    roughness: 0.65,
     metalness: 0,
-    specular: 0.2,
+    specular: 0.3,
     glow: 0,
   },
   fabric: {
@@ -143,20 +146,22 @@ function finishNodes(grained: boolean, mottled: boolean) {
   const masks = SURFACES.map((_, i) => float(1).sub(step(0.5, abs(surface.sub(i)))));
   const per = (key: keyof Finish): Node<'float'> =>
     SURFACES.reduce<Node<'float'>>((sum, name, i) => {
-      const value = FINISH[name][key];
+      const value = FINISH[name][key] ?? 0;
       return value === 0 ? sum : sum.add((masks[i] as Node<'float'>).mul(value));
     }, float(0));
   const rgb = vertexColor().rgb;
   const grain = grained
     ? mx_noise_float(positionLocal.mul(GRAIN_FREQUENCY)).toVar(INTERIOR_GRAIN_MARKER)
     : null;
-  let shade = per('tone');
-  if (grain !== null) shade = shade.add(grain.mul(per('grain')));
-  if (grain !== null && mottled) {
-    shade = shade.add(mx_noise_float(positionLocal.mul(MOTTLE_FREQUENCY)).mul(per('mottle')));
+  let texture: Node<'float'> | null = null;
+  if (grain !== null) texture = grain.mul(per('grain'));
+  if (texture !== null && mottled) {
+    texture = texture.add(mx_noise_float(positionLocal.mul(MOTTLE_FREQUENCY)).mul(per('mottle')));
   }
+  const shade = texture === null ? per('tone') : per('tone').add(texture);
+  const lift = texture === null ? per('lift') : per('lift').mul(texture.add(1));
   return {
-    albedo: rgb.mul(shade).mul(attribute<'float'>(OCCLUSION_ATTRIBUTE, 'float')),
+    albedo: rgb.mul(shade).add(lift).mul(attribute<'float'>(OCCLUSION_ATTRIBUTE, 'float')),
     roughness:
       grain === null ? per('roughness') : per('roughness').add(grain.mul(ROUGHNESS_VARIATION)),
     metalness: per('metalness'),
