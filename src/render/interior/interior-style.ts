@@ -118,6 +118,9 @@ export type InteriorStyle = {
     readonly cap: RealismHueKey;
     /** The seam between trim and head. */
     readonly seal: RealismHueKey;
+    /** The grab handle's bar and its stand-offs. */
+    readonly grab: RealismHueKey;
+    readonly grabMount: RealismHueKey;
   };
   readonly cabin: {
     readonly rearWall: RealismHueKey;
@@ -128,6 +131,8 @@ export type InteriorStyle = {
     readonly base: RealismHueKey;
     readonly cushion: RealismHueKey;
     readonly insert: RealismHueKey;
+    /** The seams across the inserts. */
+    readonly seam: RealismHueKey;
     readonly back: RealismHueKey;
     readonly headrest: RealismHueKey;
     readonly bolster: RealismHueKey;
@@ -192,12 +197,19 @@ const SHARED: InteriorStyle = {
     column: 'anthracite',
     stalk: 'chevronBlack',
   },
-  pillars: { trim: 'anthracite', cap: 'headliner', seal: 'chevronBlack' },
+  pillars: {
+    trim: 'anthracite',
+    cap: 'headliner',
+    seal: 'chevronBlack',
+    grab: 'headliner',
+    grabMount: 'chevronBlack',
+  },
   cabin: { rearWall: 'headliner', floor: 'anthracite', bulkhead: 'anthracite' },
   seats: {
     base: 'chevronBlack',
     cushion: 'anthracite',
     insert: 'headliner',
+    seam: 'anthracite',
     back: 'anthracite',
     headrest: 'anthracite',
     bolster: 'anthracite',
