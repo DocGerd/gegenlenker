@@ -8,6 +8,7 @@ import {
   box,
   EYE_PLANE_LAP,
   FACE,
+  finish,
   lane,
   mean,
   orient,
@@ -83,6 +84,8 @@ const DOOR_CARD = {
   handle: { underArmrest: 0.04, proud: 0.07, radius: 0.015 },
   /** The window switches on the armrest: their plate and keys. */
   switches: { plateProud: 0.075, keys: 4, pitch: 0.04 },
+  /** The door release in the upper panel ahead of the armrest: its plate (metres ahead of the eye, and under the panel's top) and the lever on it. */
+  release: { from: 0.43, to: 0.57, under: [0.09, 0.036], plateProud: 0.011, leverProud: 0.028 },
 } as const;
 
 /**
@@ -166,15 +169,36 @@ export function doorCards(a: Anchors, style: InteriorStyle): Solid[] {
     for (let k = 0; k < DOOR_CARD.switches.keys; k++) {
       const x = ex + 0.14 + k * DOOR_CARD.switches.pitch;
       parts.push(
-        ridge(
-          style.doors.switchKey,
-          [x, x + 0.03],
-          strip(DOOR_CARD.switches.plateProud - 0.012),
-          (u) => armTop(u) + 0.008,
-          (u) => armTop(u) + 0.02,
+        finish(
+          'plastic',
+          ridge(
+            style.doors.switchKey,
+            [x, x + 0.03],
+            strip(DOOR_CARD.switches.plateProud - 0.012),
+            (u) => armTop(u) + 0.008,
+            (u) => armTop(u) + 0.02,
+          ),
         ),
       );
     }
+    const { release } = DOOR_CARD;
+    parts.push(
+      ridge(
+        style.doors.switchPlate,
+        [ex + release.from, ex + release.to],
+        strip(release.plateProud),
+        (x) => cardTop(x) - release.under[0],
+        (x) => cardTop(x) - release.under[1],
+      ),
+      // the lever, hinged at its front end
+      ridge(
+        style.doors.pull,
+        [ex + release.from + 0.012, ex + release.to - 0.04],
+        strip(release.leverProud),
+        (x) => cardTop(x) - release.under[0] + 0.014,
+        (x) => cardTop(x) - release.under[1] - 0.014,
+      ),
+    );
     // the pull grip: a round bar on two stand-offs under the armrest
     const r = DOOR_CARD.handle.radius;
     const drop = -DOOR_CARD.armrestHeight - DOOR_CARD.handle.underArmrest;
@@ -219,7 +243,7 @@ export function doors(a: Anchors, style: InteriorStyle): Solid[] {
       );
     return [
       column(style.doors.shell, a.inner, a.half - SEAL.from, 0),
-      column(style.doors.seal, a.half - SEAL.from, a.half - SEAL.to, SEAL.groove),
+      finish('rubber', column(style.doors.seal, a.half - SEAL.from, a.half - SEAL.to, SEAL.groove)),
       column(style.doors.shell, a.half - SEAL.to, a.half, 0),
     ];
   });
@@ -247,17 +271,29 @@ export function doorLinings(a: Anchors, style: InteriorStyle): Solid[] {
     // the window opening's rear edge: the seal up the B-pillar's front face, and the rail's under the roof
     const sillAtPillar = doorTop(a, back);
     parts.push(
-      box(style.doors.seal, [bPillar, bPillar + SEAL.edge], glassLane, [sillAtPillar, a.glassTop]),
-      box(style.doors.seal, [bPillar, ex + EYE_PLANE_LAP], glassLane, [
-        a.glassTop - SEAL.rail,
-        a.glassTop,
-      ]),
-      // the post's trim cover, from the door line to the roof lining
-      box(
-        style.doors.cover,
-        [quarterFront + COVER_PROUD, bPillar - COVER_PROUD],
-        lane(side, a.inner - B_PILLAR.inset - COVER_PROUD, a.inner - B_PILLAR.inset),
-        [DOOR_BOTTOM, ROOF_TOP - 0.04],
+      finish(
+        'rubber',
+        box(style.doors.seal, [bPillar, bPillar + SEAL.edge], glassLane, [
+          sillAtPillar,
+          a.glassTop,
+        ]),
+      ),
+      finish(
+        'rubber',
+        box(style.doors.seal, [bPillar, ex + EYE_PLANE_LAP], glassLane, [
+          a.glassTop - SEAL.rail,
+          a.glassTop,
+        ]),
+      ),
+      // the post's moulded trim cover, from the door line to the roof lining
+      finish(
+        'plastic',
+        box(
+          style.doors.cover,
+          [quarterFront + COVER_PROUD, bPillar - COVER_PROUD],
+          lane(side, a.inner - B_PILLAR.inset - COVER_PROUD, a.inner - B_PILLAR.inset),
+          [DOOR_BOTTOM, ROOF_TOP - 0.04],
+        ),
       ),
       // the sill panel under the door, which the forward door leaves open below its bottom
       box(hue, [bPillar, a.glass], lining, [FRAME_TOP, DOOR_BOTTOM], skin),

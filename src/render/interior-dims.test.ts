@@ -27,6 +27,7 @@ import {
   surfaceIndex,
 } from './interior/interior-style';
 import { add, anchorsOf, cross, dot, mul, sub } from './interior/kernel';
+import { pillars } from './interior/pillars';
 
 describe('the camera and cone copies', () => {
   it('equal the cockpit camera and the flat overlay', () => {
@@ -223,5 +224,30 @@ describe.each(trucks)('interior of $id', (spec) => {
     const ys = vertices(params.meshes.interior).map(([, y]) => Math.abs(y));
     expect(Math.max(...ys)).toBeCloseTo(half, 6);
     expect(ys.some((y) => Math.abs(y - (half - DOOR_THICKNESS)) < 1e-6)).toBe(true);
+  });
+
+  it('stands each grab handle inside its A-pillar as the driver sees it, so it hides nothing the pillar does not', () => {
+    const yaw = (v: Vec3): number => Math.atan2(v[1] - eye.y, v[0] - eye.x);
+    const pitch = (v: Vec3): number =>
+      Math.atan2(v[2] - eye.z, Math.hypot(v[0] - eye.x, v[1] - eye.y));
+    const margin = MathUtils.degToRad(0.5);
+    const parts = pillars(anchorsOf(spec), interiorStyle(spec));
+    for (const side of [-1, 1]) {
+      const [trim, , , ...handle] = parts.filter(
+        (part) => Math.sign(part.verts[0]?.[1] ?? 0) === side,
+      );
+      expect(handle).toHaveLength(3);
+      expect(handle[0]?.surface).toBe('grip');
+      const body = trim?.verts ?? [];
+      const zs = body.map((v) => v[2]);
+      const ring = (z: number): number[] => body.filter((v) => v[2] === z).map(pitch);
+      const yaws = body.map(yaw);
+      for (const v of vertices(handle)) {
+        expect(yaw(v), v.join()).toBeGreaterThan(Math.min(...yaws) + margin);
+        expect(yaw(v), v.join()).toBeLessThan(Math.max(...yaws) - margin);
+        expect(pitch(v), v.join()).toBeGreaterThan(Math.max(...ring(Math.min(...zs))) + margin);
+        expect(pitch(v), v.join()).toBeLessThan(Math.min(...ring(Math.max(...zs))) - margin);
+      }
+    }
   });
 });
