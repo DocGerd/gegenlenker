@@ -66,6 +66,45 @@ const tabStops = (level: HTMLElement): HTMLElement[] => [
   ...level.querySelectorAll<HTMLElement>('button, input[type="radio"]:checked'),
 ];
 
+/** Keeps the focus inside `sheet`, on `level()`'s controls: outside the dialog the driving keys would reach the paused run. */
+function trapFocus(
+  box: HTMLElement,
+  sheet: HTMLElement,
+  level: () => HTMLElement,
+): AbortController {
+  const abort = new AbortController();
+  box.addEventListener(
+    'focusout',
+    (e) => {
+      if (!(e.relatedTarget instanceof Node && sheet.contains(e.relatedTarget))) {
+        tabStops(level())[0]?.focus();
+      }
+    },
+    { signal: abort.signal },
+  );
+  // Tab from the last control would leave the page, and the focusout guard only sees focus already gone.
+  box.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key !== 'Tab') return;
+      const focusable = tabStops(level());
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (first === undefined || last === undefined) return;
+      const from = document.activeElement;
+      if (from === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (!(from instanceof Node && level().contains(from))) {
+        e.preventDefault();
+        first.focus();
+      }
+    },
+    { signal: abort.signal },
+  );
+  return abort;
+}
+
 /** The level with Back and the options a running drive can take; a change is stored at once. */
 function settingsLevel(
   back: () => void,
@@ -170,37 +209,7 @@ export function showPauseSheet(
     return true;
   };
 
-  // Focus must stay here: outside the dialog the driving keys would reach the paused run.
-  const abort = new AbortController();
-  box.addEventListener(
-    'focusout',
-    (e) => {
-      if (!(e.relatedTarget instanceof Node && sheet.contains(e.relatedTarget))) {
-        tabStops(level)[0]?.focus();
-      }
-    },
-    { signal: abort.signal },
-  );
-  // Tab from the last control would leave the page, and the focusout guard only sees focus already gone.
-  box.addEventListener(
-    'keydown',
-    (e) => {
-      if (e.key !== 'Tab') return;
-      const focusable = tabStops(level);
-      const first = focusable[0];
-      const last = focusable.at(-1);
-      if (first === undefined || last === undefined) return;
-      const from = document.activeElement;
-      if (from === (e.shiftKey ? first : last)) {
-        e.preventDefault();
-        (e.shiftKey ? last : first).focus();
-      } else if (!(from instanceof Node && level.contains(from))) {
-        e.preventDefault();
-        first.focus();
-      }
-    },
-    { signal: abort.signal },
-  );
+  const abort = trapFocus(box, sheet, () => level);
   sheet.append(main);
   box.append(sheet);
   parent.append(box);
@@ -213,5 +222,48 @@ export function showPauseSheet(
       box.remove();
     },
     back,
+  };
+}
+
+/** Modal over the drive asking before a restart throws the run away; Escape (`back` false) resumes. */
+export function showRestartConfirm(
+  parent: HTMLElement,
+  actions: Pick<PauseActions, 'continue' | 'restart'>,
+): PauseSheet {
+  const box = document.createElement('div');
+  box.className = 'pause';
+  const sheet = document.createElement('div');
+  sheet.className = 'pause-sheet';
+  sheet.setAttribute('role', 'dialog');
+  sheet.setAttribute('aria-modal', 'true');
+  const level = document.createElement('div');
+  level.className = 'pause-level';
+  const title = document.createElement('h2');
+  title.className = 'pause-title';
+  title.id = 'restart-confirm-title';
+  title.textContent = t('restartAsk');
+  sheet.setAttribute('aria-labelledby', title.id);
+  const hint = document.createElement('p');
+  hint.className = 'pause-hint';
+  hint.textContent = t('restartHint');
+  const resume = action('continue', actions.continue, true);
+  const buttons = document.createElement('div');
+  buttons.className = 'pause-actions';
+  buttons.append(resume, action('restart', actions.restart, false));
+  level.append(title, hint, buttons);
+  sheet.append(level);
+  box.append(sheet);
+  parent.append(box);
+  const releaseHeld = ignoreHeldBrakeKeys(level);
+
+  const abort = trapFocus(box, sheet, () => level);
+  resume.focus();
+  return {
+    close: () => {
+      releaseHeld();
+      abort.abort();
+      box.remove();
+    },
+    back: () => false,
   };
 }

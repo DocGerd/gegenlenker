@@ -88,6 +88,44 @@ test('restart leaves no result and no replay', async ({ page }) => {
   await expect(page.getByRole('button', { name: en.replayLastRun })).toHaveCount(0);
 });
 
+test(
+  'the HUD restart button restarts at once at the start and asks once the run is under way',
+  heavyAt('low'),
+  async ({ page }) => {
+    await page.goto('./');
+    await startExercise(page, en, 'straight-reverse');
+    const restart = page.getByRole('button', { name: en.restart });
+    const ask = page.getByRole('dialog', { name: en.restartAsk });
+    await expect(speed(page)).toHaveText('0.0 km/h');
+    const atStart = await clock(page).textContent();
+
+    await restart.click();
+    await expect(ask).toBeHidden();
+    await expect(gear(page)).toHaveText('P'); // the restarted drive has mounted
+    await expect(speed(page)).toHaveText('0.0 km/h');
+
+    await page.keyboard.press('4');
+    for (let i = 0; i < 5; i++) await page.keyboard.press('w');
+    await expect(speed(page)).not.toHaveText('0.0 km/h');
+    await expect(clock(page)).not.toHaveText(atStart ?? '');
+    await restart.click();
+    await expect(ask).toBeVisible();
+    await expect(ask.getByText(en.restartHint)).toBeVisible();
+
+    await ask.getByRole('button', { name: en.continue }).click();
+    await expect(ask).toBeHidden();
+    await restart.click();
+    await ask.getByRole('button', { name: en.restart }).click();
+    await expect(ask).toBeHidden();
+    await expect(gear(page)).toHaveText('P');
+    await expect(speed(page)).toHaveText('0.0 km/h');
+    await expect(clock(page)).toHaveText(atStart ?? '');
+    await page.reload();
+    await toTitle(page, en);
+    await expect(page.getByRole('button', { name: en.replayLastRun })).toHaveCount(0);
+  },
+);
+
 test('finish scores, back leaves the result, and the replay names the exercise', async ({
   page,
 }) => {

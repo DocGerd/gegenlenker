@@ -48,6 +48,9 @@ const RESET_VIEW_ICON =
 const FREE_CAMERA_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>';
 
+const PAUSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14" /></svg>';
+const RESTART_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8" /><path d="M4 4v5h5" /></svg>';
 const SPLIT_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM14 5v14" /></svg>';
 
@@ -170,5 +173,5 @@ export const MARKUP = (
   </div>
   ${!mirrorsOnly ? `<div class="hud-pane-tools" data-hud="paneTools"><button type="button" class="hud-toggle hud-icon" data-hud="freeCamera" data-chrome aria-pressed="false" hidden>${FREE_CAMERA_ICON}</button></div>` : ''}
   ${driver ? `<div class="hud-arrow" data-hud="targetArrow" role="img" aria-label="${t('targetDirection')}" hidden><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M-9 -8L10 0L-9 8L-4 0Z" /></svg></div>` : ''}
-  <button type="button" class="hud-action" data-chrome data-hud="action" data-i18n="pause"></button>
+  <div class="hud-action" data-chrome data-hud="actions"><button type="button" class="hud-toggle hud-icon" data-hud="action">${PAUSE_ICON}</button><button type="button" class="hud-toggle hud-icon" data-hud="restart">${RESTART_ICON}</button></div>
 </div>`;
