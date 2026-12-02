@@ -1,6 +1,6 @@
 import type { TruckSpec } from '../../contracts/vehicle';
 import { truckAnchors } from '../../vehicles/anchors';
-import { CAB_HEIGHT, cabShellParams, FRAME_TOP, round } from '../cab-dims';
+import { CAB_HEIGHT, cabShellParams, CREW_GLASS, FRAME_TOP, metres, round } from '../cab-dims';
 import type { RealismHueKey } from '../realism-hues';
 import type { InteriorSurface } from './interior-style';
 
@@ -316,6 +316,8 @@ export function anchorsOf(spec: TruckSpec) {
   const cab = cabShellParams(spec);
   const half = cab.width / 2;
   const sill = FRAME_TOP + cab.cab.glassSill;
+  const sideRear = frontX - cab.cab.sideGlassSetback - cab.cab.sideGlassLength;
+  const [gap, length] = CREW_GLASS;
   return {
     eye: [eye.x, eye.y, eye.z] as Vec3,
     front: frontX,
@@ -323,9 +325,13 @@ export function anchorsOf(spec: TruckSpec) {
     half,
     screen: half - cab.cab.windscreenInset,
     sideFront: frontX - cab.cab.sideGlassSetback,
-    sideRear: frontX - cab.cab.sideGlassSetback - cab.cab.sideGlassLength,
+    sideRear,
+    /** The crew cab's rear side window along x; null on a day cab. */
+    rearPane: cab.style === 'crew' ? ([sideRear - gap - length, sideRear - gap] as const) : null,
     inner: half - DOOR_THICKNESS,
     sill,
+    sideSill: cab.cab.sideSill,
+    armrestUnderSill: metres(spec.cab.armrestUnderSill),
     glassTop: sill + cab.cab.glassHeight,
     rear: frontX - cab.cabLength,
   };

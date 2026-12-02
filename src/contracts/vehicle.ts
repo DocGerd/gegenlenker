@@ -78,6 +78,14 @@ export type TruckSpec = {
     readonly glassHeight: Param;
     readonly sideGlassSetback: Param; // from the cab front
     readonly sideGlassLength: Param;
+    /** The side glass's lower edge above the frame top, at its rear and front ends; it drops `dip` more over its front `dipLength`, by the mirror. */
+    readonly sideSill: {
+      readonly rear: Param;
+      readonly front: Param;
+      readonly dip: Param;
+      readonly dipLength: Param;
+    };
+    readonly armrestUnderSill: Param; // door armrest top under the side glass's lower edge at the eye
     readonly grilleWidth: Param;
     readonly grilleSill: Param;
     readonly grilleHeight: Param;

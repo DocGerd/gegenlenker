@@ -322,7 +322,7 @@ export function createSimulation(
     snapshot,
     step(input) {
       control = {
-        steer: clamp(input.steer, -1, 1),
+        steer: clamp(input.steer, -1, 1) + 0, // -0 + 0 is 0: JSON drops the sign
         lever: clamp(input.lever, 0, 1),
         brake: input.brake,
         gear: input.gear,

@@ -43,7 +43,8 @@ import { measureChrome, measureDivider } from './chrome';
 import { startEinweiserDrive } from './einweiser-drive';
 import { EXERCISE_BRIEF, EXERCISE_TITLE } from './exercise-text';
 import { OFF_ON_CHOICES, OPTION_FIELDS, pauseFields, type OptionId } from './menu/options';
-import { showPauseSheet, type PauseRow, type PauseSheet } from './pause-sheet';
+import { restartAsks } from './restart-gate';
+import { showPauseSheet, showRestartConfirm, type PauseRow, type PauseSheet } from './pause-sheet';
 import { createRunStepper } from './run-stepper';
 import { mountRenderStage } from './render-stage';
 import { setNightDrive } from './theme';
@@ -107,6 +108,7 @@ export function startDrive(
   const recorder = createInputRecorder();
   const tracker = exercise === null ? null : createRunTracker(exercise, role);
   let snapshot = sim.snapshot();
+  const startHitch = snapshot.hitch;
 
   const stage = document.createElement('div');
   stage.className = 'drive';
@@ -205,6 +207,17 @@ export function startDrive(
         arrange();
       },
     });
+    einweiser?.pause();
+  };
+
+  // With no progress nothing is thrown away: restart at once.
+  const askRestart = (): void => {
+    if (sheet !== null) return;
+    if (!restartAsks(stepper.startTime(), snapshot.hitch, startHitch)) {
+      restart();
+      return;
+    }
+    sheet = showRestartConfirm(stage, { continue: resume, restart });
     einweiser?.pause();
   };
 
@@ -572,6 +585,8 @@ export function startDrive(
       pathStale = true;
       updateSettings({ aids });
       arrange();
+    } else if (action.type === 'restart') {
+      askRestart();
     } else if (sheet === null) {
       togglePause();
     }

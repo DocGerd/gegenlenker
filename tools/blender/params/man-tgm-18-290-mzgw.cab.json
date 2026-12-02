@@ -1,6 +1,6 @@
 {
   "id": "man-tgm-18-290-mzgw",
-  "schema": 3,
+  "schema": 4,
   "style": "crew",
   "width": 2.5,
   "frontX": 5.75,
@@ -19,6 +19,12 @@
     "glassHeight": 0.756,
     "sideGlassSetback": 0.176,
     "sideGlassLength": 0.924,
+    "sideSill": [
+      [4.65, 2],
+      [5.274, 2],
+      [5.374, 1.9],
+      [5.574, 1.9]
+    ],
     "grilleWidth": 1.25,
     "grilleSill": 0.144,
     "grilleHeight": 0.54

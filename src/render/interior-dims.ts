@@ -21,7 +21,7 @@ import { REALISM_HUES } from './realism-hues';
 
 // Authored per part in ./interior/: the kernel holds the shared geometry, `interior-style.ts` the per-truck hues.
 export { CONE_MARGIN_DEG, DASH, dashEdgeNdc, HUMP } from './interior/dash';
-export { DOOR_RISE } from './interior/doors';
+export { DOOR_TOP_OVER_SILL } from './interior/doors';
 export { HEADER, VISOR } from './interior/header';
 export type { InteriorStyle, InteriorSurface } from './interior/interior-style';
 export {

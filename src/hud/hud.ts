@@ -59,6 +59,8 @@ export type HudAction =
   | { type: 'brief' }
   /** The button opening the pause sheet. */
   | { type: 'pause' }
+  /** The restart button next to it. */
+  | { type: 'restart' }
   | HitchAction;
 
 export type Hud = {
@@ -212,7 +214,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   const arrow = hud.querySelector<HTMLElement>('[data-hud="targetArrow"]');
   // the Einweiser's alone
   const einweiser = createEinweiserReadout(hud);
-  const action = query(hud, 'action', HTMLElement);
+  const actions = query(hud, 'actions', HTMLElement);
   const goalCue = query(hud, 'goalCue', HTMLElement);
   const goalCueView = createGoalCueView(goalCue);
   const goal = query(hud, 'goal', HTMLElement);
@@ -273,7 +275,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
       return;
     }
     if (chaseSegment !== null && !chaseSegment.isConnected) segmentGroup?.append(chaseSegment);
-    if (paneToolsBox !== null && !paneToolsBox.isConnected) (arrow ?? action).before(paneToolsBox);
+    if (paneToolsBox !== null && !paneToolsBox.isConnected) (arrow ?? actions).before(paneToolsBox);
   };
   syncChaseOffer();
   const aidButtons = [...hud.querySelectorAll<HTMLButtonElement>('[data-aid]')];
@@ -485,9 +487,14 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
     freeCameraButton.setAttribute('aria-label', label);
     freeCameraButton.addEventListener('click', toggleFree, { signal });
   }
-  query(hud, 'action', HTMLElement).addEventListener('click', () => emit({ type: 'pause' }), {
-    signal,
-  });
+  const pauseButton = query(actions, 'action', HTMLElement);
+  pauseButton.title = `${t('pause')} (${t('keyEsc')})`;
+  pauseButton.setAttribute('aria-label', t('pause'));
+  pauseButton.addEventListener('click', () => emit({ type: 'pause' }), { signal });
+  const restartButton = query(hud, 'restart', HTMLElement);
+  restartButton.title = t('restart');
+  restartButton.setAttribute('aria-label', t('restart'));
+  restartButton.addEventListener('click', () => emit({ type: 'restart' }), { signal });
   const hitch = createHitchButton(hud, 'rigid' in opts, { emit, signal });
 
   const split = query(hud, 'split', HTMLElement);

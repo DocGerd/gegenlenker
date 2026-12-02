@@ -116,6 +116,13 @@ it('the scoped jobs wait for changes, which feeds them and the check', () => {
   expect(scope?.env?.['BEFORE_SHA']).toBe('${{ github.event.before }}');
 });
 
+// A skipped e2e fails `check` unless `changes` or the push rules allow it, so a failed `lint` or
+// `unit` (which skips it) cannot pass.
+it('e2e waits for lint and unit, so a run that fails or is superseded early starts no e2e job', () => {
+  const needs = workflow().jobs['e2e']?.needs;
+  expect(Array.isArray(needs) ? [...needs].sort() : needs).toEqual(['changes', 'lint', 'unit']);
+});
+
 describe('the check script', () => {
   const script = (): string => {
     const step = workflow().jobs['check']?.steps?.find((each) => each.run !== undefined);
@@ -163,6 +170,12 @@ describe('the check script', () => {
         false,
       );
       expect(passes(...PR, needs('true', { lint: result })), result).toBe(false);
+      // The skip a failed lint causes in e2e, channels and the push rules must not pass.
+      expect(passes(...PR, needs('false', { lint: result, e2e: 'skipped' })), result).toBe(false);
+      expect(
+        passes('push', 'refs/heads/main', needs('true', { lint: result, e2e: 'skipped' })),
+        result,
+      ).toBe(false);
     }
     expect(passes(...PR, needs('false', { changes: 'failure', e2e: 'skipped' }))).toBe(false);
     expect(passes(...PR, needs('false', { changes: 'skipped', e2e: 'skipped' }))).toBe(false);

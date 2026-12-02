@@ -1,5 +1,10 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import type { EinweiserTrack, InputLog } from '../contracts/exercise';
+import { EXERCISE_IDS, ROLES, type EinweiserTrack, type InputLog } from '../contracts/exercise';
+import { SIGN_IDS } from '../contracts/einweiser';
+import { LAYOUT_IDS } from '../contracts/layout';
+import { LIGHTING_MODES } from '../contracts/render';
+import { TRAILER_IDS, TRUCK_IDS } from '../contracts/vehicle';
 import {
   HITCH_TASKS,
   type ContactQuery,
@@ -16,6 +21,7 @@ import {
   parseInputLog,
   replaySnapshots,
   serializeInputLog,
+  type RunIds,
 } from './replay';
 import { createSimulation } from './simulation';
 
@@ -394,5 +400,127 @@ describe('replay', () => {
       parseInputLog(JSON.stringify({ ...valid, fingerprint: 'data-b' }), fingerprint),
     ).toBeNull();
     expect(parseInputLog(JSON.stringify(valid), fingerprint)).toBeNull();
+  });
+});
+
+describe('replay (property)', () => {
+  // Einweiser samples are not normalised at the source: JSON turns their -0 into 0
+  const finite = fc.double({ noNaN: true, noDefaultInfinity: true }).map((v) => v + 0);
+  const control: fc.Arbitrary<ControlVector> = fc.record(
+    {
+      steer: fc.double({ min: -1, max: 1, noNaN: true }),
+      lever: fc.double({ min: 0, max: 1, noNaN: true }),
+      brake: fc.boolean(),
+      gear: fc.constantFrom('P', 'R', 'N', 'D'),
+      uncouple: fc.constant(true as const),
+      task: fc.constantFrom(...HITCH_TASKS),
+    },
+    { requiredKeys: ['steer', 'lever', 'brake', 'gear'] },
+  );
+  const steps = (max: number) =>
+    fc
+      .uniqueArray(fc.integer({ min: 0, max }), { maxLength: 12 })
+      .map((s) => s.sort((a, b) => a - b));
+  // as a recorder writes them
+  const changes = steps(5000).chain((at) =>
+    fc.tuple(...at.map(() => control)).map((controls) => {
+      const recorder = createInputRecorder();
+      at.forEach((step, i) => recorder.record(step, controls[i] as ControlVector));
+      return recorder.finish(recorded, 0).changes;
+    }),
+  );
+  const sample = (step: number) =>
+    fc.record({ step: fc.constant(step), x: finite, y: finite, heading: finite, pitch: finite });
+  const track: fc.Arbitrary<EinweiserTrack> = fc.record({
+    mode: fc.constantFrom('tail', 'steering'),
+    samples: steps(5000)
+      .filter((at) => at.length > 0)
+      .chain((at) => fc.tuple(...at.map(sample))),
+    signs: steps(5000).chain((at) =>
+      fc.tuple(
+        ...at.map((step) =>
+          fc.record({ step: fc.constant(step), sign: fc.constantFrom(null, ...SIGN_IDS) }),
+        ),
+      ),
+    ),
+  });
+  const log: fc.Arbitrary<InputLog> = fc
+    .record({
+      layoutId: fc.constantFrom(...LAYOUT_IDS),
+      exerciseId: fc.constantFrom(null, ...EXERCISE_IDS),
+      truckId: fc.constantFrom(...TRUCK_IDS),
+      trailerId: fc.constantFrom(null, ...TRAILER_IDS),
+      lighting: fc.constantFrom(...LIGHTING_MODES),
+      mirrorsOnly: fc.boolean(),
+      steps: fc.integer({ min: 0, max: MAX_REPLAY_STEPS }),
+      changes,
+      einweiser: track,
+      role: fc.constantFrom(...ROLES),
+    })
+    .map(({ einweiser, role, ...rest }) => ({
+      version: 5 as const,
+      role,
+      ...(role === 'einweiser' ? { einweiser } : {}),
+      ...rest,
+    }));
+  const fingerprint = (r: RunIds): string =>
+    [r.layoutId, r.exerciseId, r.truckId, r.trailerId, r.role].join('/');
+
+  it('a serialised input log parses back to itself, and only for its own fingerprint', () => {
+    fc.assert(
+      fc.property(log, (l) => {
+        const raw = serializeInputLog(l, fingerprint);
+        expect(parseInputLog(raw, fingerprint)).toEqual(l);
+        expect(parseInputLog(raw, () => 'other data')).toBeNull();
+      }),
+      { numRuns: 200 },
+    );
+  });
+
+  it('a -0 steer is recorded and simulated as 0', () => {
+    const sim = createSimulation(params, start, contacts);
+    const recorder = createInputRecorder();
+    const held = ctl({ steer: -0, lever: -0 });
+    recorder.record(0, held);
+    const { control: stored } = sim.step(held);
+    const [change] = recorder.finish(recorded, 1).changes;
+    for (const v of [stored.steer, stored.lever, change?.control.steer, change?.control.lever]) {
+      expect(Object.is(v, 0)).toBe(true);
+    }
+  });
+
+  it('any held control sequence replays to the live snapshots, and seeking agrees', () => {
+    const noContact: ContactQuery = () => null;
+    const makeSim = () => createSimulation(params, start, noContact);
+    const held = fc
+      .array(fc.tuple(control, fc.integer({ min: 1, max: 30 })), { minLength: 1, maxLength: 8 })
+      .map((runs) => runs.flatMap(([c, n]) => Array.from({ length: n }, () => c)));
+    const seek = fc.integer({ min: -2, max: 250 });
+    const store = (): string => 'data-a';
+    let deduped = false;
+    fc.assert(
+      fc.property(held, fc.array(seek, { maxLength: 6 }), (controls, seeks) => {
+        const sim = makeSim();
+        const recorder = createInputRecorder();
+        const live = controls.map((c) => {
+          recorder.record(sim.snapshot().step, c);
+          return sim.step(c);
+        });
+        const log = recorder.finish(recorded, sim.snapshot().step);
+        deduped ||= log.changes.length < log.steps;
+        // through JSON, as a stored run is
+        const stored = parseInputLog(serializeInputLog(log, store), store);
+        expect(stored).toEqual(log);
+        if (stored === null) throw new Error('log expected to load');
+        expect(replaySnapshots(stored, makeSim())).toEqual(live);
+        const cursor = createReplayCursor(stored, makeSim, () => () => undefined);
+        for (const s of seeks) {
+          const target = Math.min(Math.max(s, 0), live.length);
+          expect(cursor.seek(s)).toEqual(target === 0 ? makeSim().snapshot() : live[target - 1]);
+        }
+      }),
+      { numRuns: 25 },
+    );
+    expect(deduped).toBe(true);
   });
 });

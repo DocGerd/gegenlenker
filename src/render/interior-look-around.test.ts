@@ -13,9 +13,10 @@ import {
 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { truckAnchors } from '../vehicles/anchors';
-import { cabGlass } from '../vehicles/cab';
+import { cabGlass, sillAt } from '../vehicles/cab';
 import { trucks } from '../vehicles/registry';
 import { CAB_HEIGHT, cabShellParams, FRAME_TOP } from './cab-dims';
+import { cabOpenings } from './cab-shadow';
 import { COCKPIT_FOV, COCKPIT_PITCH } from './cockpit-camera';
 import { parseMeshes } from './glb-shells';
 import { interiorShellFrom } from './interior-glb';
@@ -252,12 +253,13 @@ describe.each(trucks)('cab interior for looking around, $id', (spec) => {
   const sill = FRAME_TOP + cab.cab.glassSill;
   const glassTop = sill + cab.cab.glassHeight;
   const glass = frontX - GLASS_SETBACK;
-  const bPillarFront = cabGlass(spec).sideRear;
+  const { sideRear: bPillarFront, sideSill } = cabGlass(spec);
+  const panes = cabOpenings(spec).sides;
   const origin = toThree([eye.x, eye.y, eye.z]);
 
   /**
-   * Whether a ray the interior lets through leaves where the cab is open: the side window from the
-   * A-pillar back to the B-pillar, or anywhere ahead of the eye, which is the forward
+   * Whether a ray the interior lets through leaves where the cab is open: the side windows (a crew
+   * cab's rear one too) over their lower edge, or anywhere ahead of the eye, which is the forward
    * view's to keep (the second test pins that it does not change). That includes its open roof
    * corners, which an upward glance to the side can still reach.
    */
@@ -269,8 +271,9 @@ describe.each(trucks)('cab interior for looking around, $id', (spec) => {
     }
     if (dy !== 0) {
       const [x, , z] = at(((dy > 0 ? inner : -inner) - eye.y) / dy);
-      if (x >= bPillarFront && x <= eye.x && z >= sill && z <= glassTop) return true;
-      if (x > eye.x && x <= glass && z >= sill) return true;
+      const pane = panes.find((p) => x >= p.x[0] && x <= Math.min(p.x[1], eye.x));
+      if (pane !== undefined && z >= sillAt(pane.sill, x) && z <= glassTop) return true;
+      if (x > eye.x && x <= glass && z >= sillAt(sideSill, x)) return true;
     }
     return false;
   };
@@ -326,7 +329,7 @@ describe.each(trucks)('cab interior for looking around, $id', (spec) => {
   });
 
   it('opens the side window back to the rear edge of the shell glass and no further', () => {
-    // above the door top, which rises to eye height at the driver's end
+    // between the eye and the glass top, well over the door top
     const z = (eye.z + glassTop) / 2;
     const open = (x: number): boolean =>
       !hits(shell, origin, toThree([x - eye.x, inner - eye.y, z - eye.z]));
