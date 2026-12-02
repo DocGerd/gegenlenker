@@ -1,4 +1,5 @@
-import { formatNumber } from '../i18n/i18n';
+import type { SimSnapshot } from '../contracts/sim';
+import { formatNumber, t } from '../i18n/i18n';
 
 export type GaugeLevel = 'ok' | 'warn' | 'danger';
 
@@ -63,6 +64,28 @@ export function createGauge(label: string, limit: number): Gauge {
         const sign = deg > 0 ? '+' : deg < 0 ? '−' : '';
         value.textContent = `${sign}${formatNumber(Math.abs(deg), 0)}°`;
       }
+    },
+  };
+}
+
+export type GaugePanel = { update(s: SimSnapshot): void };
+
+/** Fills the panel `box` with the coupling gauge and, with a turntable limit, the turntable gauge. */
+export function createGaugePanel(
+  box: HTMLElement,
+  limits: { coupling: number; turntable: number | null },
+): GaugePanel {
+  const coupling = createGauge(t('couplingAngle'), limits.coupling);
+  const turntable =
+    limits.turntable === null ? null : createGauge(t('turntableAngle'), limits.turntable);
+  coupling.set(0);
+  turntable?.set(0);
+  box.append(...[coupling, turntable].flatMap((g) => (g === null ? [] : [g.el])));
+  box.toggleAttribute('data-single', turntable === null);
+  return {
+    update(s) {
+      coupling.set(s.couplingAngle);
+      turntable?.set(s.turntableAngle);
     },
   };
 }

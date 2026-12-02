@@ -3,7 +3,7 @@ import type { ParkedTrailer, SimSnapshot } from '../contracts/sim';
 import { createSimulation } from '../sim/simulation';
 import { trailerById, truckById } from '../vehicles/registry';
 import { resolveCombination, resolveCoupling } from '../vehicles/resolve';
-import { toastFor } from './hud';
+import { toastFor } from './toast';
 
 const truck = truckById('man-le-18-280');
 const trailer = trailerById('krone-azw-18');
