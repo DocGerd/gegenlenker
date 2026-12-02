@@ -87,7 +87,7 @@ const environment = (texture: VehicleEnvironment['texture']): VehicleEnvironment
 const fixed = (texture: Texture | null): VehicleEnvironment => environment(() => texture);
 
 describe('vehicle material', () => {
-  it('derives the roles from the vertex colour and lights through the vehicle model', () => {
+  it('builds the roles and lights through the vehicle model', () => {
     const material = new VehicleNodeMaterial(new Texture());
     expect(material.vertexColors).toBe(false);
     for (const node of [material.colorNode, material.roughnessNode, material.metalnessNode]) {

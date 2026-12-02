@@ -7,8 +7,9 @@ import { type LampState, lensLevel } from './lamp-state';
 
 /*
  * Switchable lamp lenses. Every vertex of the vehicle detail and the shells carries a `lampSlot`:
- * a lens's slot picks its emission from a uniform array, everything else the dark slot. Lamps
- * switch by that uniform only, so no material, light or shader changes while driving.
+ * a lens's slot picks its emission from a uniform array, glass has the unlit `GLASS_SLOT`, everything
+ * else the dark slot. Lamps switch by that uniform only, so no material, light or shader changes
+ * while driving.
  */
 
 /** Every function combination a lens carries (lamp-layout.ts), in slot order after the dark slot. */
