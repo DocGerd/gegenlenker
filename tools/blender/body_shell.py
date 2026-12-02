@@ -63,7 +63,7 @@ LUG = (0.08, 0.07, 0.045, 0.9)  # drop-side hinge lugs: width, height, how far t
 SIDE_GUARD_RAILS = ((0.5, 0.6), (0.8, 0.9))  # the two rails, above the ground (UN R73: lower edge at most 550 mm)
 SIDE_GUARD_RAIL = (0.03, 0.005)  # rail thickness, and how far its face stays inside the body's side
 SIDE_GUARD_STAY = (0.05, 0.04, 1.2)  # stays: length, depth, greatest pitch
-SIDE_GUARD_MIN = 0.5  # a shorter run gets no guard
+SIDE_GUARD_MIN = 0.3  # a shorter run gets no guard
 SIDE_GUARD_ARCH = 0.06  # ahead of the rear mudguard
 SIDE_GUARD_FLAP = 0.25  # behind the rear tyre, clear of the procedural mudflap
 SIDE_GUARD_KIT = 0.05  # short of the kit at the body's side
@@ -261,6 +261,8 @@ def shutters(shape, side, hw, x, z, stripe, relief, hues):
     up = int((z[1] - below - head - stripe[0]) / pitch + EPS)
     if width < 4 * guide or down < 1 or up < 1:
         raise ValueError("the roller shutters do not fit the box")
+    if abs((stripe[1] - stripe[0]) / pitch - round((stripe[1] - stripe[0]) / pitch)) > 1e-6:
+        raise ValueError("the stripe is not a whole number of slats")
     line, gap = STRIPE_LINE
     lo, hi = stripe[0] - down * pitch, stripe[0] + up * pitch
     edges = [x[0]]
