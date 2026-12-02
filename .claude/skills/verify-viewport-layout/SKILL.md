@@ -28,6 +28,8 @@ Run it when a change touches any of these (the covered files):
 
 Bounds are every integer CSS width x height in each box of `DEFAULT_BOXES` and `FULL_BOXES` in the spec. The default boxes are not contiguous: a size between them is not claimed.
 
+CI runs the default bounds as the advisory `verify-layout` job (it reports, never gates a merge) on a PR into a branch other than `main`, and on a `develop` push, when the change touches a covered file or the sweep's spec. `LAYOUT_COVERED` in `tools/ci-changes.ts` holds that list; `tools/ci-changes.test.ts` fails when it differs from the lists in this file, so edit all three together.
+
 ## Read the output
 
 The summary prints one line per property, in `PROPERTIES` order: `ok`, `KNOWN #n`, `WORSE`, `BELOW BASELINE`, `FAILED`, `STALE`, `NEVER APPLIED` or `not applied`, then `(<n> of <m> checks failed)`. Under a `KNOWN` line, one line per listed pair and box gives its failure count and worst magnitude against the baseline. A failing run then throws a block of details: one `FAILED <property> in variant [<name>]`, `WORSE THAN BASELINE ...`, `BELOW BASELINE ...` or `STALE ...` line each, with the failing box and the first counterexamples (size, rects, overlap in px). The output is long; `pnpm verify:layout 2>&1 | grep -E '^(FAILED|WORSE|BELOW|STALE|NEVER)'` lists only what fails (summary and detail lines both match). Exit 0 is a pass.

@@ -26,6 +26,7 @@ jobs:
     outputs:
       e2e: ${{ steps.scope.outputs.e2e }}
       gate: ${{ steps.scope.outputs.gate }}
+      layout: ${{ steps.scope.outputs.layout }}
     steps:
       # Depth 2 holds both parents of the PR's merge commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,6 +42,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
 
   lint:
     runs-on: ubuntu-latest
@@ -360,6 +362,27 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:gate --shard=${{ matrix.shard }}/4
+
+  # Advisory: not in `check.needs`. `pnpm verify:layout` sweeps every integer viewport size in its
+  # bounds (`.claude/skills/verify-viewport-layout`); it reports, but does not hold a merge. Runs on a
+  # PR into a branch other than `main` and on a `develop` push, only when `changes` finds a covered
+  # file (`LAYOUT_COVERED`, `tools/ci-changes.ts`) in it.
+  verify-layout:
+    if: needs.changes.outputs.layout == 'true' && github.ref != 'refs/heads/main' && github.base_ref != 'main'
+    needs: [changes, lint, unit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm verify:layout
 
   # The UAT build shares the production origin and scope prefix: the production dist with a UAT build
   # inside `uat/` proves each channel leaves the other's pages, keys and caches alone. Unlike e2e it
