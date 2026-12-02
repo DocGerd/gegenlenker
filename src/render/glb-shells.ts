@@ -24,9 +24,8 @@ import gkwBodyUrl from './assets/man-tgm-18-290-gkw-body.glb?url';
 import gkwCabUrl from './assets/man-tgm-18-290-gkw-cab.glb?url';
 import mzgwBodyUrl from './assets/man-tgm-18-290-mzgw-body.glb?url';
 import mzgwCabUrl from './assets/man-tgm-18-290-mzgw-cab.glb?url';
-import { DARK_SLOT, SLOT_ATTRIBUTE } from './lamp-lens';
+import { DARK_SLOT, GLASS_SLOT, SLOT_ATTRIBUTE, withSlot } from './lamp-lens';
 import { AIDS_LAYER } from './seams';
-import { releaseGlassRole } from './vehicle-pbr';
 
 /*
  * Blender shells (tools/blender, issues #68 and #133): one vertex-coloured mesh per rigid group, a
@@ -149,8 +148,10 @@ function groupMeshes(meshes: readonly Mesh[], groups: readonly string[]): Map<st
     );
   }
   const byName = (name: string): Mesh | null => meshes.find((m) => m.name === name) ?? null;
-  const glasses = groups.map(glassName);
-  for (const mesh of meshes) if (!glasses.includes(mesh.name)) releaseGlassRole(mesh);
+  for (const g of groups) {
+    const glass = byName(glassName(g));
+    if (glass !== null) withSlot(glass.geometry, GLASS_SLOT);
+  }
   return new Map(
     groups.map(
       (g) =>

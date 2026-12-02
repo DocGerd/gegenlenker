@@ -45,9 +45,8 @@ import { VehicleLightingModel } from './vehicle-pbr';
  * surface picks the grain, roughness, metalness, specular share and night glow. The grain (`interiorGrain`)
  * is noise in the mesh's own frame, so it rides with the cab and the turning wheel and needs no UVs or
  * samplers; without it the program has no noise at all. The baked ambient occlusion
- * (`OCCLUSION_ATTRIBUTE`) darkens the albedo only, never the glow. Unlike the
- * vehicle shell's, the PBR material has no glass role: the dash is anthracite, which the shell reads as a
- * mirror. The sky map goes on the material, never on `scene.environment`.
+ * (`OCCLUSION_ATTRIBUTE`) darkens the albedo only, never the glow. Unlike the vehicle shell's, the PBR
+ * material has no glass role. The sky map goes on the material, never on `scene.environment`.
  */
 
 /** The per-vertex surface index into `SURFACES`, which `interior-glb.ts` decodes from the glb. */

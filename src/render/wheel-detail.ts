@@ -38,7 +38,7 @@ export const WHEEL_LOOK = {
   valve: { radius: 0.02, height: 0.07 },
   drum: 0.42,
   drumDepth: 0.2, // inboard of the bead plane
-  treadMix: 0.2, // tread hue: this share of dark grey over the sidewall's black, short of the glass role between them
+  treadMix: 1, // tread hue: this share of anthracite over the sidewall's black
 } as const;
 
 /** Body y (outward +y) to Three space, with the axle along body y; the profile's `h` is body y. */
@@ -161,7 +161,7 @@ export function tyreProfile(radius: number, width: number): ProfilePoint[] {
   const bead = radius * L.bead;
   const top = radius - L.shoulder;
   const sidewall = linear(HUE.chevronBlack);
-  const tread = mix(HUE.chevronBlack, HUE.darkGrey, L.treadMix);
+  const tread = mix(HUE.chevronBlack, HUE.anthracite, L.treadMix);
   const rib = L.beadRib;
   const half: ProfilePoint[] = [
     { r: bead, h: -(w - L.bulge), color: sidewall },
@@ -178,7 +178,7 @@ export function tyreProfile(radius: number, width: number): ProfilePoint[] {
     half.push({
       r: top + L.shoulder * Math.sin(a),
       h: -(w - L.shoulder) - L.shoulder * Math.cos(a),
-      color: mix(HUE.chevronBlack, HUE.darkGrey, (L.treadMix * deg) / 90),
+      color: mix(HUE.chevronBlack, HUE.anthracite, (L.treadMix * deg) / 90),
       lug,
     });
   }
@@ -227,7 +227,7 @@ function hubFittings(o: WheelOptions, face: number): BufferGeometry[] {
   const L = WHEEL_LOOK;
   const R = o.radius;
   const parts: BufferGeometry[] = [];
-  const nutHue = linear(o.truck ? HUE.whiteAluminium : HUE.darkGrey);
+  const nutHue = linear(o.truck ? HUE.whiteAluminium : HUE.anthracite);
   for (let k = 0; k < L.nuts.count; k++) {
     const a = (2 * Math.PI * k) / L.nuts.count;
     parts.push(
@@ -267,7 +267,7 @@ export function detailedWheel(o: WheelOptions): BufferGeometry[] {
   const w = o.width / 2;
   const bead = R * L.bead;
   const plane = w - L.bulge;
-  const rimHue = o.truck ? HUE.darkGrey : HUE.whiteAluminium;
+  const rimHue = o.truck ? HUE.anthracite : HUE.whiteAluminium;
   const rim = linear(rimHue);
   const dark = linear(HUE.chevronBlack);
   const parts: BufferGeometry[] = [tyreLathe(tyreProfile(R, o.width), dark)];
@@ -303,7 +303,7 @@ export function detailedWheel(o: WheelOptions): BufferGeometry[] {
 
   if (o.drum) {
     const back = -(w + L.drumDepth * R);
-    const drum = linear(HUE.darkGrey);
+    const drum = linear(HUE.anthracite);
     parts.push(
       lathe([
         { r: 0, h: back, color: drum },

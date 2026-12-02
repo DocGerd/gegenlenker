@@ -34,6 +34,7 @@ import {
   createDetailMaterial,
   createLampEmission,
   DARK_SLOT,
+  GLASS_SLOT,
   LENS_SLOTS,
   SLOT_ATTRIBUTE,
   slotOf,
@@ -179,7 +180,7 @@ describe('lamp lenses', () => {
     });
   });
 
-  it('switch only the stop and reversing slots by day, and never light the dark slot', () => {
+  it('switch only the stop and reversing slots by day, and never light the dark or glass slot', () => {
     const lamps = createLampEmission();
     const lit = (): number[] =>
       lamps.emission.flatMap((c, slot) => (c.r + c.g + c.b > 0 ? [slot] : []));
@@ -195,7 +196,8 @@ describe('lamp lenses', () => {
     );
     lamps.update(lampState(drive(true, 'R'), { lights: true, hazard: true }));
     expect(lamps.emission[DARK_SLOT]?.getHex()).toBe(0);
-    expect(lamps.emission).toHaveLength(LENS_SLOTS.length + 1);
+    expect(lamps.emission[GLASS_SLOT]?.getHex()).toBe(0);
+    expect(lamps.emission).toHaveLength(GLASS_SLOT + 1);
   });
 
   it('read each lens emission from the uniform array by the lampSlot attribute', () => {
@@ -281,10 +283,8 @@ function expectSlots(
     const slots = slotsOf(mesh);
     expect(slots).toHaveLength(mesh.geometry.getAttribute('position').count);
     for (const s of new Set(slots)) {
-      expect(Number.isInteger(s) && s >= DARK_SLOT && s <= LENS_SLOTS.length, `slot ${s}`).toBe(
-        true,
-      );
-      if (s !== DARK_SLOT) {
+      expect(Number.isInteger(s) && s >= DARK_SLOT && s <= GLASS_SLOT, `slot ${s}`).toBe(true);
+      if (s !== DARK_SLOT && s !== GLASS_SLOT) {
         expect(mesh.layers.test(topDown), 'a lens the top-down view draws').toBe(false);
         shown.add(s);
       }

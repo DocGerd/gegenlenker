@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  type BufferGeometry,
   Color,
   type Material,
   Mesh,
@@ -10,14 +9,16 @@ import {
   type Object3D,
   type RenderTarget,
   Texture,
-  Vector3,
 } from 'three';
 import {
+  AttributeNode,
   LightingContextNode,
   LightingModel,
   LightsNode,
   MeshLambertNodeMaterial,
+  type Node,
   PhysicalLightingModel,
+  VertexColorNode,
   type WebGPURenderer,
 } from 'three/webgpu';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -34,16 +35,16 @@ import {
   startShells,
 } from './glb-shells';
 import { GRADE_SHADER_MARKER, setGradeDisabled } from './grade';
+import { GLASS_SLOT, SLOT_ATTRIBUTE } from './lamp-lens';
 import { KEYS } from './palette';
 import { lookFor } from './look';
-import { detailedWheel } from './wheel-detail';
 import { QUALITY_FLAGS } from './quality';
 import { REALISM_HUES } from './realism-hues';
 import { AIDS_LAYER, CAB_LAYER, PERSPECTIVE_LAYER } from './seams';
 import {
   createVehicleEnvironment,
+  METAL_HUE,
   replaceMaterial,
-  ROLE_HUES,
   ROLE_TOLERANCE,
   type VehicleEnvironment,
   type VehicleEnvironmentState,
@@ -111,90 +112,25 @@ describe('vehicle material', () => {
   });
 });
 
-describe('role hues', () => {
-  const [, hi] = ROLE_TOLERANCE;
-  const reach = { glass: hi / 2, metal: hi };
-  const distance = (a: Color, b: Color): number => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
-
-  it('are matched by no livery or detail hue besides glass and aluminium', () => {
-    const roles = (['glass', 'metal'] as const).map((role) => ({
-      role,
-      hue: new Color(ROLE_HUES[role]),
-    }));
-    const others = Object.entries(REALISM_HUES).filter(
-      ([, hex]) => hex !== ROLE_HUES.glass && hex !== ROLE_HUES.metal,
-    );
-    for (const [name, hex] of others) {
-      for (const { role, hue } of roles) {
-        expect(distance(new Color(hex), hue), `${name} vs ${role}`).toBeGreaterThanOrEqual(
-          reach[role],
-        );
-      }
-    }
-  });
-
-  it('are worn only by the cab-front glass among the procedural detail', () => {
-    const glass = new Color(ROLE_HUES.glass);
-    const glassVertices = (mesh: Mesh): number => {
-      const colors = mesh.geometry.getAttribute('color');
-      let n = 0;
-      for (let i = 0; i < colors.count; i++) {
-        const c = new Color(colors.getX(i), colors.getY(i), colors.getZ(i));
-        if (distance(c, glass) < reach.glass) n++;
-      }
-      return n;
-    };
-    const visuals = [
-      ...TRUCK_IDS.map((id) => proceduralTruck(truckById(id), palette)),
-      ...TRAILER_IDS.map((id) => proceduralTrailer(trailerById(id), palette)),
-    ];
-    for (const visual of visuals) {
-      const detail = meshes(visual.object).filter(
-        (m) => m.material instanceof MeshLambertNodeMaterial && m.material.vertexColors,
+describe('metal hue', () => {
+  it('is matched by no other livery or detail hue', () => {
+    const metal = new Color(METAL_HUE);
+    for (const [name, hex] of Object.entries(REALISM_HUES)) {
+      if (hex === METAL_HUE) continue;
+      const c = new Color(hex);
+      expect(Math.hypot(c.r - metal.r, c.g - metal.g, c.b - metal.b), name).toBeGreaterThanOrEqual(
+        ROLE_TOLERANCE[1],
       );
-      expect(detail.length).toBeGreaterThan(0);
-      for (const mesh of detail) {
-        const onCab = mesh.layers.isEnabled(CAB_LAYER);
-        if (!onCab) expect(glassVertices(mesh)).toBe(0);
-      }
     }
-    const cabFront = meshes(proceduralTruck(truckById(TRUCK_IDS[0]), palette).object).find((m) =>
-      m.layers.isEnabled(CAB_LAYER),
-    );
-    expect(cabFront).toBeDefined();
-    expect(glassVertices(cabFront as Mesh)).toBeGreaterThan(0);
   });
 });
 
 describe('glass role', () => {
-  const glass = new Color(ROLE_HUES.glass);
-  const reach = ROLE_TOLERANCE[1] / 2;
-  const distance = (a: Color, b: Color): number => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
-  /** Samples along every triangle edge that fall in the glass role, the vertices included. */
-  const claimed = (geometry: BufferGeometry): number => {
-    const colors = geometry.getAttribute('color');
-    const index = geometry.getIndex();
-    const corners = index === null ? colors.count : index.count;
-    const at = (k: number): number => (index === null ? k : index.getX(k));
-    const near = (c: Color): boolean => distance(c, glass) < reach;
-    const pick = (i: number): Color => new Color(colors.getX(i), colors.getY(i), colors.getZ(i));
-    const positions = geometry.getAttribute('position');
-    const corner = (i: number): Vector3 =>
-      new Vector3(positions.getX(i), positions.getY(i), positions.getZ(i));
+  const glassVertices = (mesh: Mesh): number => {
+    if (!mesh.geometry.hasAttribute(SLOT_ATTRIBUTE)) return 0;
+    const slots = mesh.geometry.getAttribute(SLOT_ATTRIBUTE);
     let n = 0;
-    for (let k = 0; k < corners; k += 3) {
-      // a zero-area triangle (a lathe's coincident rings) shows no blend
-      const [p, q, r] = [corner(at(k)), corner(at(k + 1)), corner(at(k + 2))];
-      if (q.sub(p).cross(r.sub(p)).lengthSq() < 1e-12) continue;
-      for (const [a, b] of [
-        [0, 1],
-        [1, 2],
-        [2, 0],
-      ] as const) {
-        const [from, to] = [pick(at(k + a)), pick(at(k + b))];
-        for (let t = 0; t <= 8; t++) if (near(from.clone().lerp(to, t / 8))) n++;
-      }
-    }
+    for (let i = 0; i < slots.count; i++) if (slots.getX(i) === GLASS_SLOT) n++;
     return n;
   };
   const bytesOf = (file: string): ArrayBuffer => {
@@ -208,8 +144,26 @@ describe('glass role', () => {
       : value !== null && typeof value === 'object'
         ? Object.values(value as Record<string, unknown>).flatMap(meshesOf)
         : [];
+  /** Glass vertices among the meshes that wear the reflective material. */
+  const reflectiveGlass = (root: Object3D): number =>
+    meshes(root)
+      .filter((m) => m.material instanceof VehicleNodeMaterial)
+      .reduce((sum, m) => sum + glassVertices(m), 0);
 
-  it('is claimed only by glass meshes of the glbs, vertex or blend between vertices', async () => {
+  it('is selected by the glass slot, never by the vertex colour', () => {
+    const found: Node[] = [];
+    const walk = (node: Node): void => {
+      found.push(node);
+      for (const child of node.getChildren()) walk(child);
+    };
+    walk(new VehicleNodeMaterial(new Texture()).glass);
+    expect(
+      found.some((n) => n instanceof AttributeNode && Object.values(n).includes(SLOT_ATTRIBUTE)),
+    ).toBe(true);
+    expect(found.some((n) => n instanceof VertexColorNode)).toBe(false);
+  });
+
+  it('marks every glb window and no other glb mesh', async () => {
     const shells: unknown[] = [couplingShellFrom(await parseMeshes(bytesOf('coupling')))];
     for (const id of TRUCK_IDS) {
       shells.push(await parseShell(bytesOf(`${id}-cab`), 'cab'));
@@ -217,28 +171,59 @@ describe('glass role', () => {
     }
     for (const id of TRAILER_IDS) shells.push(await parseAnyTrailerShell(bytesOf(`${id}-trailer`)));
     const all = shells.flatMap(meshesOf);
-    for (const mesh of all) {
-      if (mesh.name.endsWith('-glass')) continue;
-      expect(claimed(mesh.geometry), mesh.name).toBe(0);
-    }
     const windows = all.filter((m) => m.name.endsWith('-glass'));
     expect(windows.length).toBeGreaterThan(0);
-    for (const mesh of windows) expect(claimed(mesh.geometry), mesh.name).toBeGreaterThan(0);
+    for (const mesh of all) {
+      const glass = mesh.name.endsWith('-glass') ? mesh.geometry.getAttribute('position').count : 0;
+      expect(glassVertices(mesh), mesh.name).toBe(glass);
+    }
   });
 
-  it('is claimed by no detailed wheel part, vertex or blend between vertices', () => {
-    for (const truck of [true, false]) {
-      for (const [rimFace, drum] of [
-        [true, false],
-        [false, true],
-      ] as const) {
-        const parts = detailedWheel({ radius: 0.5, width: 0.3, outward: 1, truck, rimFace, drum });
-        expect(
-          parts.map(claimed).reduce((a, b) => a + b, 0),
-          `${truck} ${rimFace}`,
-        ).toBe(0);
-      }
-    }
+  it.each(TRUCK_IDS)(
+    'reaches only the windows of the %s at high, detailed wheels included',
+    async (id) => {
+      expect(QUALITY_FLAGS.high.wheelDetail).toBe(true);
+      const bare = proceduralTruck(truckById(id), palette, undefined, fixed(new Texture()));
+      bare.setLook(lookFor(QUALITY_FLAGS.high, 'day'));
+      const cabFront = meshes(bare.object).filter((m) => m.layers.isEnabled(CAB_LAYER));
+      expect(cabFront).toHaveLength(1);
+      const front = cabFront.reduce((sum, m) => sum + glassVertices(m), 0);
+      expect(front).toBeGreaterThan(0);
+      expect(reflectiveGlass(bare.object)).toBe(front);
+      bare.dispose();
+
+      const { visual } = await truckWithShells(id, fixed(new Texture()), 'high');
+      const windows = (await shell(id, 'cab')).glass;
+      expect(windows).not.toBeNull();
+      expect(reflectiveGlass(visual.object)).toBe(windows?.geometry.getAttribute('position').count);
+      visual.dispose();
+    },
+  );
+
+  it.each(TRAILER_IDS)('reaches nothing of the %s at high, shell or not', async (id) => {
+    const bare = proceduralTrailer(trailerById(id), palette, undefined, fixed(new Texture()));
+    bare.setLook(lookFor(QUALITY_FLAGS.high, 'day'));
+    expect(standardOf(bare.object).length).toBeGreaterThan(0);
+    expect(reflectiveGlass(bare.object)).toBe(0);
+    bare.dispose();
+    const loaded = await parseAnyTrailerShell(bytesOf(`${id}-trailer`));
+    const shelled = proceduralTrailer(
+      trailerById(id),
+      palette,
+      {
+        setEnabled: () => undefined,
+        attached: () => undefined,
+        onLoaded: (_key, apply) => {
+          apply(loaded);
+          return () => undefined;
+        },
+      },
+      fixed(new Texture()),
+    );
+    shelled.setLook(lookFor(QUALITY_FLAGS.high, 'day'));
+    expect(standardOf(shelled.object).length).toBeGreaterThan(1);
+    expect(reflectiveGlass(shelled.object)).toBe(0);
+    shelled.dispose();
   });
 });
 
