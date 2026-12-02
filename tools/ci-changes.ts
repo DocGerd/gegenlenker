@@ -66,6 +66,7 @@ export const LAYOUT_COVERED: readonly string[] = [
 const LAYOUT_SWEEP: readonly string[] = [
   'src/render/viewports.verify.ts',
   'src/render/viewports-css.ts',
+  'vitest.verify.config.ts',
 ];
 
 export const isLayoutRelevant = (path: string): boolean =>

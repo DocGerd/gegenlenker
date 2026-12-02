@@ -72,6 +72,7 @@ describe('classify', () => {
     }
     expect(classify(['src/render/viewports.verify.ts']).layout).toBe(true);
     expect(classify(['src/render/viewports-css.ts']).layout).toBe(true);
+    expect(classify(['vitest.verify.config.ts']).layout).toBe(true);
     expect(classify(['src/render/viewports-css.test.ts']).layout).toBe(false);
   });
 
