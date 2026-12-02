@@ -205,8 +205,12 @@ class Part:
         self.uvs = []
         self.normals = []
 
-    def face(self, points, key, uv01=None, normals=None):
-        """A convex planar polygon, counter-clockwise seen from its front."""
+    def face(self, points, key, uv01=None, normals=None, at=(0.0, 0.0)):
+        """A convex planar polygon, counter-clockwise seen from its front.
+
+        `at` (metres) is where a wall face's lowest corner sits in its tile, so baked weathering
+        lands at the same height on every face of a wall.
+        """
         points = [tuple(round(c, DECIMALS) for c in p) for p in points]
         slot, colour, mapping = self.look(key)
         if mapping[0] == "point":
@@ -219,8 +223,10 @@ class Part:
                 pu = [_dot(p, au) for p in points]
                 pv = [_dot(p, av) for p in points]
                 su, sv = mapping[2]
+                ou, ov = at if abs(n[2]) <= 0.9 else (0.0, 0.0)
                 uv01 = [
-                    (min((a - min(pu)) / su, 1.0), min((b - min(pv)) / sv, 1.0)) for a, b in zip(pu, pv)
+                    (min((a - min(pu) + ou) / su, 1.0), min((b - min(pv) + ov) / sv, 1.0))
+                    for a, b in zip(pu, pv)
                 ]
             uvs = [(u0 + s * (u1 - u0), v0 + t * (v1 - v0)) for s, t in uv01]
         base = len(self.verts)
@@ -231,7 +237,7 @@ class Part:
         self.uvs.append([(round(u, DECIMALS), round(v, DECIMALS)) for u, v in uvs])
         self.normals.append(normals)
 
-    def prism(self, poly, w0, w1, key, frame="xy", keys=None):
+    def prism(self, poly, w0, w1, key, frame="xy", keys=None, at=(0.0, 0.0)):
         """Convex polygon (u, v) extruded from w0 to w1; `keys` may override "bottom", "top" or "sides"."""
         keys = keys or {}
         if signed_area(poly) < 0:
@@ -246,13 +252,13 @@ class Part:
         n = len(poly)
         for i in range(n):
             j = (i + 1) % n
-            self.face([low[i], low[j], high[j], high[i]], keys.get("sides", key))
+            self.face([low[i], low[j], high[j], high[i]], keys.get("sides", key), at=at)
 
-    def box(self, x, y, z, key, **keys):
+    def box(self, x, y, z, key, at=(0.0, 0.0), **keys):
         (x0, x1), (y0, y1), (z0, z1) = x, y, z
         if x1 - x0 < 1e-9 or y1 - y0 < 1e-9 or z1 - z0 < 1e-9:
             raise ValueError("degenerate box %r" % ((x, y, z),))
-        self.prism([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], z0, z1, key, keys=keys)
+        self.prism([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], z0, z1, key, keys=keys, at=at)
 
     def tube(self, p0, p1, radius, key, segments=6, radius1=None, caps=True):
         """Polygonal section swept from p0 to p1, tapering to radius1."""

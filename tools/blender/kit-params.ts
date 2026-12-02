@@ -42,7 +42,11 @@ const AMBIENT_CG_MAPS = { colour: 'Color', normal: 'NormalGL', roughness: 'Rough
  * Yard-kit atlas (1024²): textured tiles, which a face samples from the tile's corner at `span`
  * metres per tile (capped at one tile, since the atlas cannot repeat), and a grid of flat swatches
  * whose faces sample the cell centre. `contrast` scales the tile's albedo about its mean; `gutter`
- * insets the UVs from the tile edge.
+ * insets the UVs from the tile edge. `weather` (metres in the tile, from its bottom-left corner)
+ * bakes dirt of `colour` into albedo and roughness: `grime` streaks all over, a splash band
+ * `base: [height, strength]`, runs `drip: [from, length, strength]` down from a ledge, and a stain
+ * `sills: [u0, u1, v, length, strength]` below a sill, most at its ends. Every piece wears the
+ * same tile.
  */
 const YARD_ATLAS = {
   size: 1024,
@@ -54,6 +58,14 @@ const YARD_ATLAS = {
       tint: 'cladding',
       span: [5, 7],
       contrast: 1,
+      weather: {
+        seed: 3,
+        colour: '#4a443a',
+        grime: 0.22,
+        base: [1.2, 0.6],
+        drip: [5.8, 2.4, 0.5],
+        sills: [],
+      },
     },
     door: {
       rect: [512, 0, 512, 512] as Rect,
@@ -61,6 +73,14 @@ const YARD_ATLAS = {
       tint: 'door',
       span: [4, 4.5],
       contrast: 1,
+      weather: {
+        seed: 5,
+        colour: '#4a443a',
+        grime: 0.16,
+        base: [0.9, 0.55],
+        drip: null,
+        sills: [],
+      },
     },
     concrete: {
       rect: [0, 512, 512, 512] as Rect,
@@ -89,6 +109,14 @@ const YARD_ATLAS = {
       tint: 'plaster',
       span: [3, 3.3],
       contrast: 0.3,
+      weather: {
+        seed: 9,
+        colour: '#4d4a3f',
+        grime: 0.16,
+        base: null,
+        drip: null,
+        sills: [[0.66, 2.34, 0.9, 0.8, 0.6]],
+      },
     },
   },
   swatches: {
@@ -143,11 +171,21 @@ const LEAF_ATLAS = {
   tuft: { rect: [512, 512, 512, 512] as Rect },
 } as const;
 
+/**
+ * Facade relief inside the pieces' boxes (metres): the hall wall bay's window band and the glazed
+ * section of its door (`section` counts from the ground).
+ */
+const KIT_DETAIL = {
+  hallLights: { sill: 4.7, height: 1.1, width: 4.2, panes: 4, recess: 0.08, frame: 0.06 },
+  doorPanes: { section: 2, count: 4, gap: 0.2, proud: 0.015 },
+} as const;
+
 /** Inputs of `tools/blender/yard_kit.py`. */
 export function yardKitParams() {
   return {
     schema: 1,
     dims: YARD_KIT_DIMS,
+    detail: KIT_DETAIL,
     hues: YARD_KIT_HUES,
     atlas: YARD_ATLAS,
     leafAtlas: LEAF_ATLAS,

@@ -36,6 +36,7 @@ DECIMALS = KIT["DECIMALS"]
 
 SOURCE_SIZE = 2048
 SPRITE_SIZE = 256  # LeafSet009 is cut into sprites at this resolution: one leaf is about 45 texels
+DIRT_ROUGHNESS = 0.9
 
 
 def rounded(values):
@@ -51,6 +52,53 @@ def named_map(params, sources_dir, source_id, name):
     if len(matches) != 1:
         raise RuntimeError("%s: %d files named %s" % (source_id, len(matches), name))
     return KIT["load_image"](sources_dir, matches[0], files[matches[0]])
+
+
+def lattice(ix, iy, seed):
+    """An integer hash of lattice points, in [0, 1)."""
+    h = (ix * 374761393 + iy * 668265263 + seed * 1013904223) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    return (h ^ (h >> 16)) / 4294967296.0
+
+
+def value_noise(x, y, seed):
+    """Smooth noise in [0, 1) over a unit lattice; x and y must not be negative."""
+    x0, y0 = np.floor(x).astype(np.int64), np.floor(y).astype(np.int64)
+    tx, ty = x - x0, y - y0
+    tx, ty = tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty)
+    low = lattice(x0, y0, seed) * (1 - tx) + lattice(x0 + 1, y0, seed) * tx
+    high = lattice(x0, y0 + 1, seed) * (1 - tx) + lattice(x0 + 1, y0 + 1, seed) * tx
+    return low * (1 - ty) + high * ty
+
+
+def weather_mask(spec, w, h, gutter, span):
+    """The share of dirt in each texel of a tile, rows running down from the tile's top."""
+    u = (np.arange(w) + 0.5 - gutter) / (w - 2 * gutter) * span[0]
+    z = (h - gutter - np.arange(h) - 0.5) / (h - 2 * gutter) * span[1]
+    u, z = np.meshgrid(u, z)
+    # the gutter lies below zero
+    nu, nz, flat = u + 1.0, z + 1.0, np.zeros_like(u)
+    seed = spec["seed"]
+    streaks = value_noise(nu / 0.1, nz / 1.5, seed)
+    blotches = value_noise(nu / 0.6, nz / 0.6, seed + 1)
+    dirt = spec["grime"] * (0.6 * streaks + 0.4 * blotches)
+    if spec["base"]:
+        height, strength = spec["base"]
+        rise = height * (0.6 + 0.8 * value_noise(nu / 0.35, flat, seed + 2))
+        dirt += strength * np.clip(1 - z / rise, 0.0, 1.0) ** 2
+    if spec["drip"]:
+        top, length, strength = spec["drip"]
+        runs = np.clip((value_noise(nu / 0.14, flat, seed + 3) - 0.35) / 0.5, 0.0, 1.0)
+        reach = length * (0.25 + 0.75 * value_noise(nu / 0.14, flat, seed + 4))
+        under = z <= top
+        dirt += strength * runs * np.clip(1 - (top - z) / reach, 0.0, 1.0) * under
+        dirt += 0.5 * strength * np.clip(1 - (top - z) / 0.25, 0.0, 1.0) * under
+    for i, (u0, u1, sz, length, strength) in enumerate(spec["sills"]):
+        reach = length * (0.5 + 0.5 * value_noise(nu / 0.08, flat, seed + 5 + i))
+        ends = np.exp(-(((u - u0) / 0.07) ** 2)) + np.exp(-(((u - u1) / 0.07) ** 2))
+        below = np.clip(1 - (sz - z) / reach, 0.0, 1.0) * (z <= sz)
+        dirt += strength * (ends * below + 0.5 * ((u > u0) & (u < u1)) * below**2)
+    return np.clip(dirt, 0.0, 1.0)
 
 
 def build_atlas(params, sources_dir):
@@ -78,10 +126,16 @@ def build_atlas(params, sources_dir):
         lin = np.clip(mean + (lin - mean) * tile["contrast"], 0.0, 1.0)
         if tile["tint"] is not None:
             lin = tint_linear(lin, params["hues"][tile["tint"]])
+        rough = box(maps["roughness"], factor)
+        if tile.get("weather"):
+            dirt = weather_mask(tile["weather"], w, h, atlas["gutter"], tile["span"])
+            colour = np.array(srgb(tile["weather"]["colour"])[:3])
+            lin = lin + (colour - lin) * dirt[..., None]
+            rough = rough + (DIRT_ROUGHNESS - rough) * dirt
         albedo[y : y + h, x : x + w] = srgb_encode(lin)
         means[key] = rounded(lin.reshape(-1, 3).mean(axis=0)) + [1.0]
         packed[y : y + h, x : x + w, 0:2] = box(maps["normal"][:, :, 0:2], factor)
-        packed[y : y + h, x : x + w, 2] = box(maps["roughness"], factor)
+        packed[y : y + h, x : x + w, 2] = rough
         if maps["ao"] is not None:
             packed[y : y + h, x : x + w, 3] = box(maps["ao"], factor)
     swatches = atlas["swatches"]
@@ -250,15 +304,16 @@ def hall_top(part, h):
     part.box((-b / 2, b / 2), (y0, y0 + h["gutter"]), (e - h["gutter"], e - 0.02), "zinc")
 
 
-def hall_door_bay(part, h):
+def hall_door_bay(part, h, panes):
     b, e, w = h["bay"], h["eaves"], h["wall"]
     d = h["door"]
     dw, dh, fr, rc = d["width"] / 2, d["height"], d["frame"], d["recess"]
     left, right = (-b / 2, -dw - fr), (dw + fr, b / 2)
     for jamb in (left, right):
         part.box(jamb, (-w, h["plinthRelief"]), (0, h["plinth"]), "concrete", bottom=None)
-        part.box(jamb, (-w, 0), (h["plinth"], e - h["fascia"]), "cladding", bottom=None)
-    part.box((-dw - fr, dw + fr), (-w, 0), (dh + fr, e - h["fascia"]), "cladding")
+        part.box(jamb, (-w, 0), (h["plinth"], e - h["fascia"]), "cladding", at=(jamb[0] + b / 2, 0), bottom=None)
+    over = (b / 2 - dw - fr, dh + fr - h["plinth"])
+    part.box((-dw - fr, dw + fr), (-w, 0), (dh + fr, e - h["fascia"]), "cladding", at=over)
     part.box((-dw - fr, -dw), (0, 0.04), (0, dh + fr), "frame", bottom=None)
     part.box((dw, dw + fr), (0, 0.04), (0, dh + fr), "frame", bottom=None)
     part.box((-dw, dw), (0, 0.04), (dh, dh + fr), "frame")
@@ -266,13 +321,33 @@ def hall_door_bay(part, h):
     for k in range(1, d["sections"]):
         z = dh * k / d["sections"]
         part.box((-dw, dw), (-rc, -rc + 0.012), (z - 0.012, z + 0.012), "doorJoint")
+    n, gap = panes["count"], panes["gap"]
+    z0 = dh * panes["section"] / d["sections"] + gap
+    z1 = dh * (panes["section"] + 1) / d["sections"] - gap
+    width = (2 * dw - (n + 1) * gap) / n
+    for i in range(n):
+        x = -dw + gap + i * (width + gap)
+        front(part, (x, x + width), (z0, z1), -rc + panes["proud"], "glass")
     hall_top(part, h)
 
 
-def hall_wall_bay(part, h):
+def hall_wall_bay(part, h, lights):
+    """Cladding around a recessed band of windows."""
     b, e, w = h["bay"], h["eaves"], h["wall"]
-    part.box((-b / 2, b / 2), (-w, h["plinthRelief"]), (0, h["plinth"]), "concrete", bottom=None)
-    part.box((-b / 2, b / 2), (-w, 0), (h["plinth"], e - h["fascia"]), "cladding", bottom=None)
+    base, top = h["plinth"], e - h["fascia"]
+    z0, z1 = lights["sill"], lights["sill"] + lights["height"]
+    hx, rc, fr = lights["width"] / 2, lights["recess"], lights["frame"]
+    part.box((-b / 2, b / 2), (-w, h["plinthRelief"]), (0, base), "concrete", bottom=None)
+    part.box((-b / 2, b / 2), (-w, 0), (base, z0), "cladding", bottom=None)
+    part.box((-b / 2, b / 2), (-w, 0), (z1, top), "cladding", at=(0, z1 - base))
+    for pier in ((-b / 2, -hx), (hx, b / 2)):
+        part.box(pier, (-w, 0), (z0, z1), "cladding", at=(pier[0] + b / 2, z0 - base), bottom=None, top=None)
+    front(part, (-hx, hx), (z0, z1), -rc, "glass")
+    part.box((-hx, hx), (-rc, 0.02), (z0 - 0.04, z0 + 0.01), "zinc")
+    part.box((-hx, hx), (-rc, -rc + 0.04), (z1 - fr, z1), "frame")
+    for i in range(lights["panes"] + 1):
+        x = -hx + (2 * hx - fr) * i / lights["panes"]
+        part.box((x, x + fr), (-rc, -rc + 0.04), (z0 + 0.01, z1 - fr), "frame", bottom=None, top=None)
     hall_top(part, h)
 
 
@@ -309,15 +384,22 @@ def office_shell(part, o, first_storey):
     win = o["window"]
     wx = win["width"] / 2
     top = o["storeys"] * st
-    for pier in ((-b / 2, -wx), (wx, b / 2)):
-        part.box(pier, (-w, 0), (o["plinth"] if first_storey == 0 else 0, top), "plaster", bottom=None, top=None)
+    lintel = win["sill"] + win["height"]
+    # the plaster tile is one bay of one storey: every face names its place in it
+    for k in range(o["storeys"]):
+        z0 = k * st
+        low = o["plinth"] if k == 0 and first_storey == 0 else z0
+        for pier in ((-b / 2, -wx), (wx, b / 2)):
+            at = (pier[0] + b / 2, low - z0)
+            part.box(pier, (-w, 0), (low, z0 + st), "plaster", at=at, bottom=None, top=None)
     for k in range(first_storey, o["storeys"]):
         z0 = k * st
         zs = z0 + win["sill"]
-        part.box((-wx, wx), (-w, 0), (max(z0, o["plinth"]), zs), "plaster", bottom=None)
-        part.box((-wx, wx), (-w, 0), (zs + win["height"], z0 + st), "plaster", top=None)
+        low = max(z0, o["plinth"])
+        part.box((-wx, wx), (-w, 0), (low, zs), "plaster", at=(b / 2 - wx, low - z0), bottom=None)
+        part.box((-wx, wx), (-w, 0), (zs + win["height"], z0 + st), "plaster", at=(b / 2 - wx, lintel), top=None)
         office_window(part, win, zs)
-    part.box((-b / 2, b / 2), (-w, 0), (top, top + o["attica"]), "plaster", bottom=None)
+    part.box((-b / 2, b / 2), (-w, 0), (top, top + o["attica"]), "plaster", at=(0, lintel), bottom=None)
     part.box((-b / 2, b / 2), (-w - 0.03, 0.04), (top + o["attica"], top + o["attica"] + o["coping"]), "zinc")
 
 
@@ -332,8 +414,8 @@ def office_entrance(part, o):
     eh, gx = en["height"], b / 2 - 0.1
     office_shell(part, o, 1)
     for pier in ((-b / 2, -gx), (gx, b / 2)):
-        part.box(pier, (-w, 0), (0, st), "plaster", bottom=None)
-    part.box((-gx, gx), (-w, 0), (eh, st), "plaster", top=None)
+        part.box(pier, (-w, 0), (0, st), "plaster", at=(pier[0] + b / 2, 0), bottom=None)
+    part.box((-gx, gx), (-w, 0), (eh, st), "plaster", at=(b / 2 - gx, eh), top=None)
     front(part, (-gx, gx), (0, eh), -0.1, "glazing")
     for i in range(en["mullions"]):
         x = -gx + 2 * gx * i / (en["mullions"] - 1)
@@ -345,9 +427,13 @@ def office_entrance(part, o):
 
 
 def office_roof(part, o):
-    """One metre deep; the placement scales it along Y to the building's depth."""
+    """One metre deep; the placement scales it along Y. No front face: it would lie in the facade."""
     top = o["storeys"] * o["storey"]
-    part.box((-o["bay"] / 2, o["bay"] / 2), (-1, 0), (top - o["roofThickness"], top + 0.1), "plaster", top="roof", bottom=None)
+    x0, x1, z0, z1 = -o["bay"] / 2, o["bay"] / 2, top - o["roofThickness"], top + 0.1
+    part.face([(x0, -1, z1), (x1, -1, z1), (x1, 0, z1), (x0, 0, z1)], "roof")
+    part.face([(x0, -1, z0), (x1, -1, z0), (x1, -1, z1), (x0, -1, z1)], "plaster")
+    part.face([(x0, 0, z0), (x0, -1, z0), (x0, -1, z1), (x0, 0, z1)], "plaster")
+    part.face([(x1, -1, z0), (x1, 0, z0), (x1, 0, z1), (x1, -1, z1)], "plaster")
 
 
 def wash_canopy(part, c):
@@ -542,8 +628,8 @@ def pieces(params):
     d = params["dims"]
     p = d["props"]
     out = [
-        ("hall-door-bay", lambda part: hall_door_bay(part, d["hall"])),
-        ("hall-wall-bay", lambda part: hall_wall_bay(part, d["hall"])),
+        ("hall-door-bay", lambda part: hall_door_bay(part, d["hall"], params["detail"]["doorPanes"])),
+        ("hall-wall-bay", lambda part: hall_wall_bay(part, d["hall"], params["detail"]["hallLights"])),
         ("hall-corner", lambda part: hall_corner(part, d["hall"])),
         ("hall-roof", lambda part: hall_roof(part, d["hall"])),
         ("office-bay", lambda part: office_bay(part, d["office"])),

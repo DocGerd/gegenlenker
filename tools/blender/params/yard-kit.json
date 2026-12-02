@@ -96,6 +96,17 @@
       "saltBin": { "length": 1.2, "depth": 0.8, "height": 0.8 }
     }
   },
+  "detail": {
+    "hallLights": {
+      "sill": 4.7,
+      "height": 1.1,
+      "width": 4.2,
+      "panes": 4,
+      "recess": 0.08,
+      "frame": 0.06
+    },
+    "doorPanes": { "section": 2, "count": 4, "gap": 0.2, "proud": 0.015 }
+  },
   "hues": {
     "glass": "#1f2a33",
     "frame": "#293133",
@@ -129,14 +140,30 @@
         "source": "corrugatedIron",
         "tint": "cladding",
         "span": [5, 7],
-        "contrast": 1
+        "contrast": 1,
+        "weather": {
+          "seed": 3,
+          "colour": "#4a443a",
+          "grime": 0.22,
+          "base": [1.2, 0.6],
+          "drip": [5.8, 2.4, 0.5],
+          "sills": []
+        }
       },
       "door": {
         "rect": [512, 0, 512, 512],
         "source": "corrugatedSteel",
         "tint": "door",
         "span": [4, 4.5],
-        "contrast": 1
+        "contrast": 1,
+        "weather": {
+          "seed": 5,
+          "colour": "#4a443a",
+          "grime": 0.16,
+          "base": [0.9, 0.55],
+          "drip": null,
+          "sills": []
+        }
       },
       "concrete": {
         "rect": [0, 512, 512, 512],
@@ -164,7 +191,15 @@
         "source": "concreteFloor",
         "tint": "plaster",
         "span": [3, 3.3],
-        "contrast": 0.3
+        "contrast": 0.3,
+        "weather": {
+          "seed": 9,
+          "colour": "#4d4a3f",
+          "grime": 0.16,
+          "base": null,
+          "drip": null,
+          "sills": [[0.66, 2.34, 0.9, 0.8, 0.6]]
+        }
       }
     },
     "swatches": {
