@@ -24,7 +24,7 @@ import gkwBodyUrl from './assets/man-tgm-18-290-gkw-body.glb?url';
 import gkwCabUrl from './assets/man-tgm-18-290-gkw-cab.glb?url';
 import mzgwBodyUrl from './assets/man-tgm-18-290-mzgw-body.glb?url';
 import mzgwCabUrl from './assets/man-tgm-18-290-mzgw-cab.glb?url';
-import { DARK_SLOT, SLOT_ATTRIBUTE } from './lamp-lens';
+import { DARK_SLOT, GLASS_SLOT, SLOT_ATTRIBUTE, withSlot } from './lamp-lens';
 import { AIDS_LAYER } from './seams';
 
 /*
@@ -148,6 +148,10 @@ function groupMeshes(meshes: readonly Mesh[], groups: readonly string[]): Map<st
     );
   }
   const byName = (name: string): Mesh | null => meshes.find((m) => m.name === name) ?? null;
+  for (const g of groups) {
+    const glass = byName(glassName(g));
+    if (glass !== null) withSlot(glass.geometry, GLASS_SLOT);
+  }
   return new Map(
     groups.map(
       (g) =>
