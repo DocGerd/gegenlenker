@@ -1,5 +1,9 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import type { EinweiserTrack, InputLog } from '../contracts/exercise';
+import { EXERCISE_IDS, ROLES, type EinweiserTrack, type InputLog } from '../contracts/exercise';
+import { LAYOUT_IDS } from '../contracts/layout';
+import { LIGHTING_MODES } from '../contracts/render';
+import { TRAILER_IDS, TRUCK_IDS } from '../contracts/vehicle';
 import {
   HITCH_TASKS,
   type ContactQuery,
@@ -16,6 +20,7 @@ import {
   parseInputLog,
   replaySnapshots,
   serializeInputLog,
+  type RunIds,
 } from './replay';
 import { createSimulation } from './simulation';
 
@@ -394,5 +399,102 @@ describe('replay', () => {
       parseInputLog(JSON.stringify({ ...valid, fingerprint: 'data-b' }), fingerprint),
     ).toBeNull();
     expect(parseInputLog(JSON.stringify(valid), fingerprint)).toBeNull();
+  });
+});
+
+describe('replay (property)', () => {
+  // JSON writes -0 as 0, so the log's own numbers are kept free of it
+  const finite = fc.double({ noNaN: true, noDefaultInfinity: true }).map((v) => v + 0);
+  const control: fc.Arbitrary<ControlVector> = fc.record(
+    {
+      steer: fc.double({ min: -1, max: 1, noNaN: true }),
+      lever: fc.double({ min: 0, max: 1, noNaN: true }),
+      brake: fc.boolean(),
+      gear: fc.constantFrom('P', 'R', 'N', 'D'),
+      uncouple: fc.constant(true as const),
+      task: fc.constantFrom(...HITCH_TASKS),
+    },
+    { requiredKeys: ['steer', 'lever', 'brake', 'gear'] },
+  );
+  const steps = (max: number) =>
+    fc
+      .uniqueArray(fc.integer({ min: 0, max }), { maxLength: 12 })
+      .map((s) => s.sort((a, b) => a - b));
+  const changes = steps(5000).chain((at) =>
+    fc.tuple(
+      ...at.map((step) => control.map((c) => ({ step, control: { ...c, steer: c.steer + 0 } }))),
+    ),
+  );
+  const sample = (step: number) =>
+    fc.record({ step: fc.constant(step), x: finite, y: finite, heading: finite, pitch: finite });
+  const track: fc.Arbitrary<EinweiserTrack> = fc.record({
+    mode: fc.constantFrom('tail', 'steering'),
+    samples: steps(5000)
+      .filter((at) => at.length > 0)
+      .chain((at) => fc.tuple(...at.map(sample))),
+    signs: steps(5000).chain((at) =>
+      fc.tuple(
+        ...at.map((step) => fc.record({ step: fc.constant(step), sign: fc.constant(null) })),
+      ),
+    ),
+  });
+  const log: fc.Arbitrary<InputLog> = fc
+    .record({
+      layoutId: fc.constantFrom(...LAYOUT_IDS),
+      exerciseId: fc.constantFrom(null, ...EXERCISE_IDS),
+      truckId: fc.constantFrom(...TRUCK_IDS),
+      trailerId: fc.constantFrom(null, ...TRAILER_IDS),
+      lighting: fc.constantFrom(...LIGHTING_MODES),
+      mirrorsOnly: fc.boolean(),
+      steps: fc.integer({ min: 0, max: MAX_REPLAY_STEPS }),
+      changes,
+      einweiser: track,
+      role: fc.constantFrom(...ROLES),
+    })
+    .map(({ einweiser, role, ...rest }) => ({
+      version: 5 as const,
+      role,
+      ...(role === 'einweiser' ? { einweiser } : {}),
+      ...rest,
+    }));
+  const fingerprint = (r: RunIds): string =>
+    [r.layoutId, r.exerciseId, r.truckId, r.trailerId, r.role].join('/');
+
+  it('a serialised input log parses back to itself, and only for its own fingerprint', () => {
+    fc.assert(
+      fc.property(log, (l) => {
+        const raw = serializeInputLog(l, fingerprint);
+        expect(parseInputLog(raw, fingerprint)).toEqual(l);
+        expect(parseInputLog(raw, () => 'other data')).toBeNull();
+      }),
+      { numRuns: 200 },
+    );
+  });
+
+  it('any recorded control sequence replays to the live snapshots, and seeking agrees', () => {
+    const seek = fc.integer({ min: -2, max: 130 });
+    fc.assert(
+      fc.property(
+        fc.array(control, { minLength: 1, maxLength: 120 }),
+        fc.array(seek, { maxLength: 6 }),
+        (controls, seeks) => {
+          const sim = createSimulation(params, start, contacts);
+          const recorder = createInputRecorder();
+          const live = controls.map((c) => {
+            recorder.record(sim.snapshot().step, c);
+            return sim.step(c);
+          });
+          const recordedLog = recorder.finish(recorded, sim.snapshot().step);
+          const makeSim = () => createSimulation(params, start, contacts);
+          expect(replaySnapshots(recordedLog, makeSim())).toEqual(live);
+          const cursor = createReplayCursor(recordedLog, makeSim, () => () => undefined);
+          for (const s of seeks) {
+            const target = Math.min(Math.max(s, 0), live.length);
+            expect(cursor.seek(s)).toEqual(target === 0 ? makeSim().snapshot() : live[target - 1]);
+          }
+        },
+      ),
+      { numRuns: 25 },
+    );
   });
 });

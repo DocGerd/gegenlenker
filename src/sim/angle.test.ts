@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
 import { wrapAngle } from './angle';
 
 const f64 = new Float64Array(1);
@@ -28,5 +29,24 @@ describe('wrapAngle', () => {
         }
       }
     }
+  });
+});
+
+describe('wrapAngle (property)', () => {
+  const angle = fc.double({ min: -1e4, max: 1e4, noNaN: true });
+
+  it('lands in (−π, π], is idempotent and is congruent to its input mod 2π', () => {
+    fc.assert(
+      fc.property(angle, (a) => {
+        const r = wrapAngle(a);
+        expect(r).toBeGreaterThan(-Math.PI);
+        expect(r).toBeLessThanOrEqual(Math.PI);
+        expect(wrapAngle(r)).toBe(r);
+        // compare on the unit circle: immune to the 2π seam
+        expect(Math.sin(r)).toBeCloseTo(Math.sin(a), 6);
+        expect(Math.cos(r)).toBeCloseTo(Math.cos(a), 6);
+      }),
+      { numRuns: 500 },
+    );
   });
 });
