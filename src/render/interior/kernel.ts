@@ -1,6 +1,6 @@
 import type { TruckSpec } from '../../contracts/vehicle';
 import { truckAnchors } from '../../vehicles/anchors';
-import { CAB_HEIGHT, cabShellParams, FRAME_TOP, round } from '../cab-dims';
+import { CAB_HEIGHT, cabShellParams, FRAME_TOP, metres, round } from '../cab-dims';
 import type { RealismHueKey } from '../realism-hues';
 import type { InteriorSurface } from './interior-style';
 
@@ -326,6 +326,8 @@ export function anchorsOf(spec: TruckSpec) {
     sideRear: frontX - cab.cab.sideGlassSetback - cab.cab.sideGlassLength,
     inner: half - DOOR_THICKNESS,
     sill,
+    sideSill: cab.cab.sideSill,
+    armrestUnderSill: metres(spec.cab.armrestUnderSill),
     glassTop: sill + cab.cab.glassHeight,
     rear: frontX - cab.cabLength,
   };

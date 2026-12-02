@@ -24,6 +24,14 @@ const inBumper = "in the bumper, chosen inside UN R48 6.2.4.2's 1,200 mm; no sou
 const onFloor =
   "on the floor's rear face, chosen inside UN R48 6.4.4.2's 1,200 mm; no source found";
 
+const sillRear =
+  '0.35 m under the seated eye at the B-pillar, as on the MAN cabs; no measured source';
+const sillFall =
+  'falls about 10° towards the front over the pane on a near side-on photo (https://commons.wikimedia.org/wiki/File:Mercedes-Benz_Arocs_Hough_Green_Garage_(2).jpg); medium confidence';
+const mirrorDip =
+  'dip at the mirror base on a photo (https://commons.wikimedia.org/wiki/File:Mercedes-Benz_Arocs_1835_der_TBK_(2022).jpg), sized by eye; no measured source';
+const armrest = 'as on the MAN cabs (MAN TG interior photo); unverified for the Arocs';
+
 export const arocs1835Ak: TruckSpec = {
   id: 'arocs-1835-ak',
   name: 'Mercedes-Benz Arocs 1835 AK',
@@ -71,6 +79,13 @@ export const arocs1835Ak: TruckSpec = {
     glassHeight: estimate(756, typical),
     sideGlassSetback: estimate(176, typical),
     sideGlassLength: estimate(1231, doorGlassRear),
+    sideSill: {
+      rear: estimate(1000, sillRear),
+      front: estimate(783, sillFall),
+      dip: estimate(60, mirrorDip),
+      dipLength: estimate(250, mirrorDip),
+    },
+    armrestUnderSill: estimate(80, armrest),
     grilleWidth: estimate(1250, typical),
     grilleSill: estimate(144, typical),
     grilleHeight: estimate(540, typical),

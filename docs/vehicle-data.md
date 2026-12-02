@@ -51,6 +51,11 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | MAN LE 18.280 | cab.glassHeight | 756 mm | typical for the vehicle class, no source found |
 | MAN LE 18.280 | cab.sideGlassSetback | 176 mm | typical for the vehicle class, no source found |
 | MAN LE 18.280 | cab.sideGlassLength | 924 mm | rear edge 1.10 m behind the cab front, scaled from a side-view drawing of the LE compact cab (https://getoutlines.com/blueprints/car/man/man-le-4x2-8ton.gif) at its 1536 mm length (https://man.lauerbach.de/wiki/view.do?page=Geschichte); the front axle in the drawing is 0.1 m behind the glass, so measured from the axle it would be 1.22 m; front edge at the A-pillar setback; no manufacturer source found |
+| MAN LE 18.280 | cab.sideSill.rear | 900 mm | level lower edge on photos of the LE (https://commons.wikimedia.org/wiki/File:Arcobr%C3%A4u_Bierlaster_-_MAN_LE_18.280.jpg) and the TGM (https://commons.wikimedia.org/wiki/File:THW_Sinsheim_-_MAN_TGM_18-290_-_THW_90256_-_2018-07-29_14-59-25.jpg), at the windscreen sill; no measured source |
+| MAN LE 18.280 | cab.sideSill.front | 900 mm | level lower edge on photos of the LE (https://commons.wikimedia.org/wiki/File:Arcobr%C3%A4u_Bierlaster_-_MAN_LE_18.280.jpg) and the TGM (https://commons.wikimedia.org/wiki/File:THW_Sinsheim_-_MAN_TGM_18-290_-_THW_90256_-_2018-07-29_14-59-25.jpg), at the windscreen sill; no measured source |
+| MAN LE 18.280 | cab.sideSill.dip | 100 mm | step down at the front by the mirror on the same photos, sized by eye; no measured source |
+| MAN LE 18.280 | cab.sideSill.dipLength | 300 mm | step down at the front by the mirror on the same photos, sized by eye; no measured source |
+| MAN LE 18.280 | cab.armrestUnderSill | 80 mm | door card 0.15 m or less over the armrest on a MAN TG interior photo (https://commons.wikimedia.org/wiki/File:MAN_interior454.jpg); unmeasured |
 | MAN LE 18.280 | cab.grilleWidth | 1245 mm | typical for the vehicle class, no source found |
 | MAN LE 18.280 | cab.grilleSill | 144 mm | typical for the vehicle class, no source found |
 | MAN LE 18.280 | cab.grilleHeight | 540 mm | typical for the vehicle class, no source found |
@@ -93,6 +98,11 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | Mercedes-Benz Arocs 1835 AK | cab.glassHeight | 756 mm | typical for the vehicle class, no source found |
 | Mercedes-Benz Arocs 1835 AK | cab.sideGlassSetback | 176 mm | typical for the vehicle class, no source found |
 | Mercedes-Benz Arocs 1835 AK | cab.sideGlassLength | 1231 mm | rear edge 43 mm ahead of the front axle centre, scaled from a side-view drawing of the Actros cab (https://getoutlines.com/blueprints/20263/mercedes-benz-actros-4x2-stream-space-semi-trailer-tractor-heavy-truck-blueprints; 1.36 m behind its bumper), as on a photo of an 8x4 Arocs (https://commons.wikimedia.org/wiki/File:Mercedes-Benz_Arocs_Hough_Green_Garage_(2).jpg); front edge at the A-pillar setback, about 0.25 m ahead of the real quarter glass; no manufacturer source found |
+| Mercedes-Benz Arocs 1835 AK | cab.sideSill.rear | 1000 mm | 0.35 m under the seated eye at the B-pillar, as on the MAN cabs; no measured source |
+| Mercedes-Benz Arocs 1835 AK | cab.sideSill.front | 783 mm | falls about 10° towards the front over the pane on a near side-on photo (https://commons.wikimedia.org/wiki/File:Mercedes-Benz_Arocs_Hough_Green_Garage_(2).jpg); medium confidence |
+| Mercedes-Benz Arocs 1835 AK | cab.sideSill.dip | 60 mm | dip at the mirror base on a photo (https://commons.wikimedia.org/wiki/File:Mercedes-Benz_Arocs_1835_der_TBK_(2022).jpg), sized by eye; no measured source |
+| Mercedes-Benz Arocs 1835 AK | cab.sideSill.dipLength | 250 mm | dip at the mirror base on a photo (https://commons.wikimedia.org/wiki/File:Mercedes-Benz_Arocs_1835_der_TBK_(2022).jpg), sized by eye; no measured source |
+| Mercedes-Benz Arocs 1835 AK | cab.armrestUnderSill | 80 mm | as on the MAN cabs (MAN TG interior photo); unverified for the Arocs |
 | Mercedes-Benz Arocs 1835 AK | cab.grilleWidth | 1250 mm | typical for the vehicle class, no source found |
 | Mercedes-Benz Arocs 1835 AK | cab.grilleSill | 144 mm | typical for the vehicle class, no source found |
 | Mercedes-Benz Arocs 1835 AK | cab.grilleHeight | 540 mm | typical for the vehicle class, no source found |
@@ -141,6 +151,11 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | MAN TGM 18.290 4x4 GKW | cab.glassHeight | 756 mm | typical for the vehicle class, no source found |
 | MAN TGM 18.290 4x4 GKW | cab.sideGlassSetback | 176 mm | typical for the vehicle class, no source found |
 | MAN TGM 18.290 4x4 GKW | cab.sideGlassLength | 924 mm | the render model's crew cab, as on the MAN LE 18.280, scaled to the 2.5 m cab width; no source found |
+| MAN TGM 18.290 4x4 GKW | cab.sideSill.rear | 900 mm | level lower edge on photos of the LE (https://commons.wikimedia.org/wiki/File:Arcobr%C3%A4u_Bierlaster_-_MAN_LE_18.280.jpg) and the TGM (https://commons.wikimedia.org/wiki/File:THW_Sinsheim_-_MAN_TGM_18-290_-_THW_90256_-_2018-07-29_14-59-25.jpg), at the windscreen sill; no measured source |
+| MAN TGM 18.290 4x4 GKW | cab.sideSill.front | 900 mm | level lower edge on photos of the LE (https://commons.wikimedia.org/wiki/File:Arcobr%C3%A4u_Bierlaster_-_MAN_LE_18.280.jpg) and the TGM (https://commons.wikimedia.org/wiki/File:THW_Sinsheim_-_MAN_TGM_18-290_-_THW_90256_-_2018-07-29_14-59-25.jpg), at the windscreen sill; no measured source |
+| MAN TGM 18.290 4x4 GKW | cab.sideSill.dip | 100 mm | step down at the front by the mirror on the same photos, sized by eye; no measured source |
+| MAN TGM 18.290 4x4 GKW | cab.sideSill.dipLength | 300 mm | step down at the front by the mirror on the same photos, sized by eye; no measured source |
+| MAN TGM 18.290 4x4 GKW | cab.armrestUnderSill | 80 mm | door card 0.15 m or less over the armrest on a MAN TG interior photo (https://commons.wikimedia.org/wiki/File:MAN_interior454.jpg); unmeasured |
 | MAN TGM 18.290 4x4 GKW | cab.grilleWidth | 1250 mm | typical for the vehicle class, no source found |
 | MAN TGM 18.290 4x4 GKW | cab.grilleSill | 144 mm | typical for the vehicle class, no source found |
 | MAN TGM 18.290 4x4 GKW | cab.grilleHeight | 540 mm | typical for the vehicle class, no source found |
@@ -186,6 +201,11 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | MAN TGM 18.290 4x4 MzGW | cab.glassHeight | 756 mm | typical for the vehicle class, no source found |
 | MAN TGM 18.290 4x4 MzGW | cab.sideGlassSetback | 176 mm | typical for the vehicle class, no source found |
 | MAN TGM 18.290 4x4 MzGW | cab.sideGlassLength | 924 mm | the render model's crew cab, as on the MAN LE 18.280, scaled to the 2.5 m cab width; no source found |
+| MAN TGM 18.290 4x4 MzGW | cab.sideSill.rear | 900 mm | level lower edge on photos of the LE (https://commons.wikimedia.org/wiki/File:Arcobr%C3%A4u_Bierlaster_-_MAN_LE_18.280.jpg) and the TGM (https://commons.wikimedia.org/wiki/File:THW_Sinsheim_-_MAN_TGM_18-290_-_THW_90256_-_2018-07-29_14-59-25.jpg), at the windscreen sill; no measured source |
+| MAN TGM 18.290 4x4 MzGW | cab.sideSill.front | 900 mm | level lower edge on photos of the LE (https://commons.wikimedia.org/wiki/File:Arcobr%C3%A4u_Bierlaster_-_MAN_LE_18.280.jpg) and the TGM (https://commons.wikimedia.org/wiki/File:THW_Sinsheim_-_MAN_TGM_18-290_-_THW_90256_-_2018-07-29_14-59-25.jpg), at the windscreen sill; no measured source |
+| MAN TGM 18.290 4x4 MzGW | cab.sideSill.dip | 100 mm | step down at the front by the mirror on the same photos, sized by eye; no measured source |
+| MAN TGM 18.290 4x4 MzGW | cab.sideSill.dipLength | 300 mm | step down at the front by the mirror on the same photos, sized by eye; no measured source |
+| MAN TGM 18.290 4x4 MzGW | cab.armrestUnderSill | 80 mm | door card 0.15 m or less over the armrest on a MAN TG interior photo (https://commons.wikimedia.org/wiki/File:MAN_interior454.jpg); unmeasured |
 | MAN TGM 18.290 4x4 MzGW | cab.grilleWidth | 1250 mm | typical for the vehicle class, no source found |
 | MAN TGM 18.290 4x4 MzGW | cab.grilleSill | 144 mm | typical for the vehicle class, no source found |
 | MAN TGM 18.290 4x4 MzGW | cab.grilleHeight | 540 mm | typical for the vehicle class, no source found |

@@ -30,6 +30,7 @@ import {
 } from '../contracts/render';
 import type { TruckSpec } from '../contracts/vehicle';
 import { truckAnchors } from '../vehicles/anchors';
+import { cabGlass, sillAt } from '../vehicles/cab';
 import { truckById, trucks } from '../vehicles/registry';
 import { cabSight } from './cab-sight';
 import { cabShellParams, FRAME_TOP } from './cab-dims';
@@ -81,6 +82,8 @@ import {
 import { bandTopNdc, computeViewports, MIN_MIRROR_HEIGHT, type Insets } from './viewports';
 
 const truck = truckById('man-le-18-280');
+/** Where every shot poses the truck. */
+const SHOT_AT = { x: 12, y: -7 } as const;
 const palette = Object.fromEntries(Object.keys(KEYS).map((k) => [k, 0x808080])) as ScenePalette;
 
 type Shot<I extends CockpitInterior = FlatInterior> = {
@@ -134,7 +137,7 @@ function shootWith<I extends CockpitInterior>(
     { mode: 'drive', legend, insets, extra: { front: true, wide: true, close: true } },
   );
   if (cockpit === null || mirrorLeft === null || mirrorRight === null) throw new Error('no views');
-  const pose = { x: 12, y: -7, heading };
+  const pose = { ...SHOT_AT, heading };
   const scene = new Group();
   scene.matrixWorldAutoUpdate = false;
   const truckObject = new Group();
@@ -373,6 +376,52 @@ function crossingAlong(camera: PerspectiveCamera, meshes: readonly Mesh[]) {
     );
 }
 
+/**
+ * Whether the ray through NDC (x, y) of a shot at `heading` leaves the cab through a side window,
+ * over the door top: there the HUD band meets the outside, as it does on the real cab (#754).
+ */
+function throughSideGlass(
+  camera: PerspectiveCamera,
+  spec: TruckSpec,
+  heading: number,
+  x: number,
+  y: number,
+): boolean {
+  ndcRay.setFromCamera(ndc.set(x, y), camera);
+  const { origin, direction } = ndcRay.ray;
+  const [c, s] = [Math.cos(heading), Math.sin(heading)];
+  const body = (v: Vector3, from: { x: number; y: number }): [number, number, number] => {
+    const [wx, wy] = [v.x - from.x, -v.z - from.y];
+    return [c * wx + s * wy, -s * wx + c * wy, v.y];
+  };
+  const o = body(origin, SHOT_AT);
+  const d = body(direction, { x: 0, y: 0 });
+  const g = cabGlass(spec);
+  for (const side of [1, -1]) {
+    if (side * d[1] <= 0) continue;
+    const t = (side * g.half - o[1]) / d[1];
+    const [px, pz] = [o[0] + t * d[0], o[2] + t * d[2]];
+    if (px < g.sideRear || px > g.sideFront) continue;
+    if (pz >= sillAt(g.sideSill, px) && pz <= g.top) return true;
+  }
+  return false;
+}
+
+/**
+ * Whether the cab closes the HUD band's top at NDC (x, y): a dash part, an A-pillar standing on it,
+ * or the outside seen through a side window over the door top.
+ */
+const closesBand = (
+  names: readonly string[],
+  dash: readonly string[],
+  camera: PerspectiveCamera,
+  spec: TruckSpec,
+  x: number,
+  y: number,
+): boolean =>
+  names.some((name) => dash.includes(name) || name === 'pillars') ||
+  throughSideGlass(camera, spec, 0.7, x, y);
+
 const rectToNdc = (cockpit: Rect, rect: Rect, u: number, v: number): [number, number] => [
   (2 * (rect.x + u * rect.width - cockpit.x)) / cockpit.width - 1,
   1 - (2 * (rect.y + v * rect.height - cockpit.y)) / cockpit.height,
@@ -605,7 +654,7 @@ describe.each(CASES)(
         },
       );
 
-      it('has a dash above the HUD band at every x, so the opaque band never meets open cab', () => {
+      it('has a dash above the HUD band at every x but the A-pillars and side windows, so the opaque band never meets open cab', () => {
         const y = bandTopNdc() + 0.02;
         for (const [w, h] of windows) {
           const { camera, interior } = shootRoute(w, h);
@@ -613,7 +662,7 @@ describe.each(CASES)(
           for (let x = -1; x <= 1; x += 0.125) {
             const names = at(x, y);
             expect(
-              names.some((name) => dash.includes(name)),
+              closesBand(names, dash, camera, spec, x, y),
               `${w}x${h} x=${x}: ${names.join(', ') || 'no hit'}`,
             ).toBe(true);
           }
@@ -1120,7 +1169,7 @@ describe.each(trucks)('glb interior of $id with the head turned', (spec) => {
     for (const [name, matrix] of rest) expect(now.get(name), name).toEqual(matrix);
   });
 
-  it('keeps a dash above the HUD band at every x over the whole pitch range', () => {
+  it('keeps a dash above the HUD band at every x but the A-pillars and side windows over the whole pitch range', () => {
     const y = bandTopNdc() + 0.02;
     const { pitchUp, pitchDown } = HEAD_LIMITS;
     for (const pitch of [-pitchDown, -pitchDown / 2, 0, pitchUp / 2, pitchUp]) {
@@ -1129,7 +1178,10 @@ describe.each(trucks)('glb interior of $id with the head turned', (spec) => {
         const parts = drawn(interior);
         for (let x = -1; x <= 1; x += 0.125) {
           const names = hits(camera, parts, x, y);
-          expect(names, `pitch ${pitch} ${w}x${h} x=${x}`).toContain('interior');
+          expect(
+            closesBand(names, ['interior'], camera, spec, x, y),
+            `pitch ${pitch} ${w}x${h} x=${x}: ${names.join(', ') || 'no hit'}`,
+          ).toBe(true);
         }
       }
     }
@@ -1141,7 +1193,7 @@ describe.each(trucks)('glb interior of $id with the head turned', (spec) => {
       const { camera, interior } = shootGlb(w, h, { yaw: 0, pitch });
       const parts = drawn(interior);
       for (let x = -1; x <= 1; x += 0.125) {
-        if (!hits(camera, parts, x, y).includes('interior')) return false;
+        if (!closesBand(hits(camera, parts, x, y), ['interior'], camera, spec, x, y)) return false;
       }
       return true;
     };

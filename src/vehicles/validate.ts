@@ -40,6 +40,15 @@ export function validateTruck(t: TruckSpec): string[] {
   if (!(t.eye.behindBumper.value < t.frontOverhang.value + t.wheelbase.value)) {
     problems.push(`${t.id}: eye must lie ahead of the rear axle`);
   }
+  const { sideSill, sideGlassLength } = t.cab;
+  if (
+    !(sideSill.dip.value >= 0 && sideSill.dip.value < sideSill.dipLength.value) ||
+    !(sideSill.dipLength.value < sideGlassLength.value)
+  ) {
+    problems.push(
+      `${t.id}: the side sill's step must fit its dipped section, inside the side glass`,
+    );
+  }
   if (!(t.mirror.lateral.value >= t.width.value / 2)) {
     problems.push(`${t.id}: mirror pivot must lie outside the body`);
   }

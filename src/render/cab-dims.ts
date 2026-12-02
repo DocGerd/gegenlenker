@@ -1,6 +1,6 @@
 import type { TruckSpec } from '../contracts/vehicle';
 import { truckAnchors } from '../vehicles/anchors';
-import { metres, round } from '../vehicles/cab';
+import { cabGlass, metres, round } from '../vehicles/cab';
 import { REALISM_HUES } from './realism-hues';
 import { type TruckLook, TRUCK_LOOKS } from './livery';
 
@@ -25,7 +25,7 @@ export function cabShellParams(spec: TruckSpec, look: TruckLook = TRUCK_LOOKS[sp
   const anchors = truckAnchors(spec);
   return {
     id: spec.id,
-    schema: 3,
+    schema: 4,
     style: look.cab.style,
     width: metres(spec.width),
     frontX: round(anchors.frontX),
@@ -44,6 +44,8 @@ export function cabShellParams(spec: TruckSpec, look: TruckLook = TRUCK_LOOKS[sp
       glassHeight: metres(cab.glassHeight),
       sideGlassSetback: metres(cab.sideGlassSetback),
       sideGlassLength: metres(cab.sideGlassLength),
+      /** The front side pane's lower edge, `[x, z]` points in the body frame. */
+      sideSill: cabGlass(spec).sideSill,
       grilleWidth: metres(cab.grilleWidth),
       grilleSill: metres(cab.grilleSill),
       grilleHeight: metres(cab.grilleHeight),

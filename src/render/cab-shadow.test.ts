@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { type BufferGeometry, type Mesh, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { TruckSpec } from '../contracts/vehicle';
+import { sillAt } from '../vehicles/cab';
 import { trucks } from '../vehicles/registry';
 import { type CabOpenings, cabOpenings, cabShadowCaster, CORNER, ROOF } from './cab-shadow';
 import { cabShellParams, RELIEF } from './cab-dims';
@@ -65,7 +66,8 @@ function leavesThroughGlass(
     const towards = (wall - from.z) / sun.z;
     if (Math.abs(sun.z) < 1e-6 || towards <= 0) continue;
     const p = at(towards);
-    if (within(open.sideZ, p.y) && open.sides.some((span) => within(span, p.x))) return true;
+    const pane = open.sides.find(({ x }) => within(x, p.x));
+    if (pane !== undefined && within([sillAt(pane.sill, p.x), open.sideTop], p.y)) return true;
   }
   return false;
 }
@@ -225,15 +227,17 @@ describe.each(trucks)('the cab shadow caster of $id', (spec) => {
     const glass = vertices('cab-glass');
     const front = glass.filter((v) => v.x > p.frontX);
     expect(Math.max(...front.map((v) => -v.z))).toBeCloseTo(open.windscreen.y[1], 3);
-    expect(Math.min(...front.map((v) => v.y))).toBeCloseTo(open.sideZ[0], 3);
-    expect(Math.max(...front.map((v) => v.y))).toBeCloseTo(open.sideZ[1], 3);
-    const edges = [
-      ...new Set(glass.filter((v) => Math.abs(v.z) > p.width / 2).map((v) => v.x.toFixed(3))),
-    ]
-      .map(Number)
-      .sort((a, b) => a - b);
-    expect(edges).toHaveLength(open.sides.length * 2);
-    open.sides.flat().forEach((x, i) => expect(edges[i]).toBeCloseTo(x, 3));
+    expect(Math.min(...front.map((v) => v.y))).toBeCloseTo(open.windscreen.z[0], 3);
+    expect(Math.max(...front.map((v) => v.y))).toBeCloseTo(open.windscreen.z[1], 3);
+    // the side panes' corners: along each lower edge, and under the top
+    const key = (x: number, z: number): string => `${x.toFixed(3)} ${z.toFixed(3)}`;
+    const corners = new Set(
+      glass.filter((v) => Math.abs(v.z) > p.width / 2).map((v) => key(v.x, v.y)),
+    );
+    const expected = new Set(
+      open.sides.flatMap(({ sill }) => sill.flatMap(([x, z]) => [key(x, z), key(x, open.sideTop)])),
+    );
+    expect([...corners].sort()).toEqual([...expected].sort());
     // the roof's front edge recedes by ROOF and drops to the wall top
     const skin = vertices('cab');
     expect(skin.some((v) => near(v.x, p.frontX - ROOF) && near(v.y, p.cabHeight))).toBe(true);

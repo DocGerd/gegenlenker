@@ -1,5 +1,6 @@
 import { BoxGeometry, type BufferGeometry } from 'three';
 import type { TruckSpec } from '../contracts/vehicle';
+import { type SillPoint, sillAt } from '../vehicles/cab';
 import { cabShellParams } from './cab-dims';
 import { box, merge } from './vehicle-geometry';
 
@@ -23,9 +24,9 @@ type Range = readonly [number, number];
 /** The openings in the cab's walls, in the body frame (x forward, y left, z up). */
 export type CabOpenings = {
   readonly windscreen: { readonly y: Range; readonly z: Range };
-  /** Side glass spans along x, shared by both sides. */
-  readonly sides: readonly Range[];
-  readonly sideZ: Range;
+  /** The side panes, shared by both sides: each its span along x and its lower edge, up to `sideTop`. */
+  readonly sides: readonly { readonly x: Range; readonly sill: readonly SillPoint[] }[];
+  readonly sideTop: number;
 };
 
 export function cabOpenings(spec: TruckSpec): CabOpenings {
@@ -35,28 +36,54 @@ export function cabOpenings(spec: TruckSpec): CabOpenings {
   const z: Range = [sill, sill + cab.glassHeight];
   const windscreenHalf = p.width / 2 - cab.windscreenInset;
   const front = p.frontX - cab.sideGlassSetback;
-  const sides: Range[] = [[front - cab.sideGlassLength, front]];
+  const sides = [{ x: [front - cab.sideGlassLength, front] as Range, sill: cab.sideSill }];
   if (p.style === 'crew') {
-    // cab_shell.py CREW_GLASS: the pillar gap and length of the second side window
+    // cab_shell.py CREW_GLASS: the pillar gap and length of the second side window, level with the first's rear
     const [gap, length] = [0.74, 0.82];
     const near = front - cab.sideGlassLength - gap;
-    sides.unshift([near - length, near]);
+    const level = sillAt(cab.sideSill, near);
+    sides.unshift({
+      x: [near - length, near],
+      sill: [
+        [near - length, level],
+        [near, level],
+      ],
+    });
   }
-  return { windscreen: { y: [-windscreenHalf, windscreenHalf], z }, sides, sideZ: z };
+  return { windscreen: { y: [-windscreenHalf, windscreenHalf], z }, sides, sideTop: z[1] };
 }
 
 /** The front vertical edges are chamfered by this much (cab_shell.py CORNER). */
 export const CORNER = 0.12;
 
+/** The wall under a stretch of side glass from `xa` to `xb`, its top along the glass's lower edge from `za` to `zb`. */
+function underSill(
+  xa: number,
+  xb: number,
+  za: number,
+  zb: number,
+  y: Range,
+  z0: number,
+): BufferGeometry {
+  const slab = box([xa, xb], y, [z0, Math.max(za, zb)]);
+  const position = slab.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    if (position.getY(i) > z0) {
+      position.setY(i, za + ((zb - za) * (position.getX(i) - xa)) / (xb - xa));
+    }
+  }
+  return slab;
+}
+
 /** The hollow cab, Three space, in the truck's frame; every slab stays inside the skin. */
 export function cabShadowCaster(spec: TruckSpec): BufferGeometry {
   const p = cabShellParams(spec);
-  const { windscreen, sides, sideZ } = cabOpenings(spec);
+  const { windscreen, sides, sideTop: top } = cabOpenings(spec);
   const hw = p.width / 2;
   const rear = p.frontX - p.cabLength;
   const front = p.frontX;
   const [z0, z2] = [p.frameTop, p.cabHeight];
-  const [sill, top] = sideZ;
+  const [sill] = windscreen.z;
   const z1 = z2 - ROOF;
   /** Where the chamfer starts on the walls, and on the roof, whose front edge recedes by ROOF. */
   const wallEnd = front - CORNER;
@@ -88,17 +115,17 @@ export function cabShadowCaster(spec: TruckSpec): BufferGeometry {
     box([front - SLAB, front], [windscreen.y[1], flat], [sill, top]),
   ];
   const side = (y: Range): void => {
-    parts.push(
-      box([rear, wallEnd], y, [z0, sill]),
-      box([rear, roofEnd], y, [top, z2]),
-      box([roofEnd, wallEnd], y, [top, z1]),
-    );
+    parts.push(box([rear, roofEnd], y, [top, z2]), box([roofEnd, wallEnd], y, [top, z1]));
     let from = rear;
-    for (const [x0, x1] of sides) {
-      parts.push(box([from, x0], y, [sill, top]));
-      from = x1;
+    for (const pane of sides) {
+      parts.push(box([from, pane.x[0]], y, [z0, top]));
+      pane.sill.slice(1).forEach(([xb, zb], i) => {
+        const [xa, za] = pane.sill[i] ?? [xb, zb];
+        parts.push(underSill(xa, xb, za, zb, y, z0));
+      });
+      from = pane.x[1];
     }
-    parts.push(box([from, wallEnd], y, [sill, top]));
+    parts.push(box([from, wallEnd], y, [z0, top]));
   };
   side([hw - SLAB, hw]);
   side([-hw, -hw + SLAB]);

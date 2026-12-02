@@ -1,6 +1,7 @@
 import { MathUtils } from 'three';
 import { describe, expect, it } from 'vitest';
 import { truckAnchors } from '../vehicles/anchors';
+import { cabGlass, sillAt } from '../vehicles/cab';
 import { trucks } from '../vehicles/registry';
 import { cabShellParams, CAB_HEIGHT, FRAME_TOP } from './cab-dims';
 import { COCKPIT_FOV, COCKPIT_PITCH } from './cockpit-camera';
@@ -8,6 +9,7 @@ import { CLEAR_CONE_DEG } from './cockpit-interior';
 import {
   CLEAR_CONE_HALF_DEG,
   DOOR_THICKNESS,
+  DOOR_TOP_OVER_SILL,
   interiorShellParams,
   type Solid,
   type Vec3,
@@ -194,6 +196,26 @@ describe.each(trucks)('interior of $id', (spec) => {
       );
       expect(dot(normals[i] as Vec3, sub(v, tubeCentre)), `vertex ${String(i)}`).toBeGreaterThan(0);
     });
+  });
+
+  it('runs the door tops along the side glass, at most DOOR_TOP_OVER_SILL over its lower edge', () => {
+    const { sideRear, sideSill } = cabGlass(spec);
+    const a = anchorsOf(spec);
+    const over = (x: number, z: number): number => z - sillAt(sideSill, x);
+    // the doors outboard of the door cards, under the window frame's rail
+    const door = vertices(params.meshes.interior).filter(
+      ([x, y, z]) =>
+        Math.abs(y) > a.inner + 1e-6 && x >= sideRear && x <= a.glass && z < a.glassTop - 0.1,
+    );
+    expect(door.length).toBeGreaterThan(0);
+    for (const [x, , z] of door) {
+      // the B-pillar's seal rests level on the door's rear end, over a falling sill
+      expect(over(x, z), `x=${x}`).toBeLessThanOrEqual(DOOR_TOP_OVER_SILL + 0.005);
+    }
+    for (const [x] of sideSill) {
+      const top = door.filter(([u]) => Math.abs(u - x) < 1e-5).map(([u, , z]) => over(u, z));
+      expect(Math.max(...top), `x=${x}`).toBeCloseTo(DOOR_TOP_OVER_SILL, 5);
+    }
   });
 
   it('puts the door tops against the cab sides', () => {
