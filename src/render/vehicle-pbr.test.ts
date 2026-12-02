@@ -151,16 +151,25 @@ describe('glass role', () => {
       .reduce((sum, m) => sum + glassVertices(m), 0);
 
   it('is selected by the glass slot, never by the vertex colour', () => {
-    const found: Node[] = [];
-    const walk = (node: Node): void => {
-      found.push(node);
-      for (const child of node.getChildren()) walk(child);
+    const graph = (root: Node | null): Node[] => {
+      const found: Node[] = [];
+      const walk = (node: Node): void => {
+        found.push(node);
+        for (const child of node.getChildren()) walk(child);
+      };
+      if (root !== null) walk(root);
+      return found;
     };
-    walk(new VehicleNodeMaterial(new Texture()).glass);
+    const material = new VehicleNodeMaterial(new Texture());
+    const glass = graph(material.glass);
     expect(
-      found.some((n) => n instanceof AttributeNode && Object.values(n).includes(SLOT_ATTRIBUTE)),
+      glass.some((n) => n instanceof AttributeNode && Object.values(n).includes(SLOT_ATTRIBUTE)),
     ).toBe(true);
-    expect(found.some((n) => n instanceof VertexColorNode)).toBe(false);
+    expect(glass.some((n) => n instanceof VertexColorNode)).toBe(false);
+    const { colorNode, roughnessNode, metalnessNode, specularShare } = material;
+    for (const role of [colorNode, roughnessNode, metalnessNode, specularShare]) {
+      expect(graph(role)).toContain(material.glass);
+    }
   });
 
   it('marks every glb window and no other glb mesh', async () => {
@@ -189,6 +198,22 @@ describe('glass role', () => {
       expect(cabFront).toHaveLength(1);
       const front = cabFront.reduce((sum, m) => sum + glassVertices(m), 0);
       expect(front).toBeGreaterThan(0);
+      // the cab front's windows are its only anthracite parts
+      const anthracite = new Color(REALISM_HUES.anthracite);
+      for (const { geometry } of cabFront) {
+        const [colors, slots] = [
+          geometry.getAttribute('color'),
+          geometry.getAttribute(SLOT_ATTRIBUTE),
+        ];
+        let mismatched = 0;
+        for (let i = 0; i < colors.count; i++) {
+          const c = new Color(colors.getX(i), colors.getY(i), colors.getZ(i));
+          const onWindow =
+            Math.hypot(c.r - anthracite.r, c.g - anthracite.g, c.b - anthracite.b) < 1e-3;
+          if (onWindow !== (slots.getX(i) === GLASS_SLOT)) mismatched++;
+        }
+        expect(mismatched).toBe(0);
+      }
       expect(reflectiveGlass(bare.object)).toBe(front);
       bare.dispose();
 
