@@ -23,16 +23,21 @@ aluminium ramps folded upright behind it, perforated treads forward and solid ba
 plates; THW-blue side members, crossmembers and beams, lashing points, a rear lamp carrier,
 galvanised boxes ahead of and between the tandem axles and retracted rear support legs) and "lafette"
 (a bare swap-body chassis: black frame on I-beam rails, white side guard carrying the side contour and
-marker lamps, silver toolbox and air tanks, brake chambers, four container locks with yellow heads).
+marker lamps, silver toolbox and air tanks, brake chambers, four container locks with yellow heads,
+a parking valve with a red knob behind the toolbox).
 Both kinds have black half-shell mudguards over the body's tyres (not the dolly's: the deck leaves them
 no room at the turntable) and a silver turntable ring: the lower race on the dolly plate, the upper
-race under the frame.
+race under the frame. The low-loader's ramps hang on spring struts beside them; the lafette's axle
+rides on trailing arms and air springs. The dolly carries its axle on leaf springs under a frame below
+the plate, a brace joins its arms, and the two brake lines (left) and the cable (right) run along the
+arms and over the hinge to the drawbar head, where the coupling heads (red supply, yellow control) and
+the plug are parked: a static mesh cannot show them plugged into the truck.
 
 A rigid-drawbar trailer ("light-mast": a THW-blue generator housing between the wheels of a central-axle tandem) exports
 "trailer" (and its lenses), "jockey" and "jockey-leg" only, in the body frame: the housing with louvred doors between a frame of
 rails and posts, the retracted light mast and its floodlight head standing in a well at the housing
-front, the chassis rails, axles and mudguards, and the A-frame drawbar with its eye, overrun
-coupling and the jockey wheel's clamp, at its level pose (the eye at `aFrame.eyeZ`). A "compressor" (a
+front, the chassis rails, axles and mudguards, and the braced A-frame drawbar with its eye, overrun
+coupling (bellows, handbrake lever) and the jockey wheel's clamp, at its level pose (the eye at `aFrame.eyeZ`). A "compressor" (a
 THW-blue canopy on a single axle) exports the same way: square end frames carrying the lamps, a hood
 with chamfered top edges and hinge lines over an anthracite tub, cooling louvres and a service door on
 each side, an instrument door and the two air outlets on the front, and the same chassis and A-frame.
@@ -87,6 +92,7 @@ TREAD_PAN = 0.04  # dark backing this far behind the tread
 RAMP_CAP = 0.06
 R70 = (0.45, 0.4, 0.5, 0.05, 0.006)  # plate width and height, top below the ramp top, red border, relief
 HINGE = (0.12, 0.04, 0.08)  # hinge block width, reach below and above the rear deck
+RAMP_STRUT = (0.045, 0.95, 0.55, (0.03, 0.014), 0.6)  # lateral centre off the ramp, upper end above the rear deck, lower end ahead of the ramp, barrel and rod radius, barrel's share of the length
 # lafette; the lamp bar and side guard come from params["lafette"]
 CROSS_WIDTH = 0.12
 CROSS_DEPTH = 0.14
@@ -102,6 +108,8 @@ AIR_TANK = (0.12, 0.85, 0.02)  # radius, length, clearance from the rail
 AIR_TANKS = ((1.0, -1), (2.65, 1))  # rear end, side: clear of the toolbox and the side guard's stays
 STRAP = (0.04, 0.006, 0.15)  # width, thickness, inset from the tank ends
 BRAKE = (0.06, 0.16, 0.7)  # chamber radius, length behind the axle, lateral centre
+AIR_SPRING = (0.5, 0.12, 0.08, 0.06, -0.28, ((0.08, 0.08), (0.11, 0.22)))  # hanger ahead of the axle and its length, arm width and height, bellows behind the axle, piston and bellows (radius, height)
+VALVE = (0.04, (0.95, 1.07), (0.16, 0.06), (0.018, 0.03))  # parking valve block: depth behind the toolbox, lateral range, bottom and top below the frame, knob radius and length
 # both kinds
 MUDGUARD = (0.03, 0.01, 0.02, 10)  # gap over the tyre, thickness, lateral margin, lowest angle above the axle in degrees
 RACE = (0.06, 0.04, 0.06)  # turntable race width, lower race height, upper race height
@@ -117,7 +125,17 @@ HEAD = (0.8, 0.05, 0.18, 0.16, 0.06)  # crossbar length and section, floodlight 
 CANOPY = (0.06, 0.15, 0.02, 0.12)  # end frame thickness, tub height, hood inset, top chamfer
 VENT = (0.02, 0.035, 0.01)  # louvre slat height, pitch, depth off the hood
 OUTLET = (0.025, 0.08, (0.25, 0.4), 0.25)  # valve radius, reach ahead of the front, lateral centres, height above the deck
+# rigid drawbars
+BELLOWS = ((0.06, 0.048, 0.06), 0.02)  # rib radii from the eye block's rear, rib length
+HANDBRAKE = ((0.08, 0.2), 0.05, 0.14, 0.3, 50, (0.012, 0.018), 0.1)  # ratchet x range ahead of the coupler's rear and its height, pivot, lever length and lean back in degrees, rod and grip radius, grip length
+BRACE = (0.45, 0.035)  # A-frame cross brace: share of the arms' length, radius
 # dolly
+LEAF = (0.62, 0.08, (0.46, 0.3), 0.03, 0.06)  # leaf springs: lateral centre, width, half length per leaf from the axle up, leaf height, hanger length
+SUBFRAME = 0.06  # depth of the frame under the plate that the springs hang from
+DOLLY_BRACE = (0.6, 0.035)  # share of the rear arms' length, radius
+LINES = (0.012, 0.014, 0.003, (0.2, 0.9))  # brake line and cable radius, the two lines' offset above and below the arm's axis, clearance off the knuckle, run along the rear arm
+PARKED = ((0.02, 0.07), 0.045, 0.025, 0.02, (0.02, 0.012))  # coupling heads on the drawbar head: start ahead of its rear and length, reach off its side, centres above and below the eye, half height, cover radius and depth
+PLUG = (0.024, 0.09, 0.028, 0.015)  # the cable's plug: radius and length, collar radius and length
 SEGMENTS = 16
 TUBE_SEGMENTS = 8
 COIL_SEGMENTS = 6
@@ -338,6 +356,17 @@ def ramps(p, shape, hues):
         for inset in (0.02, ramp["width"] - hinge_w - 0.02):
             # proud of the stringers' and back's faces, which it would otherwise share
             shape.box((back - 0.005, front + 0.005), mirror(side, a + inset, a + inset + hinge_w), (z0 - below, z0 + above), black)
+        # spring strut outboard of the ramp, from a lug on its stringer down to the sloped deck
+        off, up, ahead, (barrel, rod), share = RAMP_STRUT
+        yc = b + off
+        upper = (front + barrel, side * yc, z0 + up)
+        slope = (p["deck"] - z0) / (d["slopeStart"] - front)
+        lower = (front + ahead, side * yc, z0 + slope * ahead + rod)
+        knee = tuple(u + share * (v - u) for u, v in zip(upper, lower))
+        shape.box((back + 0.02, front + 2 * barrel), mirror(side, b, yc + barrel), (z0 + up - 0.04, z0 + up + 0.04), silver)
+        shape.tube(upper, knee, barrel, black, TUBE_SEGMENTS)
+        shape.tube(knee, lower, rod, silver, COIL_SEGMENTS)
+        shape.box((lower[0] - 0.04, lower[0] + 0.04), mirror(side, yc - barrel, yc + barrel), (lower[2] - rod - 0.02, lower[2] + 0.03), hues["base"])
         # ECE R70 marking plate on the back: a yellow field in a red border
         mid, plate_top = (a + b) / 2, top - below_top
         span, rise = (mid - width / 2, mid + width / 2), (plate_top - height, plate_top)
@@ -399,10 +428,16 @@ def deck_lafette(p, shape, hues):
     (x0, x1), (y0, y1), drop = TOOLBOX
     shape.box((x0, x1), (y0, y1), (z0 - drop, z0), silver)
     shape.box((1.85, 1.95), (y1, y1 + 0.02), (z0 - drop + 0.1, z0 - drop + 0.2), base)
+    # parking and release valve behind the toolbox, its red and black knobs outboard
+    depth, (vy0, vy1), (low, high), (knob, reach_out) = VALVE
+    shape.box((x0 - depth, x0), (vy0, vy1), (z0 - low, z0 - high), base)
+    for z, hue in ((z0 - high - 0.03, hues["red"]), (z0 - low + 0.03, dark)):
+        shape.tube((x0 - depth / 2, vy1, z), (x0 - depth / 2, vy1 + reach_out, z), knob, hue, TUBE_SEGMENTS)
     for x in p["rearAxleXs"]:
         shape.box((x - p["axleHalf"], x + p["axleHalf"]), (-p["track"] / 2, p["track"] / 2), p["axleZ"], base)
     # after the axles, so a misplaced axle reports its own fault first
     brake_chambers(p, shape, p["rearAxleXs"], dark)
+    air_springs(p, shape, base, silver, dark)
     top = mudguards(p, shape, deck - CROSS_DEPTH, dark)
     if top is not None:
         # a stay from the rail out to each mudguard's crown
@@ -457,6 +492,24 @@ def air_tanks(p, shape, silver, dark):
         for x in (x0 + inset, x0 + length - inset - strap_w):
             shape.tube((x, y, zc), (x + strap_w, y, zc), radius + strap_t, dark, 12)
             shape.box((x, x + strap_w), mirror(side, rail_out, yc), (zc, p["underside"]), dark)
+
+
+def air_springs(p, shape, base, silver, dark):
+    """Under each rail: a hanger ahead of the axle, a trailing arm over it and an air spring behind it, up to the rail."""
+    ahead, length, width, height, behind, ((piston, piston_h), (bellows, bellows_h)) = AIR_SPRING
+    yc, top, under = p["rail"]["halfGap"], p["axleZ"][1], p["underside"]
+    seat = top + height
+    if seat + piston_h + bellows_h > under - 0.02:
+        raise ValueError("no room for the air springs under the rails")
+    for x in p["rearAxleXs"]:
+        for side in (-1, 1):
+            y = mirror(side, yc - width / 2, yc + width / 2)
+            shape.box((x + ahead - length / 2, x + ahead + length / 2), y, (top, under), base)
+            shape.box((x + behind - bellows, x + ahead - length / 2), y, (top, seat), base)
+            xc = x + behind
+            shape.tube((xc, side * yc, seat), (xc, side * yc, seat + piston_h), piston, silver, 12)
+            shape.tube((xc, side * yc, seat + piston_h), (xc, side * yc, seat + piston_h + bellows_h), bellows, dark, 12)
+            shape.box((xc - piston, xc + piston), y, (seat + piston_h + bellows_h, under), base)
 
 
 def brake_chambers(p, shape, axles, colour):
@@ -534,6 +587,60 @@ def dolly(p, shape, hues):
     shape.box((ax - post, ax + post), (-post, post), (p["axleZ"][1], d["plateBottom"]), base)
     shape.box((ax - p["axleHalf"], ax + p["axleHalf"]), (-p["track"] / 2, p["track"] / 2), p["axleZ"], dark)
     brake_chambers(p, shape, [ax], dark)
+    leaf_springs(p, shape, base, dark)
+    at, radius = DOLLY_BRACE
+    ends = [(at * kink, side * (d["spread"] + at * (half - d["spread"])), mid) for side in (-1, 1)]
+    shape.tube(ends[0], ends[1], radius, base, TUBE_SEGMENTS)
+    radius, _, _, (t0, t1) = LINES
+    for side, dz in LINE_RUNS:
+        a, b = (0.0, side * d["spread"], mid + dz), (kink, side * half, mid + dz)
+        off = d["armRadius"] + radius
+        hose(shape, [beside(a, b, t0, side, off), beside(a, b, t1, side, off), hinge_point(p, side, dz)], radius, dark)
+
+
+def leaf_springs(p, shape, base, dark):
+    """A frame under the plate, and on each side a leaf spring over the axle hung from it."""
+    d = p["dolly"]
+    yc, width, halves, leaf, hanger = LEAF
+    ax, z = d["axleX"], p["axleZ"][1]
+    frame = (d["plateBottom"] - SUBFRAME, d["plateBottom"])
+    if z + leaf * len(halves) > frame[0] + EPS:
+        raise ValueError("no room for the dolly's springs under its plate")
+    inner = yc - width / 2
+    for side in (-1, 1):
+        y = mirror(side, inner, yc + width / 2)
+        shape.box((ax - halves[0], ax + halves[0]), y, frame, base)
+        for k, half in enumerate(halves):
+            shape.box((ax - half, ax + half), y, (z + k * leaf, z + (k + 1) * leaf), dark)
+        for end in (-1, 1):
+            x = sorted((ax + end * halves[0], ax + end * (halves[0] - hanger)))
+            shape.box(x, y, (z + leaf, frame[0]), base)
+    for end in (-1, 1):
+        x = sorted((ax + end * halves[0], ax + end * (halves[0] - hanger)))
+        shape.box(x, (-inner, inner), frame, base)
+
+
+# (side, height off the arm's axis): the two brake lines along the left arm, the cable along the right
+LINE_RUNS = ((1, LINES[1]), (1, -LINES[1]), (-1, 0.0))
+
+
+def beside(a, b, t, side, offset):
+    """The point at `t` along the arm a -> b, `offset` off its axis in plan, outboard on `side`."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length = math.hypot(dx, dy)
+    return (a[0] + t * dx - side * offset * dy / length, a[1] + t * dy + side * offset * dx / length, a[2] + t * (b[2] - a[2]))
+
+
+def hinge_point(p, side, dz):
+    """Where a line crosses from the dolly to the drawbar: on the hinge axis outboard of the knuckle, so the pitch does not part it."""
+    d = p["dolly"]
+    radius, _, clearance, _ = LINES
+    return (d["kink"], side * (arm_y(d) + p["drawbar"]["knuckle"][1] + radius + clearance), d["plateMid"] + dz)
+
+
+def hose(shape, points, radius, colour):
+    for a, b in zip(points, points[1:]):
+        shape.tube(a, b, radius, colour, COIL_SEGMENTS)
 
 
 def ring(shape, centre, bore, width, thickness, colour):
@@ -602,6 +709,23 @@ def drawbar(p, shape, hues):
         raise ValueError("the Haltefeder does not fit between the arms around the hinge pin")
     start = coil(shape, kink, mid, length, radius, wire, turns, silver)
     shape.tube(start, (rear, 0.0, ez - head_half_height / 2), wire, silver, COIL_SEGMENTS)
+    # the lines from the hinge along the outside of the arms to the head's sides
+    radius, _, _, _ = LINES
+    (lead, body), reach, rise, body_half, (cover, depth) = PARKED
+    for side, dz in LINE_RUNS:
+        a, b = (kink, side * half, mid + dz), (rear + d["armRadius"], side * tip, ez + dz)
+        end = (rear + lead, side * (head_half_width + reach / 2), ez + (math.copysign(rise, dz) if dz else 0.0))
+        hose(shape, [hinge_point(p, side, dz), beside(a, b, 0.5, side, d["armRadius"] + radius), end], radius, dark)
+    # parked on the left: the coupling heads, covers outboard; on the right: the cable's plug
+    for up, hue in ((1, hues["red"]), (-1, hues["yellow"])):
+        zc = ez + up * rise
+        shape.box((rear + lead, rear + lead + body), (head_half_width, head_half_width + reach), (zc - body_half, zc + body_half), dark)
+        xc = rear + lead + body / 2
+        shape.tube((xc, head_half_width + reach, zc), (xc, head_half_width + reach + depth, zc), cover, hue, 10)
+    plug, plug_length, collar, collar_length = PLUG
+    y = -(head_half_width + reach / 2)
+    shape.tube((rear + lead, y, ez), (rear + lead + plug_length, y, ez), plug, dark, TUBE_SEGMENTS)
+    shape.tube((rear + lead + plug_length, y, ez), (rear + lead + plug_length + collar_length, y, ez), collar, silver, TUBE_SEGMENTS)
 
 
 def swing_gap(p, xs, ys):
@@ -778,10 +902,28 @@ def a_frame(p, shape, hues):
     back = ex - block["back"] - length
     for side in (-1, 1):
         shape.tube((f["start"], side * f["spread"], f["z"]), (back + r, side * (half_w - r), ez), r, black, TUBE_SEGMENTS)
+    at, radius = BRACE
+    ends = [(f["start"] + at * (back + r - f["start"]), side * (f["spread"] + at * (half_w - r - f["spread"])), f["z"] + at * (ez - f["z"])) for side in (-1, 1)]
+    shape.tube(ends[0], ends[1], radius, black, TUBE_SEGMENTS)
     shape.box((back, ex - block["back"]), (-half_w, half_w), (ez - half_h, ez + half_h), base)
     shape.box((ex - block["back"], ex - eye["width"] / 2 + 0.01), (-block["halfWidth"] / 2, block["halfWidth"] / 2), (ez - block["halfHeight"] / 2, ez + block["halfHeight"] / 2), black)
+    # the overrun coupling's bellows over the eye's shaft
+    radii, rib = BELLOWS
+    x = ex - block["back"]
+    for radius in radii:
+        shape.tube((x, 0.0, ez), (x + rib, 0.0, ez), radius, black, 10)
+        x += rib
     ring(shape, (ex, 0.0, ez), eye["bore"], eye["width"], eye["thickness"], silver)
-    shape.box((back + 0.1, back + 0.14), (half_w - 0.05, half_w - 0.01), (ez + half_h, ez + half_h + 0.18), black)
+    # handbrake: a ratchet on the coupler and the lever leaning back from it
+    (r0, r1), ratchet, pivot, length, lean, (rod, grip), grip_length = HANDBRAKE
+    yc, top = half_w - 0.03, ez + half_h
+    shape.box((back + r0, back + r1), (yc - 0.015, yc + 0.015), (top, top + ratchet), black)
+    lean = math.radians(lean)
+    foot = (back + pivot, yc, top + ratchet / 2)
+    hand = (foot[0] - (length - grip_length) * math.sin(lean), yc, foot[2] + (length - grip_length) * math.cos(lean))
+    tip = (foot[0] - length * math.sin(lean), yc, foot[2] + length * math.cos(lean))
+    shape.tube(foot, hand, rod, silver, COIL_SEGMENTS)
+    shape.tube(hand, tip, grip, black, TUBE_SEGMENTS)
     j = p["jockey"]
     pv, tube_r = j["pivot"], j["tubeRadius"]
     jx, jy, jz = pv["x"], pv["y"], pv["z"]

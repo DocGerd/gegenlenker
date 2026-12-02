@@ -13,6 +13,7 @@ export const REALISM_HUES = {
   plateEuStar: 0xffcc00,
   anthracite: 0x293133, // RAL 7016
   whiteAluminium: 0xa5a5a5, // RAL 9006
+  trimGrey: 0x3a3b3d, // cab grille bars, bumper intake slats, roof hatch seal
   containerBlue: 0x1e4a8a,
   containerRed: 0x9a2d22,
   containerGreen: 0x2f6b4a,
