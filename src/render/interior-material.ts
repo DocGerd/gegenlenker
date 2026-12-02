@@ -73,8 +73,8 @@ type Finish = {
 
 const FINISH: Readonly<Record<InteriorSurface, Finish>> = {
   plastic: {
-    tone: 1.5,
-    lift: 0.035,
+    tone: 1,
+    lift: 0.045,
     grain: 0.2,
     mottle: 0.12,
     roughness: 0.65,
