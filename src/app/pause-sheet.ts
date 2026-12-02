@@ -215,3 +215,70 @@ export function showPauseSheet(
     back,
   };
 }
+
+/** Modal over the drive asking before a restart throws the run away; Escape (`back` false) resumes. */
+export function showRestartConfirm(
+  parent: HTMLElement,
+  actions: Pick<PauseActions, 'continue' | 'restart'>,
+): PauseSheet {
+  const box = document.createElement('div');
+  box.className = 'pause';
+  const sheet = document.createElement('div');
+  sheet.className = 'pause-sheet';
+  sheet.setAttribute('role', 'dialog');
+  sheet.setAttribute('aria-modal', 'true');
+  const level = document.createElement('div');
+  level.className = 'pause-level';
+  const title = document.createElement('h2');
+  title.className = 'pause-title';
+  title.id = 'restart-confirm-title';
+  title.textContent = t('restartAsk');
+  sheet.setAttribute('aria-labelledby', title.id);
+  const hint = document.createElement('p');
+  hint.className = 'pause-hint';
+  hint.textContent = t('restartHint');
+  const resume = action('continue', actions.continue, true);
+  const buttons = document.createElement('div');
+  buttons.className = 'pause-actions';
+  buttons.append(resume, action('restart', actions.restart, false));
+  level.append(title, hint, buttons);
+  sheet.append(level);
+  box.append(sheet);
+  parent.append(box);
+  const releaseHeld = ignoreHeldBrakeKeys(level);
+
+  // Focus must stay here, as in the pause sheet.
+  const abort = new AbortController();
+  box.addEventListener(
+    'focusout',
+    (e) => {
+      if (!(e.relatedTarget instanceof Node && sheet.contains(e.relatedTarget))) resume.focus();
+    },
+    { signal: abort.signal },
+  );
+  box.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key !== 'Tab') return;
+      const focusable = tabStops(level);
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (first === undefined || last === undefined) return;
+      const from = document.activeElement;
+      if (from === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    },
+    { signal: abort.signal },
+  );
+  resume.focus();
+  return {
+    close: () => {
+      releaseHeld();
+      abort.abort();
+      box.remove();
+    },
+    back: () => false,
+  };
+}

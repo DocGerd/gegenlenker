@@ -233,6 +233,7 @@ export const de: Record<MessageKey, string> = {
   paused: 'Pausiert',
   continue: 'Weiter',
   restart: 'Neustart',
+  restartAsk: 'Fahrt neu starten?',
   restartHint: 'Ein Neustart wird nicht gewertet und speichert keine Fahrt.',
   back: 'Zurück',
   updateAvailable: 'Update verfügbar',

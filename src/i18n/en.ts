@@ -227,6 +227,7 @@ export const en = {
   paused: 'Paused',
   continue: 'Continue',
   restart: 'Restart',
+  restartAsk: 'Restart the run?',
   restartHint: 'Restarting is not scored and keeps no replay.',
   back: 'Back',
   updateAvailable: 'Update available',

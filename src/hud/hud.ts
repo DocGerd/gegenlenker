@@ -59,6 +59,8 @@ export type HudAction =
   | { type: 'brief' }
   /** The button opening the pause sheet. */
   | { type: 'pause' }
+  /** The restart button next to it. */
+  | { type: 'restart' }
   | HitchAction;
 
 export type Hud = {
@@ -488,6 +490,10 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   query(hud, 'action', HTMLElement).addEventListener('click', () => emit({ type: 'pause' }), {
     signal,
   });
+  const restartButton = query(hud, 'restart', HTMLElement);
+  restartButton.title = t('restart');
+  restartButton.setAttribute('aria-label', t('restart'));
+  restartButton.addEventListener('click', () => emit({ type: 'restart' }), { signal });
   const hitch = createHitchButton(hud, 'rigid' in opts, { emit, signal });
 
   const split = query(hud, 'split', HTMLElement);
