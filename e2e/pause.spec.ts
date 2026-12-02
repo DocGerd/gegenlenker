@@ -101,6 +101,7 @@ test(
 
     await restart.click();
     await expect(ask).toBeHidden();
+    await expect(gear(page)).toHaveText('P'); // the restarted drive has mounted
     await expect(speed(page)).toHaveText('0.0 km/h');
 
     await page.keyboard.press('4');
@@ -116,6 +117,7 @@ test(
     await restart.click();
     await ask.getByRole('button', { name: en.restart }).click();
     await expect(ask).toBeHidden();
+    await expect(gear(page)).toHaveText('P');
     await expect(speed(page)).toHaveText('0.0 km/h');
     await expect(clock(page)).toHaveText(atStart ?? '');
     await page.reload();
