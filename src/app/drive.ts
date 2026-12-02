@@ -108,6 +108,7 @@ export function startDrive(
   const recorder = createInputRecorder();
   const tracker = exercise === null ? null : createRunTracker(exercise, role);
   let snapshot = sim.snapshot();
+  const startHitch = snapshot.hitch;
 
   const stage = document.createElement('div');
   stage.className = 'drive';
@@ -209,10 +210,10 @@ export function startDrive(
     einweiser?.pause();
   };
 
-  // Before the run clock starts nothing is thrown away: restart at once.
+  // With no progress nothing is thrown away: restart at once.
   const askRestart = (): void => {
     if (sheet !== null) return;
-    if (!restartAsks(stepper.startTime())) {
+    if (!restartAsks(stepper.startTime(), snapshot.hitch, startHitch)) {
       restart();
       return;
     }

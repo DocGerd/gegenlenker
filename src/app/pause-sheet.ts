@@ -66,6 +66,45 @@ const tabStops = (level: HTMLElement): HTMLElement[] => [
   ...level.querySelectorAll<HTMLElement>('button, input[type="radio"]:checked'),
 ];
 
+/** Keeps the focus inside `sheet`, on `level()`'s controls: outside the dialog the driving keys would reach the paused run. */
+function trapFocus(
+  box: HTMLElement,
+  sheet: HTMLElement,
+  level: () => HTMLElement,
+): AbortController {
+  const abort = new AbortController();
+  box.addEventListener(
+    'focusout',
+    (e) => {
+      if (!(e.relatedTarget instanceof Node && sheet.contains(e.relatedTarget))) {
+        tabStops(level())[0]?.focus();
+      }
+    },
+    { signal: abort.signal },
+  );
+  // Tab from the last control would leave the page, and the focusout guard only sees focus already gone.
+  box.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key !== 'Tab') return;
+      const focusable = tabStops(level());
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (first === undefined || last === undefined) return;
+      const from = document.activeElement;
+      if (from === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (!(from instanceof Node && level().contains(from))) {
+        e.preventDefault();
+        first.focus();
+      }
+    },
+    { signal: abort.signal },
+  );
+  return abort;
+}
+
 /** The level with Back and the options a running drive can take; a change is stored at once. */
 function settingsLevel(
   back: () => void,
@@ -170,37 +209,7 @@ export function showPauseSheet(
     return true;
   };
 
-  // Focus must stay here: outside the dialog the driving keys would reach the paused run.
-  const abort = new AbortController();
-  box.addEventListener(
-    'focusout',
-    (e) => {
-      if (!(e.relatedTarget instanceof Node && sheet.contains(e.relatedTarget))) {
-        tabStops(level)[0]?.focus();
-      }
-    },
-    { signal: abort.signal },
-  );
-  // Tab from the last control would leave the page, and the focusout guard only sees focus already gone.
-  box.addEventListener(
-    'keydown',
-    (e) => {
-      if (e.key !== 'Tab') return;
-      const focusable = tabStops(level);
-      const first = focusable[0];
-      const last = focusable.at(-1);
-      if (first === undefined || last === undefined) return;
-      const from = document.activeElement;
-      if (from === (e.shiftKey ? first : last)) {
-        e.preventDefault();
-        (e.shiftKey ? last : first).focus();
-      } else if (!(from instanceof Node && level.contains(from))) {
-        e.preventDefault();
-        first.focus();
-      }
-    },
-    { signal: abort.signal },
-  );
+  const abort = trapFocus(box, sheet, () => level);
   sheet.append(main);
   box.append(sheet);
   parent.append(box);
@@ -247,31 +256,7 @@ export function showRestartConfirm(
   parent.append(box);
   const releaseHeld = ignoreHeldBrakeKeys(level);
 
-  // Focus must stay here, as in the pause sheet.
-  const abort = new AbortController();
-  box.addEventListener(
-    'focusout',
-    (e) => {
-      if (!(e.relatedTarget instanceof Node && sheet.contains(e.relatedTarget))) resume.focus();
-    },
-    { signal: abort.signal },
-  );
-  box.addEventListener(
-    'keydown',
-    (e) => {
-      if (e.key !== 'Tab') return;
-      const focusable = tabStops(level);
-      const first = focusable[0];
-      const last = focusable.at(-1);
-      if (first === undefined || last === undefined) return;
-      const from = document.activeElement;
-      if (from === (e.shiftKey ? first : last)) {
-        e.preventDefault();
-        (e.shiftKey ? last : first).focus();
-      }
-    },
-    { signal: abort.signal },
-  );
+  const abort = trapFocus(box, sheet, () => level);
   resume.focus();
   return {
     close: () => {

@@ -173,5 +173,5 @@ export const MARKUP = (
   </div>
   ${!mirrorsOnly ? `<div class="hud-pane-tools" data-hud="paneTools"><button type="button" class="hud-toggle hud-icon" data-hud="freeCamera" data-chrome aria-pressed="false" hidden>${FREE_CAMERA_ICON}</button></div>` : ''}
   ${driver ? `<div class="hud-arrow" data-hud="targetArrow" role="img" aria-label="${t('targetDirection')}" hidden><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M-9 -8L10 0L-9 8L-4 0Z" /></svg></div>` : ''}
-  <div class="hud-action" data-chrome><button type="button" class="hud-toggle hud-icon" data-hud="action">${PAUSE_ICON}</button><button type="button" class="hud-toggle hud-icon" data-hud="restart">${RESTART_ICON}</button></div>
+  <div class="hud-action" data-chrome data-hud="actions"><button type="button" class="hud-toggle hud-icon" data-hud="action">${PAUSE_ICON}</button><button type="button" class="hud-toggle hud-icon" data-hud="restart">${RESTART_ICON}</button></div>
 </div>`;
