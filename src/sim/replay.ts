@@ -48,8 +48,8 @@ const copyControl = ({
   uncouple,
   task,
 }: ControlVector): ControlVector => ({
-  steer,
-  lever,
+  steer: steer + 0, // -0 + 0 is 0: JSON drops the sign
+  lever: lever + 0,
   brake,
   gear,
   ...(uncouple === true ? { uncouple } : {}),
