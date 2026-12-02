@@ -208,7 +208,7 @@ class Part:
     def face(self, points, key, uv01=None, normals=None, at=(0.0, 0.0)):
         """A convex planar polygon, counter-clockwise seen from its front.
 
-        `at` (metres) is where a wall face's lowest corner sits in its tile, so baked weathering
+        `at` (metres) is where the face's lowest corner sits in its tile, so baked weathering
         lands at the same height on every face of a wall.
         """
         points = [tuple(round(c, DECIMALS) for c in p) for p in points]
@@ -223,7 +223,7 @@ class Part:
                 pu = [_dot(p, au) for p in points]
                 pv = [_dot(p, av) for p in points]
                 su, sv = mapping[2]
-                ou, ov = at if abs(n[2]) <= 0.9 else (0.0, 0.0)
+                ou, ov = at
                 uv01 = [
                     (min((a - min(pu) + ou) / su, 1.0), min((b - min(pv) + ov) / sv, 1.0))
                     for a, b in zip(pu, pv)

@@ -173,11 +173,13 @@ const LEAF_ATLAS = {
 
 /**
  * Facade relief inside the pieces' boxes (metres): the hall wall bay's window band and the glazed
- * section of its door (`section` counts from the ground).
+ * section of its door (`section` counts from the ground); `canopyClear` is the door tile height above
+ * which its splash band has faded (1.4 times the band's height), where the canopy slab's faces start.
  */
 const KIT_DETAIL = {
   hallLights: { sill: 4.7, height: 1.1, width: 4.2, panes: 4, recess: 0.08, frame: 0.06 },
   doorPanes: { section: 2, count: 4, gap: 0.2, proud: 0.015 },
+  canopyClear: 1.3,
 } as const;
 
 /** Inputs of `tools/blender/yard_kit.py`. */

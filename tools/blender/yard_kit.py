@@ -76,7 +76,7 @@ def weather_mask(spec, w, h, gutter, span):
     u = (np.arange(w) + 0.5 - gutter) / (w - 2 * gutter) * span[0]
     z = (h - gutter - np.arange(h) - 0.5) / (h - 2 * gutter) * span[1]
     u, z = np.meshgrid(u, z)
-    # the gutter lies below zero
+    # the gutter texels have negative u and z: shift them so value_noise never floors a negative
     nu, nz, flat = u + 1.0, z + 1.0, np.zeros_like(u)
     seed = spec["seed"]
     streaks = value_noise(nu / 0.1, nz / 1.5, seed)
@@ -436,7 +436,7 @@ def office_roof(part, o):
     part.face([(x1, -1, z0), (x1, 0, z0), (x1, 0, z1), (x1, -1, z1)], "plaster")
 
 
-def wash_canopy(part, c):
+def wash_canopy(part, c, clear_of_dirt):
     length, depth, clear, col, beam = c["length"], c["depth"], c["clearance"], c["column"], c["beam"]
     xs = (-length / 2 + col / 2, length / 2 - col / 2)
     ys = (-col / 2, -depth + col / 2)
@@ -448,7 +448,12 @@ def wash_canopy(part, c):
     for x in xs:
         part.box((x - col / 2, x + col / 2), (-depth + col, -col), (clear, clear + beam), "galvanised")
     z = clear + beam
-    part.box((-length / 2 - 0.2, length / 2 + 0.2), (-depth - 0.2, 0.2), (z, z + c["roof"]), "door", sides="frame")
+    x0, x1, y0, y1, top = -length / 2 - 0.2, length / 2 + 0.2, -depth - 0.2, 0.2, z + c["roof"]
+    part.box((x0, x1), (y0, y1), (z, top), "door", sides="frame", top=None, bottom=None)
+    # the door tile's splash band belongs to a wall: start the slab's faces above it
+    above = (0.0, clear_of_dirt)
+    part.face([(x0, y0, top), (x1, y0, top), (x1, y1, top), (x0, y1, top)], "door", at=above)
+    part.face([(x0, y0, z), (x0, y1, z), (x1, y1, z), (x1, y0, z)], "door", at=above)
 
 
 def flagpole(part, f):
@@ -635,7 +640,7 @@ def pieces(params):
         ("office-bay", lambda part: office_bay(part, d["office"])),
         ("office-entrance", lambda part: office_entrance(part, d["office"])),
         ("office-roof", lambda part: office_roof(part, d["office"])),
-        ("wash-canopy", lambda part: wash_canopy(part, d["canopy"])),
+        ("wash-canopy", lambda part: wash_canopy(part, d["canopy"], params["detail"]["canopyClear"])),
         ("flagpole", lambda part: flagpole(part, d["flagpole"])),
         ("fence-panel", lambda part: fence_panel(part, d["fence"])),
         ("fence-gate", lambda part: fence_gate(part, d["fence"])),
