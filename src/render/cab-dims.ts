@@ -20,6 +20,15 @@ export const CREW_GLASS = [0.74, 0.82] as const;
 
 export { metres, round } from '../vehicles/cab';
 export const hex = (rgb: number): string => `#${rgb.toString(16).padStart(6, '0')}`;
+/** Grey plastic trim (grille bars, intake slats, hatch seal): `share` of the silver in the black, per sRGB channel. */
+const TRIM_SHARE = 0.28;
+const mix = (a: number, b: number, share: number): number =>
+  [16, 8, 0].reduce(
+    (rgb, shift) =>
+      rgb |
+      (Math.round(((a >> shift) & 255) * (1 - share) + ((b >> shift) & 255) * share) << shift),
+    0,
+  );
 
 /** Inputs of `tools/blender/cab_shell.py`, in the sim body frame: metres, +X forward, +Y left, +Z up. */
 export function cabShellParams(spec: TruckSpec, look: TruckLook = TRUCK_LOOKS[spec.id]) {
@@ -60,6 +69,7 @@ export function cabShellParams(spec: TruckSpec, look: TruckLook = TRUCK_LOOKS[sp
       beacon: hex(REALISM_HUES.beaconBlue),
       black: hex(REALISM_HUES.chevronBlack),
       silver: hex(REALISM_HUES.whiteAluminium),
+      trim: hex(mix(REALISM_HUES.chevronBlack, REALISM_HUES.whiteAluminium, TRIM_SHARE)),
     },
   };
 }

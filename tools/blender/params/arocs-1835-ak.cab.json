@@ -36,7 +36,8 @@
     "white": "#f6f6f6",
     "beacon": "#1f6fe5",
     "black": "#101214",
-    "silver": "#a5a5a5"
+    "silver": "#a5a5a5",
+    "trim": "#3a3b3d"
   },
   "lenses": [
     {
