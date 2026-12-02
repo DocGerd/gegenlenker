@@ -408,19 +408,22 @@ function throughSideGlass(
 }
 
 /**
- * Whether the cab closes the HUD band's top at NDC (x, y): a dash part, an A-pillar standing on it,
- * or the outside seen through a side window over the door top.
+ * Whether the cab closes the HUD band's top at NDC (x, y) of a shot at `heading`: a dash part or,
+ * where the route `opensAtSides`, an A-pillar standing on it or the outside seen through a side
+ * window over the door top.
  */
 const closesBand = (
   names: readonly string[],
   dash: readonly string[],
+  opensAtSides: boolean,
   camera: PerspectiveCamera,
   spec: TruckSpec,
+  heading: number,
   x: number,
   y: number,
 ): boolean =>
-  names.some((name) => dash.includes(name) || name === 'pillars') ||
-  throughSideGlass(camera, spec, 0.7, x, y);
+  names.some((name) => dash.includes(name)) ||
+  (opensAtSides && (names.includes('pillars') || throughSideGlass(camera, spec, heading, x, y)));
 
 const rectToNdc = (cockpit: Rect, rect: Rect, u: number, v: number): [number, number] => [
   (2 * (rect.x + u * rect.width - cockpit.x)) / cockpit.width - 1,
@@ -441,6 +444,8 @@ type Route = {
   readonly presets: readonly (keyof typeof QUALITY_FLAGS)[];
   /** Names of the meshes that carry the dashboard; the pillars and the roof parts never count. */
   readonly dash: readonly string[];
+  /** Whether the HUD band may meet an A-pillar or a side window instead of the dash (#754). */
+  readonly opensAtSides: boolean;
   /** Where a part may cover a mirror rect by design (NDC); everywhere else the rect's view is clear. */
   readonly mayCoverMirror: (x: number, y: number, shift: number) => boolean;
   /** Parts that may lie under a mirror rect anywhere: the mirror insets are composited over them. */
@@ -463,6 +468,7 @@ const ROUTES: readonly Route[] = [
     presets: ['balanced', 'high'],
     make: createCockpitInterior,
     dash: ['frame'],
+    opensAtSides: false,
     // Only the headliner reaches down over the top of a mirror rect on small windows; its edge is a
     // chord polyline just below the curve. The visor is not exempt: it keeps clear of the mirror.
     mayCoverMirror: (x, y, shift) => y >= headerEdge(x, shift) - 0.005,
@@ -477,6 +483,7 @@ const ROUTES: readonly Route[] = [
       return interior;
     },
     dash: ['interior'],
+    opensAtSides: true,
     // The header with its visor and the A-pillars, which stand at the windscreen's corners and
     // cannot move for a mirror, lie under the mirror insets.
     mayCoverMirror: () => false,
@@ -520,7 +527,7 @@ const CASES = ROUTES.flatMap((route) =>
 
 describe.each(CASES)(
   'cockpit interior seam: $label',
-  ({ make, dash, mayCoverMirror, underMirror, presets, spec }) => {
+  ({ make, dash, opensAtSides, mayCoverMirror, underMirror, presets, spec }) => {
     const build = (flags: QualityFlags, mode: LightingMode = 'day') => {
       const interior = make(spec, palette);
       interior.setLook(lookFor(flags, mode));
@@ -656,13 +663,14 @@ describe.each(CASES)(
 
       it('has a dash above the HUD band at every x but the A-pillars and side windows, so the opaque band never meets open cab', () => {
         const y = bandTopNdc() + 0.02;
+        const heading = 0.7;
         for (const [w, h] of windows) {
-          const { camera, interior } = shootRoute(w, h);
+          const { camera, interior } = shootRoute(w, h, heading);
           const at = crossingAt(camera, drawn(interior));
           for (let x = -1; x <= 1; x += 0.125) {
             const names = at(x, y);
             expect(
-              closesBand(names, dash, camera, spec, x, y),
+              closesBand(names, dash, opensAtSides, camera, spec, heading, x, y),
               `${w}x${h} x=${x}: ${names.join(', ') || 'no hit'}`,
             ).toBe(true);
           }
@@ -1134,10 +1142,22 @@ describe.each(trucks)('glb interior closes the cab above the windscreen of $id',
 });
 
 describe.each(trucks)('glb interior of $id with the head turned', (spec) => {
+  const heading = 0.7;
   const shootGlb = (w: number, h: number, head: HeadPose, mode: LightingMode = 'night') => {
     const interior = createGlbInterior(spec);
     interior.attach(GLB_SHELLS[spec.id] as InteriorShell);
-    return shootWith(interior, w, h, 0.7, null, QUALITY_FLAGS.high, spec, undefined, mode, head);
+    return shootWith(
+      interior,
+      w,
+      h,
+      heading,
+      null,
+      QUALITY_FLAGS.high,
+      spec,
+      undefined,
+      mode,
+      head,
+    );
   };
   const deg = MathUtils.degToRad;
   const LOOKS: readonly HeadPose[] = [
@@ -1179,7 +1199,7 @@ describe.each(trucks)('glb interior of $id with the head turned', (spec) => {
         for (let x = -1; x <= 1; x += 0.125) {
           const names = hits(camera, parts, x, y);
           expect(
-            closesBand(names, ['interior'], camera, spec, x, y),
+            closesBand(names, ['interior'], true, camera, spec, heading, x, y),
             `pitch ${pitch} ${w}x${h} x=${x}: ${names.join(', ') || 'no hit'}`,
           ).toBe(true);
         }
@@ -1193,7 +1213,8 @@ describe.each(trucks)('glb interior of $id with the head turned', (spec) => {
       const { camera, interior } = shootGlb(w, h, { yaw: 0, pitch });
       const parts = drawn(interior);
       for (let x = -1; x <= 1; x += 0.125) {
-        if (!closesBand(hits(camera, parts, x, y), ['interior'], camera, spec, x, y)) return false;
+        if (!closesBand(hits(camera, parts, x, y), ['interior'], true, camera, spec, heading, x, y))
+          return false;
       }
       return true;
     };
