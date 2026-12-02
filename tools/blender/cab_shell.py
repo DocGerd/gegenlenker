@@ -130,10 +130,11 @@ def front_fittings(p, shape, glass, hues):
     for side in (-1, 1):
         pane = (hw, hw + relief - GLASS_RECESS) if side > 0 else (-hw - relief + GLASS_RECESS, -hw)
         edge = (hw, hw + relief) if side > 0 else (-hw - relief, -hw)
-        for x in side_panes(p):
-            glass.box(x, pane, glass_z, hues["glass"])
-            for box_x, box_z in side_surround(p, x, glass_z):
-                shape.box(box_x, edge, box_z, hues["black"])
+        for sill in side_sills(p):
+            for poly in pane_pieces(sill, glass_z[1]):
+                glass.prism(poly, *pane, hues["glass"], frame="zx")
+            for poly in side_surround(p, sill, glass_z[1]):
+                shape.prism(poly, *edge, hues["black"], frame="zx")
     # The front face sits at frontX + relief, where the plate expects it.
     face = front + relief
     bumper(p, shape, hues, face)
@@ -157,16 +158,50 @@ def side_panes(p):
     return panes
 
 
-def side_surround(p, x, glass_z):
-    """A side pane's black surround as (x, z) ranges: a band at each end, then the foot."""
-    if x[1] + SURROUND > p["frontX"] - CORNER:
+def side_sills(p):
+    """Each side pane's lower edge as (x, z) points from its rear to its front: the front pane's is the
+    `sideSill` profile, a crew cab's rear pane is level with that profile's rear end."""
+    profile = [tuple(point) for point in p["cab"]["sideSill"]]
+    panes = side_panes(p)
+    if abs(profile[0][0] - panes[0][0]) > EPS or abs(profile[-1][0] - panes[0][1]) > EPS:
+        raise ValueError("the side sill profile does not span the front side pane")
+    if any(b[0] - a[0] < EPS for a, b in zip(profile, profile[1:])):
+        raise ValueError("the side sill profile must run forward")
+    level = profile[0][1]
+    return [profile] + [[(x0, level), (x1, level)] for x0, x1 in panes[1:]]
+
+
+def sill_at(sill, x):
+    """The height of the lower edge `sill` at `x`, held level beyond its ends."""
+    if x <= sill[0][0]:
+        return sill[0][1]
+    for (xa, za), (xb, zb) in zip(sill, sill[1:]):
+        if x <= xb:
+            return za + (zb - za) * (x - xa) / (xb - xa)
+    return sill[-1][1]
+
+
+def pane_pieces(sill, top):
+    """A pane over the lower edge `sill` up to the level `top`, as convex (z, x) polygons, one per edge segment."""
+    if any(z >= top - EPS for _, z in sill):
+        raise ValueError("a side pane has no height")
+    return [[(za, xa), (zb, xb), (top, xb), (top, xa)] for (xa, za), (xb, zb) in zip(sill, sill[1:])]
+
+
+def side_surround(p, sill, top):
+    """A side pane's black surround as convex (z, x) polygons: a band at each end, then the foot along the sill."""
+    (x0, z0), (x1, z1) = sill[0], sill[-1]
+    if x1 + SURROUND > p["frontX"] - CORNER:
         raise ValueError("no room for the side glass surround ahead of the pane")
-    z = (glass_z[0] - SURROUND, glass_z[1])
-    return [
-        ((x[1], x[1] + SURROUND), z),
-        ((x[0] - SURROUND, x[0]), z),
-        (x, (z[0], glass_z[0])),
+
+    def band(xa, xb, z):
+        return [(z - SURROUND, xa), (z - SURROUND, xb), (top, xb), (top, xa)]
+
+    foot = [
+        [(za - SURROUND, xa), (zb - SURROUND, xb), (zb, xb), (za, xa)]
+        for (xa, za), (xb, zb) in zip(sill, sill[1:])
     ]
+    return [band(x1, x1 + SURROUND, z1), band(x0 - SURROUND, x0, z0)] + foot
 
 
 def windscreen_trim(p, shape, hues, ws, glass_z):
@@ -274,7 +309,7 @@ def doors(p, shape, hues, lines):
     width = SHUT[0]
     length, height, gap = HANDLE
     stripe_top = z0 + STRIPE[1]
-    sill = z0 + p["cab"]["glassSill"] - SURROUND
+    sill = side_sills(p)[0][0][1] - SURROUND
     handle_z = ((stripe_top + sill - height) / 2, (stripe_top + sill + height) / 2)
     if handle_z[0] < stripe_top + 0.01:
         raise ValueError("no room for the door handles between the stripe and the side glass")
@@ -308,6 +343,7 @@ def livery(p, shape, hues, lines):
         shape.slab((b, hw), (a, hw), relief, corner_z, hues["white"])
     line, gap = STRIPE_LINE
     stripe_x = spans((rear + 0.1, front - CORNER_LENGTH - 0.1), lines)
+    check_stripe(p, stripe_x)
     for side in (-1, 1):
         edge = (hw, hw + relief) if side > 0 else (-hw - relief, -hw)
         for x in stripe_x:
@@ -322,6 +358,19 @@ def livery(p, shape, hues, lines):
             hues["white"],
         )
         step_well(p, shape, hues, side, p["frontAxleX"] + radius + clearance[1] + STEP_CLEARANCE)
+
+
+def check_stripe(p, stripe_x):
+    """Each side pane's surround foot stays above the stripe wherever both run."""
+    stripe_top = p["frameTop"] + STRIPE[1]
+    for sill in side_sills(p):
+        for a, b in stripe_x:
+            lo, hi = max(a, sill[0][0]), min(b, sill[-1][0])
+            if lo >= hi:
+                continue
+            xs = [lo, hi] + [x for x, _ in sill if lo < x < hi]
+            if min(sill_at(sill, x) for x in xs) - SURROUND < stripe_top:
+                raise ValueError("a side pane's surround reaches the stripe")
 
 
 def step_well(p, shape, hues, side, x0):
@@ -528,6 +577,8 @@ def main():
     params = COMMON["load_params"](globals())
     if params["relief"] >= params["plateRelief"]:
         raise ValueError("the bumper face must stay behind the plate")
+    if params.get("schema") != 4:
+        raise ValueError("unknown cab params schema " + repr(params.get("schema")))
     if params["style"] not in ("day", "crew"):
         raise ValueError("unknown cab style " + repr(params["style"]))
     hashes = COMMON["provenance"](

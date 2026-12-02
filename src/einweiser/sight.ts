@@ -11,7 +11,7 @@ import type {
 } from '../contracts/vehicle';
 import { drawnFootprints } from '../sim/hitch';
 import { truckAnchors } from '../vehicles/anchors';
-import { type CabGlass, cabGlass, metres } from '../vehicles/cab';
+import { type CabGlass, cabGlass, metres, sillAt } from '../vehicles/cab';
 import { mirrorMounts, mirrorOptics } from '../vehicles/mirrors';
 import { resolveCoupling, resolveRig } from '../vehicles/resolve';
 
@@ -171,17 +171,20 @@ const toBody = (pose: Pose2, p: Vec3): Vec3 => {
 
 /** Whether the line from the eye to `p` (both in the truck's body frame) leaves the cab through glass. */
 export function throughGlass(g: CabGlass, eye: Vec3, p: Vec3): boolean {
-  const inBand = (z: number): boolean => z >= g.sill && z <= g.top;
   if (p.x > g.frontX) {
     const t = (g.frontX - eye.x) / (p.x - eye.x);
     const y = eye.y + t * (p.y - eye.y);
-    if (Math.abs(y) <= g.screen && inBand(eye.z + t * (p.z - eye.z))) return true;
+    const z = eye.z + t * (p.z - eye.z);
+    if (Math.abs(y) <= g.screen && z >= g.sill && z <= g.top) return true;
   }
   for (const side of [1, -1]) {
     if (side * p.y <= g.half) continue;
     const t = (side * g.half - eye.y) / (p.y - eye.y);
     const x = eye.x + t * (p.x - eye.x);
-    if (x >= g.sideRear && x <= g.sideFront && inBand(eye.z + t * (p.z - eye.z))) return true;
+    const z = eye.z + t * (p.z - eye.z);
+    if (x >= g.sideRear && x <= g.sideFront && z >= sillAt(g.sideSill, x) && z <= g.top) {
+      return true;
+    }
   }
   return false;
 }

@@ -1,6 +1,6 @@
 import type { TruckSpec } from '../contracts/vehicle';
 import { truckAnchors } from '../vehicles/anchors';
-import { metres, round } from '../vehicles/cab';
+import { cabGlass, metres, round } from '../vehicles/cab';
 import { REALISM_HUES } from './realism-hues';
 import { type TruckLook, TRUCK_LOOKS } from './livery';
 
@@ -15,6 +15,8 @@ export const TRUCK_WHEEL_RADIUS = 0.5;
 export const PLATE_RELIEF = 0.06; // plate stands this far ahead of the bumper face
 /** The cab's white side stripe above the frame top (cab_shell.py STRIPE); the tipper's stripe lines up with it. */
 export const CAB_STRIPE = [0.62, 0.76] as const;
+/** The crew cab's second side window behind the first (cab_shell.py CREW_GLASS): the pillar gap and its length. */
+export const CREW_GLASS = [0.74, 0.82] as const;
 
 export { metres, round } from '../vehicles/cab';
 export const hex = (rgb: number): string => `#${rgb.toString(16).padStart(6, '0')}`;
@@ -25,7 +27,7 @@ export function cabShellParams(spec: TruckSpec, look: TruckLook = TRUCK_LOOKS[sp
   const anchors = truckAnchors(spec);
   return {
     id: spec.id,
-    schema: 3,
+    schema: 4,
     style: look.cab.style,
     width: metres(spec.width),
     frontX: round(anchors.frontX),
@@ -44,6 +46,8 @@ export function cabShellParams(spec: TruckSpec, look: TruckLook = TRUCK_LOOKS[sp
       glassHeight: metres(cab.glassHeight),
       sideGlassSetback: metres(cab.sideGlassSetback),
       sideGlassLength: metres(cab.sideGlassLength),
+      /** The front side pane's lower edge, `[x, z]` points in the body frame. */
+      sideSill: cabGlass(spec).sideSill,
       grilleWidth: metres(cab.grilleWidth),
       grilleSill: metres(cab.grilleSill),
       grilleHeight: metres(cab.grilleHeight),

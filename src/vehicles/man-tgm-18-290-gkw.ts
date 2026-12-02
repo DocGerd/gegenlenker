@@ -17,6 +17,13 @@ const inBumper = "in the bumper, chosen inside UN R48 6.2.4.2's 1,200 mm; no sou
 const onFloor =
   "on the floor's rear face, chosen inside UN R48 6.4.4.2's 1,200 mm; no source found";
 
+const levelSill =
+  'level lower edge on photos of the LE (https://commons.wikimedia.org/wiki/File:Arcobr%C3%A4u_Bierlaster_-_MAN_LE_18.280.jpg) and the TGM (https://commons.wikimedia.org/wiki/File:THW_Sinsheim_-_MAN_TGM_18-290_-_THW_90256_-_2018-07-29_14-59-25.jpg), at the windscreen sill; no measured source';
+const mirrorDip =
+  'step down at the front by the mirror on the same photos, sized by eye; no measured source';
+const armrest =
+  'door card 0.15 m or less over the armrest on a MAN TG interior photo (https://commons.wikimedia.org/wiki/File:MAN_interior454.jpg); unmeasured';
+
 export const manTgm18290Gkw: TruckSpec = {
   id: 'man-tgm-18-290-gkw',
   name: 'MAN TGM 18.290 4x4 GKW',
@@ -61,6 +68,13 @@ export const manTgm18290Gkw: TruckSpec = {
     glassHeight: estimate(756, typical),
     sideGlassSetback: estimate(176, typical),
     sideGlassLength: estimate(924, crewCab),
+    sideSill: {
+      rear: estimate(900, levelSill),
+      front: estimate(900, levelSill),
+      dip: estimate(100, mirrorDip),
+      dipLength: estimate(300, mirrorDip),
+    },
+    armrestUnderSill: estimate(80, armrest),
     grilleWidth: estimate(1250, typical),
     grilleSill: estimate(144, typical),
     grilleHeight: estimate(540, typical),

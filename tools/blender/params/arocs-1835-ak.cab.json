@@ -1,6 +1,6 @@
 {
   "id": "arocs-1835-ak",
-  "schema": 3,
+  "schema": 4,
   "style": "day",
   "width": 2.5,
   "frontX": 5.35,
@@ -19,6 +19,12 @@
     "glassHeight": 0.756,
     "sideGlassSetback": 0.176,
     "sideGlassLength": 1.231,
+    "sideSill": [
+      [3.943, 2.1],
+      [4.924, 1.92707],
+      [4.984, 1.856493],
+      [5.174, 1.823]
+    ],
     "grilleWidth": 1.25,
     "grilleSill": 0.144,
     "grilleHeight": 0.54
