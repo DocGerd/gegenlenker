@@ -48,8 +48,8 @@ export type SightGeometry<P extends RigParams = RigParams> = {
   readonly eye: Vec3;
   readonly glass: CabGlass;
   readonly mirrors: readonly MirrorView[];
-  /** Each body's top above the road; solo, the truck's only. */
-  readonly heights: Readonly<Partial<Record<BodyId, number>>>;
+  /** Each body's top above the road; solo, the truck's only. `mudguard`: the trailer boxes after its body. */
+  readonly heights: Readonly<Partial<Record<BodyId | 'mudguard', number>>>;
   /** With a trailer: where the jaw catches the eye of one parked (`couplingReach`). */
   readonly jaw?: JawCatch;
 };
@@ -73,6 +73,7 @@ export function sightGeometry(truck: TruckSpec, trailer: TrailerSpec | null): Si
           : trailer.swapBodyHeight === undefined
             ? deck
             : deck + metres(trailer.swapBodyHeight),
+      ...(trailer.mudguardHeight === undefined ? {} : { mudguard: metres(trailer.mudguardHeight) }),
     };
   }
   return {
@@ -102,12 +103,16 @@ type Bodies = Pick<SimSnapshot, 'truck' | 'coupling' | 'dolly' | 'trailer' | 'hi
 type BodyOccluder = Occluder & { readonly body: BodyId };
 
 /** The rig's bodies at `s`, as drawn: uncoupled, the parked drawbar runs from its eye. */
-export const bodyOccluders = (g: SightGeometry, s: Bodies): BodyOccluder[] =>
-  drawnFootprints(g.params, s).map(({ body, obb }) => {
-    const height = g.heights[body];
-    if (height === undefined) throw new Error(`no height for the ${body}`);
-    return { body, obb, height };
+export const bodyOccluders = (g: SightGeometry, s: Bodies): BodyOccluder[] => {
+  let trailerBoxes = 0;
+  return drawnFootprints(g.params, s).map(({ body, obb }) => {
+    const top = g.heights[body];
+    if (top === undefined) throw new Error(`no height for the ${body}`);
+    // the trailer's boxes after its body are the mudguards beside a narrow housing (`bodyFootprints`)
+    const guard = body === 'trailer' && trailerBoxes++ > 0 ? g.heights.mudguard : undefined;
+    return { body, obb, height: Math.min(top, guard ?? top) };
   });
+};
 
 /** Whether the segment `a`-`b` passes through the box: its ground track clipped to the box, then the lower clip end against the top. */
 export function blocks(o: Occluder, a: Vec3, b: Vec3): boolean {
