@@ -4,7 +4,6 @@ on:
   push:
     branches: [develop, main]
   pull_request:
-    branches: [develop, main, 'release/**', 'hotfix/**']
   schedule:
     - cron: '17 4 * * 1'
   workflow_dispatch:
