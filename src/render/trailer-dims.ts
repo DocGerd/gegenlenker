@@ -288,6 +288,7 @@ const HUES = {
     base: hex(REALISM_HUES.chevronBlack),
     white: hex(REALISM_HUES.liveryWhite),
     silver: hex(REALISM_HUES.whiteAluminium),
+    red: hex(REALISM_HUES.contourRear),
     yellow: hex(REALISM_HUES.signalYellow),
     contour: hex(REALISM_HUES.contourSide),
   },
