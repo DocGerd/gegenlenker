@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
-// `webgpu` and `einweiser-gate` are advisory: they report, but do not gate a merge. `release` tags after `deploy`, and
+// `webgpu`, `einweiser-gate` and `verify-layout` are advisory: they report, but do not gate a merge. `release` tags after `deploy`, and
 // the deploy chains run only after a push, so a gate on them would hold every merge.
 const NOT_GATED = new Set([
   'check',
@@ -16,6 +16,7 @@ const NOT_GATED = new Set([
   'deploy-uat',
   'webgpu',
   'einweiser-gate',
+  'verify-layout',
 ]);
 
 type Permissions = Record<string, string> | string;
@@ -102,14 +103,17 @@ it('the scoped jobs wait for changes, which feeds them and the check', () => {
     const value = jobs[name]?.needs;
     return Array.isArray(value) ? value : value === undefined ? [] : [value];
   };
-  for (const name of ['e2e', 'channels', 'webgpu', 'einweiser-gate', 'check'])
+  for (const name of ['e2e', 'channels', 'webgpu', 'einweiser-gate', 'verify-layout', 'check'])
     expect(needs(name), name).toContain('changes');
   expect(jobs['webgpu']?.if).toContain("needs.changes.outputs.e2e == 'true'");
   expect(jobs['einweiser-gate']?.if).toContain("needs.changes.outputs.gate == 'true'");
-  expect(Object.keys(jobs['changes']?.outputs ?? {}).sort()).toEqual(['e2e', 'gate']);
+  expect(jobs['verify-layout']?.if).toContain("needs.changes.outputs.layout == 'true'");
+  expect(Object.keys(jobs['changes']?.outputs ?? {}).sort()).toEqual(['e2e', 'gate', 'layout']);
   // Without the PR head, `tools/ci-changes.ts` cannot tell GitHub's merge from a head that merged its base.
   const scope = jobs['changes']?.steps?.find((step) => step.id === 'scope');
   expect(scope?.env?.['HEAD_SHA']).toBe('${{ github.event.pull_request.head.sha }}');
+  // A push is narrowed only when its first parent is the tip it was pushed over.
+  expect(scope?.env?.['BEFORE_SHA']).toBe('${{ github.event.before }}');
 });
 
 describe('the check script', () => {
@@ -125,7 +129,7 @@ describe('the check script', () => {
     JSON.stringify({
       changes: {
         result: results.changes ?? 'success',
-        outputs: { e2e: changes, gate: changes },
+        outputs: { e2e: changes, gate: changes, layout: changes },
       },
       lint: { result: results.lint ?? 'success' },
       unit: ok,

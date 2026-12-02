@@ -17,6 +17,7 @@ Run it when a change touches any of these (the covered files):
 - `src/contracts/render.ts`: `ViewRects`, `TOP_DOWN_SHARE_LIMITS`, `DEFAULT_TOP_DOWN_LAYOUT`.
 - `src/i18n/en.ts`, `src/i18n/de.ts`: the toast and goal-cue texts that `wrapLines` wraps.
 - `src/styles/tokens.css`, `src/input/controls.css`, `src/hud/hud.css`: the control, wheel, legend and toast geometry the code copies and `viewports-css.ts` reads.
+- `src/hud/pane-layout.ts` (toolbar reserve, key list and aid overlay placement, `measurePanelsBottom`, mirror placement), `src/hud/hud-markup.ts`, `src/input/legend.ts` (the legend's rows), `src/hud/toast.ts`, `src/hud/goal-cue.ts`, `src/hud/sight-cue.ts` (the message stack and cue): the pane, legend and message geometry split out of `hud.ts`.
 - `src/hud/hud.ts`: the legend states (`SHORT_SCREEN`, `SHORT_HEIGHT`, `COMPACT_WIDTH*`, `spansRight`), the rows each lists (a coupling exercise adds one) and `legendBox()`, which also reports the box's own height (`boxHeight`) and that height over a cockpit either side of `SHORT_HEIGHT` (`states`).
 
 ## Run
@@ -26,6 +27,8 @@ Run it when a change touches any of these (the covered files):
 - `VERIFY_LAYOUT_W=1280-1400 VERIFY_LAYOUT_H=585-700 pnpm verify:layout`: one custom box, for bisecting a failure. Both must be set; one alone, or a malformed one, throws.
 
 Bounds are every integer CSS width x height in each box of `DEFAULT_BOXES` and `FULL_BOXES` in the spec. The default boxes are not contiguous: a size between them is not claimed.
+
+CI runs the default bounds as the advisory `verify-layout` job (it reports, never gates a merge) on a PR into a branch other than `main`, and on a `develop` push, when the change touches a covered file or the sweep's spec. `LAYOUT_COVERED` in `tools/ci-changes.ts` holds that list; `tools/ci-changes.test.ts` fails when it differs from the lists in this file, so edit all three together.
 
 ## Read the output
 
@@ -69,10 +72,10 @@ When a change intentionally alters a promise, edit the property in the spec in t
 
 ## Coverage record
 
-Sync commit: `2c4a203`, the develop merge commit this verification was last synced to. A skill cannot hold its own SHA, so staleness is measured against the covered files:
+Sync commit: `51222ab`, the develop merge commit this verification was last synced to. A skill cannot hold its own SHA, so staleness is measured against the covered files:
 
 ```
-git log --oneline 2c4a203..HEAD -- src/render/viewports.ts src/render/cockpit-band.ts src/render/cockpit-camera.ts src/render/close-mirror.ts src/render/quality.ts src/contracts/render.ts src/i18n/en.ts src/i18n/de.ts src/styles/tokens.css src/input/controls.css src/hud/hud.css src/hud/hud.ts
+git log --oneline 51222ab..HEAD -- src/render/viewports.ts src/render/cockpit-band.ts src/render/cockpit-camera.ts src/render/close-mirror.ts src/render/quality.ts src/contracts/render.ts src/i18n/en.ts src/i18n/de.ts src/styles/tokens.css src/input/controls.css src/hud/hud.css src/hud/hud.ts src/hud/pane-layout.ts src/hud/hud-markup.ts src/hud/toast.ts src/hud/goal-cue.ts src/hud/sight-cue.ts src/input/legend.ts
 ```
 
 With the code at the sync commit and the spec synced to it, the check exits 0: every counterexample is a known finding, filed as an issue and listed in `KNOWN_FINDINGS`.
