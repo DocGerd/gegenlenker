@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.10.0",
+    "date": "2026-12-02",
+    "entries": [
+      {
+        "id": "756.fixed",
+        "category": "fixed",
+        "prs": [756],
+        "en": "In the cockpit, the side windows now reach down towards the armrest, so a glance to either side shows the ground beside the cab, and the crew cabs' rear side windows are open from inside."
+      },
+      {
+        "id": "758.added",
+        "category": "added",
+        "prs": [758],
+        "en": "The drive view has a restart button beside Pause that starts the run over without scoring or a replay; once the run is under way it asks first."
+      }
+    ]
+  },
+  {
     "version": "1.9.0",
     "date": "2026-12-02",
     "entries": [
