@@ -487,9 +487,10 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
     freeCameraButton.setAttribute('aria-label', label);
     freeCameraButton.addEventListener('click', toggleFree, { signal });
   }
-  query(hud, 'action', HTMLElement).addEventListener('click', () => emit({ type: 'pause' }), {
-    signal,
-  });
+  const pauseButton = query(hud, 'action', HTMLElement);
+  pauseButton.title = `${t('pause')} (${t('keyEsc')})`;
+  pauseButton.setAttribute('aria-label', t('pause'));
+  pauseButton.addEventListener('click', () => emit({ type: 'pause' }), { signal });
   const restartButton = query(hud, 'restart', HTMLElement);
   restartButton.title = t('restart');
   restartButton.setAttribute('aria-label', t('restart'));

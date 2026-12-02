@@ -28,8 +28,6 @@ const STOP_BLOCK = 55;
 const STOP_GAP = 8;
 const MIRROR_GAP = 8;
 const COCKPIT_LABEL = 32;
-/** The pause and restart buttons (`.hud-action`) at the screen's top right corner; mirrors `--hud-action-w` in hud.css. */
-const ACTION_WIDTH = 144;
 /** Per side, so the area grows by its square. */
 const MIRROR_SCALE = 1.22;
 /** The opaque HUD band's share of the cockpit height; mirrors `--hud-band` in hud.css. */
@@ -939,17 +937,9 @@ export function messageColumn(
   }
   const area = belowCutOut(cockpit, insets);
   const x = mirrorLeft.x + mirrorLeft.width + MESSAGE_GAP;
+  if (front !== null) return { ...area, x, width: front.x - MESSAGE_GAP - x, cueYields: false };
+  const between = { x, width: mirrorRight.x - MESSAGE_GAP - x };
   const cssWidth = Math.max(cockpit.x + cockpit.width, topDown.x + topDown.width);
-  // The buttons stand over the cockpit's top right corner, in the same band as the toast.
-  const actionLeft =
-    area.y < insets.top + INSET + tokenPx('--size-target', 44) + MESSAGE_GAP
-      ? cssWidth - insets.right - INSET - ACTION_WIDTH - MESSAGE_GAP
-      : Infinity;
-  if (front !== null) {
-    const right = Math.min(front.x - MESSAGE_GAP, actionLeft);
-    return { ...area, x, width: right - x, cueYields: false };
-  }
-  const between = { x, width: Math.min(mirrorRight.x - MESSAGE_GAP, actionLeft) - x };
   const cssHeight = Math.max(cockpit.y + cockpit.height, topDown.y + topDown.height);
   const controls = controlsHeight(cssWidth, cssHeight, insets);
   const fits =

@@ -68,7 +68,6 @@ describe('the viewports.ts fallbacks match the CSS', () => {
 
   it('the control constants equal the CSS', () => {
     expect(numberConst(SOURCE.viewports, 'INSET'), 'INSET').toBe(GEOM.space4);
-    expect(numberConst(SOURCE.viewports, 'ACTION_WIDTH'), 'ACTION_WIDTH').toBe(GEOM.actionW);
     expect(numberConst(SOURCE.viewports, 'GEARS_WIDTH'), 'GEARS_WIDTH').toBeCloseTo(GEOM.gearsW, 9);
     expect(numberConst(SOURCE.viewports, 'LEGEND_WIDTH'), 'LEGEND_WIDTH').toBe(GEOM.legendW);
     expect(numberConst(SOURCE.viewports, 'LABEL_BLOCK'), 'LABEL_BLOCK').toBe(GEOM.labelBlock);
