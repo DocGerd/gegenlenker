@@ -20,7 +20,6 @@ export const CREW_GLASS = [0.74, 0.82] as const;
 
 export { metres, round } from '../vehicles/cab';
 export const hex = (rgb: number): string => `#${rgb.toString(16).padStart(6, '0')}`;
-
 /** Inputs of `tools/blender/cab_shell.py`, in the sim body frame: metres, +X forward, +Y left, +Z up. */
 export function cabShellParams(spec: TruckSpec, look: TruckLook = TRUCK_LOOKS[spec.id]) {
   const { cab } = spec;
@@ -60,6 +59,7 @@ export function cabShellParams(spec: TruckSpec, look: TruckLook = TRUCK_LOOKS[sp
       beacon: hex(REALISM_HUES.beaconBlue),
       black: hex(REALISM_HUES.chevronBlack),
       silver: hex(REALISM_HUES.whiteAluminium),
+      trim: hex(REALISM_HUES.trimGrey),
     },
   };
 }
