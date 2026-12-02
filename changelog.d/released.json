@@ -1,5 +1,29 @@
 [
   {
+    "version": "1.9.0",
+    "date": "2026-12-02",
+    "entries": [
+      {
+        "id": "733.fixed",
+        "category": "fixed",
+        "prs": [733],
+        "en": "The Arocs no longer carries a ladder on its dropside."
+      },
+      {
+        "id": "734.changed",
+        "category": "changed",
+        "prs": [734],
+        "en": "On a rigid-drawbar trailer, the coupling procedure's eye-height step now says to crank the jockey wheel."
+      },
+      {
+        "id": "745.fixed",
+        "category": "fixed",
+        "prs": [745],
+        "en": "Behind the AVS DW 50 DE 15, the driver now sees an Einweiser standing beside the housing over its low mudguards; they no longer hide him as if they were as tall as the housing."
+      }
+    ]
+  },
+  {
     "version": "1.8.0",
     "date": "2026-12-01",
     "entries": [
