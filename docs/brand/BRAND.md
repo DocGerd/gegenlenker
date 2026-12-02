@@ -118,6 +118,7 @@ Vehicle detail, yard props (fence grid, hall cladding and roofs, containers, mas
 | `plateEuStar`     | `#ffcc00` | plate EU stars                                                               |
 | `anthracite`      | `#293133` | glass, bumper, hubs, truck rims, tread; yard and industrial family, RAL 7016 |
 | `whiteAluminium`  | `#a5a5a5` | trailer and dolly rims, truck nuts; yard and industrial family, RAL 9006     |
+| `trimGrey`        | `#3a3b3d` | cab grille bars, bumper intake slats and roof hatch seal                     |
 | `containerBlue`   | `#1e4a8a` | shipping container                                                           |
 | `containerRed`    | `#9a2d22` | shipping container                                                           |
 | `containerGreen`  | `#2f6b4a` | shipping container                                                           |
