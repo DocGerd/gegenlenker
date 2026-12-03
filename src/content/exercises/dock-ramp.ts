@@ -14,7 +14,7 @@ export const dockRamp: ExerciseDefinition = {
       y: RAMP.minY - RAMP_GAP,
       heading: -Math.PI / 2,
     },
-    length: 8,
+    length: 10,
     width: 3,
   },
   tolerances: { position: 0.3, angle: 2 },

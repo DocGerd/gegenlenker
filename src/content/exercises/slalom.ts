@@ -32,7 +32,7 @@ export const slalom: ExerciseDefinition = {
   id: 'slalom',
   layout: 'depot',
   start: { x: 16, y: 20, heading: 0 },
-  target: { pose: { x: 2.5, y: 20, heading: 0 }, length: 6, width: 3 },
+  target: { pose: { x: 2.5, y: 20, heading: 0 }, length: 10, width: 3 },
   tolerances: { position: 1, angle: 6 },
   waypoint: { x: 92, y: 20 },
   obstacles: obstacles(),
