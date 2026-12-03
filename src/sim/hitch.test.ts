@@ -502,7 +502,7 @@ describe.each(pairs)('$name', ({ p, jaw }) => {
 });
 
 it('drops a turntable stop with the trailer: uncoupled at the stop, the truck drives forward', () => {
-  const pair = pairs.find((c) => c.name === 'man-le-18-280 + hueffermann-hpa-24-81-l');
+  const pair = pairs.find((c) => c.name === 'man-le-18-280 + krone-azw-18');
   if (pair === undefined) throw new Error('no pair');
   const sim = parkedSim(pair.p, pair.jaw, approach(pair.p, 0, 0, 1));
   let s = reverse(sim, 0.2);

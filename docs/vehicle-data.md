@@ -222,8 +222,8 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | Krone AZW 18 | eye.width | 90 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
 | Krone AZW 18 | eye.heightRange | 300 mm | UN R55 annex 5 5.3.2 requires at least 300 mm up and down; the trailer's own range is not published |
 | Krone AZW 18 | eye.shank | 500 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
-| Krone AZW 18 | frontOverhang | 600 mm | fits a 7.45 m swap body |
-| Krone AZW 18 | rearOverhang | 1675 mm | length to eye − drawbar − wheelbase |
+| Krone AZW 18 | frontOverhang | 1355 mm | a 7.45 m swap body ending flush with the frame end; the datasheet (SOURCES.K) lays the frame out for a 7.15 m body flush at the rear, with its front stop 1,060 mm ahead of the turntable |
+| Krone AZW 18 | rearOverhang | 925 mm | length to eye − drawbar − wheelbase: the frame end in the datasheet drawing (SOURCES.K), taken as the swap body rear |
 | Krone AZW 18 | width | 2550 mm | typical for the vehicle class, no source found |
 | Krone AZW 18 | track | 2040 mm | typical for the vehicle class, no source found |
 | Krone AZW 18 | deckHeight | 1280 mm | midpoint of 1,190–1,370 frame height |
@@ -249,11 +249,11 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | Hüffermann HPA 24.81 L | eye.width | 90 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
 | Hüffermann HPA 24.81 L | eye.heightRange | 300 mm | UN R55 annex 5 5.3.2 requires at least 300 mm up and down; the trailer's own range is not published |
 | Hüffermann HPA 24.81 L | eye.shank | 500 mm | typical proportions of a 40 mm Zugöse (ISO 8755 / DIN 74054) and its shank; no measured source |
-| Hüffermann HPA 24.81 L | wheelbase | 5600 mm | from platform length and typical axle positions |
+| Hüffermann HPA 24.81 L | wheelbase | 5250 mm | front axle to the middle of the spread tandem, measured on the side photo of the THW Itzehoe HPA 24.81 L (https://bos-fahrzeuge.info/einsatzfahrzeuge/227953/Heros_Itzehoe_41Anh-Tieflader/photo/773809), scaled by the sourced 3,060 mm ramp height and corrected for the rims shrinking towards the rear; turntable over the front axle; about ±4 % |
 | Hüffermann HPA 24.81 L | rearAxleCount | 2 | inferred from 24 t gross weight and model family |
-| Hüffermann HPA 24.81 L | rearAxleSpacing | 1310 mm | typical for the vehicle class, no source found |
-| Hüffermann HPA 24.81 L | frontOverhang | 900 mm | typical for the vehicle class, no source found |
-| Hüffermann HPA 24.81 L | rearOverhang | 2220 mm | fitted to sourced overall length |
+| Hüffermann HPA 24.81 L | rearAxleSpacing | 1900 mm | spread tandem with a tool box between the axles, measured on the side photo of the THW Itzehoe HPA 24.81 L (https://bos-fahrzeuge.info/einsatzfahrzeuge/227953/Heros_Itzehoe_41Anh-Tieflader/photo/773809), scaled by the sourced 3,060 mm ramp height and corrected for the rims shrinking towards the rear; turntable over the front axle; about ±4 % |
+| Hüffermann HPA 24.81 L | frontOverhang | 500 mm | the deck front just ahead of the front tyre, measured on the side photo of the THW Itzehoe HPA 24.81 L (https://bos-fahrzeuge.info/einsatzfahrzeuge/227953/Heros_Itzehoe_41Anh-Tieflader/photo/773809), scaled by the sourced 3,060 mm ramp height and corrected for the rims shrinking towards the rear; turntable over the front axle; about ±4 % |
+| Hüffermann HPA 24.81 L | rearOverhang | 2570 mm | fitted to sourced overall length; the photo gives about 2,540 mm (measured on the side photo of the THW Itzehoe HPA 24.81 L (https://bos-fahrzeuge.info/einsatzfahrzeuge/227953/Heros_Itzehoe_41Anh-Tieflader/photo/773809), scaled by the sourced 3,060 mm ramp height and corrected for the rims shrinking towards the rear; turntable over the front axle; about ±4 %) |
 | Hüffermann HPA 24.81 L | track | 2040 mm | typical for the vehicle class, no source found |
 | Hüffermann HPA 24.81 L | deckHeight | 700 mm | typical for the vehicle class, no source found |
 | Hüffermann HPA 24.81 L | couplingLimit | 80 ° | mechanical stop near 90°: drawbar meets frame or truck rear corner |

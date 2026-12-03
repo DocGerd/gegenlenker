@@ -24,6 +24,7 @@ import {
   DRAWBAR_SPREAD,
   LAFETTE,
   lafetteGuard,
+  PLATE_RADIUS,
   lowLoaderDeck,
   RAMP_GAP,
   RAMP_HEIGHT,
@@ -130,7 +131,7 @@ const SIDE_MARKER_REACH = 3; // R48 6.18.4.3, foremost marker from the front
 const TRAILER_FRONT = { bracket: 0.1, inset: 0.005, gap: 0.01 } as const;
 /** Width (m) above which end-outline markers may be fitted: R48 6.13.1, StVZO §51b(2) with §49a(1). */
 const END_OUTLINE_FROM = 1.8;
-const DOLLY_MARKER = { behindKink: 0.3, bracket: 0.05, relief: 0.02 } as const;
+const DOLLY_MARKER = { bracket: 0.05, relief: 0.02 } as const;
 /**
  * A front position lamp on the front mudguard of wheels outboard of the body: `reach` is the
  * mudguard's outer radius over the tyre's (gap and thickness of `MUDGUARD` in `trailer_shell.py`), and
@@ -737,7 +738,8 @@ export function trailerLamps(spec: TrailerSpec, variant: LampVariant): LampLayou
   // a rigid drawbar belongs to the body, whose own side markers cover its length
   if (spec.joint === 'turntable') {
     const dollyFrame = trailerFrame(spec);
-    const xc = dollyFrame.kink - DOLLY_MARKER.behindKink;
+    // midway along the arms from the plate to the hinge, within R48 6.18.4's 3 m of the body's markers
+    const xc = (PLATE_RADIUS + dollyFrame.kink) / 2;
     const armY = DRAWBAR_SPREAD * (1 - xc / a.eye.x) + ARM_WIDTH / 2;
     for (const side of SIDES) {
       const outer = armY + DOLLY_MARKER.bracket;
