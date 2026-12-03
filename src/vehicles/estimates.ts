@@ -14,13 +14,14 @@ const UNITS: Readonly<Record<string, string>> = {
 const isParam = (node: object): node is Param =>
   'value' in node && 'status' in node && 'source' in node;
 
-function* estimates(node: object, path: string[]): Generator<[string[], Param]> {
+/** Every estimated `Param` under `node` with its key path. */
+export function* estimatedParams(node: object, path: string[] = []): Generator<[string[], Param]> {
   if (isParam(node)) {
     if (node.status === 'estimate') yield [path, node];
     return;
   }
   for (const [key, child] of Object.entries(node as Record<string, unknown>)) {
-    if (typeof child === 'object' && child !== null) yield* estimates(child, [...path, key]);
+    if (typeof child === 'object' && child !== null) yield* estimatedParams(child, [...path, key]);
   }
 }
 
@@ -29,7 +30,7 @@ const cell = (text: string): string => text.replaceAll('|', '\\|');
 export function estimatesTable(): string {
   const rows = ['| Vehicle | Parameter | Value | Basis |', '| --- | --- | --- | --- |'];
   for (const spec of [...trucks, ...trailers]) {
-    for (const [path, param] of estimates(spec, [])) {
+    for (const [path, param] of estimatedParams(spec)) {
       const unit = UNITS[path[path.length - 1] ?? ''] ?? 'mm';
       const value = unit === '' ? `${param.value}` : `${param.value} ${unit}`;
       rows.push(`| ${cell(spec.name)} | ${path.join('.')} | ${value} | ${cell(param.source)} |`);
