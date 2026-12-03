@@ -149,4 +149,20 @@ describe('createContactQuery', () => {
     const query = createContactQuery([obstacle('a', box(50, 50, 1, 1))]);
     expect(query([truck(clearTruck), drawbar(clearDrawbar), trailer(clearTrailer)])).toBeNull();
   });
+
+  it('reports a hard contact before a soft one, and else every soft obstacle touched', () => {
+    const cone = (id: string, obb: Obb): Obstacle => ({ ...obstacle(id, obb), soft: true });
+    const cones = [cone('k', box(-12, 0, 0.2, 0.2)), cone('l', box(1, 1, 0.2, 0.2))];
+    const bodies = [truck(clearTruck), drawbar(clearDrawbar), trailer(clearTrailer)];
+    expect(createContactQuery([...cones, obstacle('c', box(0, 0, 1, 1))])(bodies)).toEqual({
+      body: 'truck',
+      obstacleId: 'c',
+      point: { x: 0, y: 0 },
+    });
+    expect(createContactQuery(cones)(bodies)).toMatchObject({
+      body: 'truck',
+      obstacleId: 'l',
+      soft: ['l', 'k'],
+    });
+  });
 });

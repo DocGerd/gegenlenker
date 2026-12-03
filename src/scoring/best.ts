@@ -98,6 +98,7 @@ function toResult(v: unknown): RunResult | null {
     !isMeasure(r.positionError) ||
     !isMeasure(r.angleError) ||
     !isCount(r.contacts) ||
+    (r.softContacts !== undefined && !isCount(r.softContacts)) ||
     !isCount(r.jackknifes) ||
     !isCount(r.directionChanges) ||
     !isMeasure(r.time)
@@ -116,6 +117,7 @@ function toResult(v: unknown): RunResult | null {
     positionError: r.positionError,
     angleError: r.angleError,
     contacts: r.contacts,
+    ...(r.softContacts === undefined ? {} : { softContacts: r.softContacts }),
     jackknifes: r.jackknifes,
     directionChanges: r.directionChanges,
     time: r.time,

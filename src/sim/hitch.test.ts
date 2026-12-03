@@ -307,6 +307,18 @@ describe.each(pairs)('$name', ({ p, jaw }) => {
     expect(s.hitch?.strike).toBeNull();
   });
 
+  it('strikes a closed jaw while the truck touches a soft obstacle', () => {
+    const cone: ContactQuery = (bodies) => {
+      const truck = bodies.find((b) => b.body === 'truck');
+      if (truck === undefined) return null;
+      const point = { x: truck.obb.cx, y: truck.obb.cy };
+      return { body: 'truck', obstacleId: 'cone', point, soft: ['cone'] };
+    };
+    const s = reverse(parkedSim(p, jaw, approach(p, 0, 0), cone, { jawOpen: false }), 0.2);
+    expect(s.hitch).toMatchObject({ coupled: false, strike: 'jawClosed' });
+    expect(s).toMatchObject({ contacts: 2, softContacts: 1 });
+  });
+
   it('closes at any approach speed and keeps the fastest', () => {
     const sim = parkedSim(p, jaw, approach(p, 0, 0, 3));
     const s = reverse(sim, 1);

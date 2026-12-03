@@ -126,6 +126,7 @@ export const de: Record<MessageKey, string> = {
   couplingAngle: 'Kupp\u00ADlungs\u00ADwin\u00ADkel',
   turntableAngle: 'Dreh\u00ADsche\u00ADmel\u00ADwin\u00ADkel',
   contacts: 'Berührungen',
+  softContacts: 'Davon Leitkegel',
   jackknifes: 'Anschläge',
   directionChanges: 'Richtungs\u00ADwechsel',
   time: 'Zeit',

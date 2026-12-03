@@ -1,5 +1,5 @@
 import type { Obstacle } from '../contracts/layout';
-import type { BodyFootprint, ContactQuery, Obb, Vec2 } from '../contracts/sim';
+import type { BodyFootprint, ContactQuery, Obb, SimContact, Vec2 } from '../contracts/sim';
 import { OVERLAP_EPSILON } from './constants';
 
 const radius = (obb: Obb): number => Math.hypot(obb.halfLength, obb.halfWidth);
@@ -102,22 +102,35 @@ const hit = (a: Obb, b: Obb): boolean =>
 /** `obstacleId` of a truck-against-trailer contact. */
 export const SELF_OBSTACLE_ID = 'self';
 
-export const createContactQuery =
-  (obstacles: readonly Obstacle[]): ContactQuery =>
-  (bodies: readonly BodyFootprint[]) => {
+/** Hard obstacles in list order, then the truck against its trailer, then every soft obstacle at once. */
+export const createContactQuery = (obstacles: readonly Obstacle[]): ContactQuery => {
+  const hard = obstacles.filter((o) => o.soft !== true);
+  const soft = obstacles.filter((o) => o.soft === true);
+  return (bodies: readonly BodyFootprint[]) => {
     for (const { body, obb } of bodies) {
-      for (const obstacle of obstacles) {
+      for (const obstacle of hard) {
         if (hit(obb, obstacle.obb)) {
           return { body, obstacleId: obstacle.id, point: contactPoint(obb, obstacle.obb) };
         }
       }
     }
     const truck = bodies.find((b) => b.body === 'truck');
-    if (truck === undefined) return null;
-    for (const { body, obb } of bodies) {
-      if (body === 'trailer' && hit(truck.obb, obb)) {
-        return { body, obstacleId: SELF_OBSTACLE_ID, point: contactPoint(truck.obb, obb) };
+    if (truck !== undefined) {
+      for (const { body, obb } of bodies) {
+        if (body === 'trailer' && hit(truck.obb, obb)) {
+          return { body, obstacleId: SELF_OBSTACLE_ID, point: contactPoint(truck.obb, obb) };
+        }
       }
     }
-    return null;
+    let first: SimContact | null = null;
+    const touched: string[] = [];
+    for (const { body, obb } of bodies) {
+      for (const obstacle of soft) {
+        if (touched.includes(obstacle.id) || !hit(obb, obstacle.obb)) continue;
+        touched.push(obstacle.id);
+        first ??= { body, obstacleId: obstacle.id, point: contactPoint(obb, obstacle.obb) };
+      }
+    }
+    return first === null ? null : { ...first, soft: touched };
   };
+};

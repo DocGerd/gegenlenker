@@ -154,6 +154,8 @@ export function createSimulation(
   let blockedSign = 0;
   let blockedContact: SimContact | null = null;
   let contactCount = 0;
+  /** Soft obstacles count once a run: a cone knocked over stays down. */
+  const struck = new Set<string>();
   let jackknifes = 0;
   let directionChanges = 0;
   let lastSign = 0;
@@ -171,30 +173,38 @@ export function createSimulation(
     );
   };
 
+  type Rejection = { reason: BlockReason; key: string; contact?: SimContact };
+  /** What a state runs into: a rejection, or else the soft obstacles it touches, which do not stop it. */
+  type Hits = { rejected: Rejection | null; soft: readonly string[] };
+  const hard = (hit: SimContact | null): SimContact | null =>
+    hit?.soft === undefined ? hit : null;
+
   /** Coupled, the whole combination; uncoupled, the truck alone against the obstacles and the parked trailer. */
-  const rejection = (
-    next: KinematicState,
-    coupled = parked === null,
-  ): { reason: BlockReason; key: string; contact?: SimContact } | null => {
+  const hits = (next: KinematicState, coupled = parked === null): Hits => {
     let hit: SimContact | null;
+    let soft: readonly string[];
     if (coupled || hitch === null || parked === null) {
       const pivot = pivotViolation(params, next);
       if (pivot !== null) {
         const angle = pivot === 'coupling' ? couplingAngle(next) : turntableAngle(next);
-        return { reason: pivot, key: `${pivot}:${Math.sign(angle)}` };
+        return { rejected: { reason: pivot, key: `${pivot}:${Math.sign(angle)}` }, soft: [] };
       }
       hit = contacts(bodyFootprints(params, joints(params, next)));
+      soft = hit?.soft ?? [];
     } else {
       const bodies = bodyFootprints(hitch.truck, jointsOf(next));
       const from = bodyFootprints(hitch.truck, jointsOf(q));
+      const yard = contacts(bodies);
       // the funnel swings a rigid body about its axle, which the yard has not checked it at
       const swung =
         rigid && next.th1 !== q.th1 ? contacts(standingBodies(hitch.params, next)) : null;
-      hit = contacts(bodies) ?? swung ?? parkedFor(next).contacts(from)(bodies);
+      hit = hard(yard) ?? hard(swung) ?? parkedFor(next).contacts(from)(bodies);
+      soft = [...(yard?.soft ?? []), ...(swung?.soft ?? [])];
     }
-    return hit === null
-      ? null
-      : { reason: 'contact', key: `contact:${hit.body}:${hit.obstacleId}`, contact: hit };
+    const blocking = hard(hit);
+    if (blocking === null) return { rejected: null, soft };
+    const key = `contact:${blocking.body}:${blocking.obstacleId}`;
+    return { rejected: { reason: 'contact', key, contact: blocking }, soft: [] };
   };
 
   /**
@@ -203,7 +213,7 @@ export function createSimulation(
    * turns with the drawbar), and the turntable moves at most one step's travel along the drawbar. Null
    * where it does not catch, or the coupled rig would be rejected.
    */
-  const caught = (next: KinematicState): KinematicState | null => {
+  const caught = (next: KinematicState): (Hits & { next: KinematicState }) | null => {
     if (hitch === null || parked === null) return null;
     const { dolly } = parked;
     const j = parkedJoints(hitch.params, next, dolly);
@@ -213,7 +223,8 @@ export function createSimulation(
     if (!takes(hitch.jaw, { eyeHeight, jawOpen }, at, next.th0, next.th1)) return null;
     const th1 = Math.atan2(j.coupling.y - dolly.y, j.coupling.x - dolly.x);
     const joined = rigid ? { ...next, th1, th2: th1 } : { ...next, th1 };
-    return rejection(joined, true) === null ? joined : null;
+    const found = hits(joined, true);
+    return found.rejected === null ? { next: joined, ...found } : null;
   };
 
   /** Uncoupled, `next` with the drawbar yawed so the eye stays inside the funnel (`guided`); null where it jams. */
@@ -226,18 +237,17 @@ export function createSimulation(
     return rigid ? { ...next, th1, th2: th1 } : { ...next, th1 };
   };
 
-  /** `moved` as the funnel leaves it, and what rejects it: a jam in the funnel, or `rejection`. */
-  const settle = (
-    moved: KinematicState,
-  ): { next: KinematicState; rejected: ReturnType<typeof rejection> } => {
+  /** `moved` as the funnel leaves it, and what it runs into: a jam in the funnel, or `hits`. */
+  const settle = (moved: KinematicState): Hits & { next: KinematicState } => {
     const next = guide(moved);
-    if (next !== null) return { next, rejected: rejection(next) };
+    if (next !== null) return { next, ...hits(next) };
     if (hitch === null) throw new Error('only a parked drawbar jams');
     const eye = eyeOf(hitch.params, jointsOf(moved).dolly);
     const contact = { body: 'drawbar', obstacleId: SELF_OBSTACLE_ID, point: eye } as const;
     return {
       next: moved,
       rejected: { reason: 'contact', key: `contact:drawbar:${SELF_OBSTACLE_ID}`, contact },
+      soft: [],
     };
   };
 
@@ -293,6 +303,7 @@ export function createSimulation(
             }
           : null,
       contacts: contactCount,
+      ...(struck.size === 0 ? {} : { softContacts: struck.size }),
       jackknifes,
       directionChanges,
       ...(hitch === null
@@ -356,8 +367,7 @@ export function createSimulation(
       if (!held && speed !== 0) {
         const moved = integrate(q, speed, delta);
         const joined = speed < 0 ? caught(moved) : null;
-        const { next, rejected } =
-          joined === null ? settle(moved) : { next: joined, rejected: null };
+        const { next, rejected, soft } = joined ?? settle(moved);
         if (rejected !== null) {
           if (!incident.has(rejected.key)) {
             incident.add(rejected.key);
@@ -375,6 +385,10 @@ export function createSimulation(
             parked = parkedFor(next);
           q = next;
           blocked = null;
+          for (const id of soft) {
+            if (!struck.has(id)) contactCount += 1;
+            struck.add(id);
+          }
           if (hitch !== null && parked === null) checklist = towOff(checklist, speed * DT);
           travelledSinceRejection += Math.abs(speed) * DT;
           if (travelledSinceRejection >= EVENT_CLEAR_DISTANCE) incident.clear();

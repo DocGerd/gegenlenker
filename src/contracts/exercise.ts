@@ -67,6 +67,8 @@ export type RunResult = {
   readonly positionError: number;
   readonly angleError: number;
   readonly contacts: number;
+  /** Of `contacts`, the soft obstacles touched (`SimSnapshot.softContacts`); absent while none. */
+  readonly softContacts?: number;
   readonly jackknifes: number;
   readonly directionChanges: number;
   readonly time: number;

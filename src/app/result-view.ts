@@ -264,6 +264,13 @@ export function showResult(
       bad: result.contacts > 0,
       delta: delta('contacts', 0, ''),
     }),
+    ...(exercise.obstacles.some((o) => o.soft === true)
+      ? [
+          row('softContacts', formatNumber(result.softContacts ?? 0, 0), {
+            bad: (result.softContacts ?? 0) > 0,
+          }),
+        ]
+      : []),
     // the truck solo has no limit stops
     ...(result.trailerId === null
       ? []
