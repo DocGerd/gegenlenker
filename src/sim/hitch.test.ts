@@ -482,6 +482,23 @@ describe.each(pairs)('$name', ({ p, jaw }) => {
     const joined = reverse(coupled, 0.2);
     expect(drivenRig(p, joined, noContacts).params).toBe(p);
   });
+
+  it('a soft yard contact hides no parked trailer from the predicted path', () => {
+    const cone: ContactQuery = (bodies) => {
+      const truck = bodies.find((b) => b.body === 'truck');
+      if (truck === undefined) return null;
+      const point = { x: truck.obb.cx, y: truck.obb.cy };
+      return { body: 'truck', obstacleId: 'cone', point, soft: ['cone'] };
+    };
+    const sim = parkedSim(p, jaw, approach(p, 1.05 * jaw.width, 0, 3));
+    const s = sim.step(ctl({ gear: 'R', lever: 0.2 }));
+    const clear = drivenRig(p, s, noContacts, jaw);
+    const coned = drivenRig(p, s, cone, jaw);
+    expect(predictCombination(coned.params, s, coned.contacts)).toEqual(
+      predictCombination(clear.params, s, clear.contacts),
+    );
+    expect(predictCombination(coned.params, s, coned.contacts).blocked).toBe('contact');
+  });
 });
 
 it('drops a turntable stop with the trailer: uncoupled at the stop, the truck drives forward', () => {
