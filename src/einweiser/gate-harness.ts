@@ -2182,7 +2182,7 @@ const COUPLINGS: Partial<Record<ExerciseId, Coupling>> = {
 
 /**
  * Pairs whose legs depart from the default geometry, by `exercise:mode:truck:trailer` (GKW and MzGW, #685;
- * the rigid trailers, #703; the Arocs side glass, #754): the defaults dead-end in `place`/`walk` for them, and neighbouring values often do too, so
+ * the rigid trailers, #703; the Arocs side glass, #754; the Krone and Hüffermann axle positions, #781): the defaults dead-end in `place`/`walk` for them, and neighbouring values often do too, so
  * re-sweep a value rather than nudge it.
  */
 const PAIR_TUNING: Readonly<Record<string, Tune>> = {
