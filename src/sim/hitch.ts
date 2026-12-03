@@ -314,7 +314,8 @@ export function drivenRig(
     params: truckOnly(params),
     contacts: (bodies) => {
       const yard = contacts(bodies);
-      return (yard?.soft === undefined ? yard : null) ?? parked(bodies) ?? yard;
+      const hard = yard?.soft === undefined && yard?.dock === undefined ? yard : null;
+      return hard ?? parked(bodies) ?? yard;
     },
     reach: couplingReach(s, jaw),
   };

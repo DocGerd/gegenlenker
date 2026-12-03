@@ -26,12 +26,15 @@ export type Obstacle = {
   readonly height: number;
   /** It gives way: touching it is a contact, but the vehicle drives on (a cone). */
   readonly soft?: true;
+  /** A loading dock: the rear end reversing onto it at `DOCK_SPEED` stops there without a contact. */
+  readonly dock?: true;
 };
 /** A prop's collision box, in world coordinates. */
 export type Collider = {
   readonly kind: ObstacleKind;
   readonly obb: Obb;
   readonly height: number;
+  readonly dock?: true;
 };
 /** Closed set: a new asset needs a drawing in the renderer. */
 export type PropAsset = 'hall' | 'parked' | 'lamp' | 'gate' | 'bollard' | 'kit';

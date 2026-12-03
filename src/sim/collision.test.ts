@@ -165,4 +165,19 @@ describe('createContactQuery', () => {
       soft: ['l', 'k'],
     });
   });
+
+  it('reports a dock after a hard contact, before a soft one', () => {
+    const dock: Obstacle = { ...obstacle('d', box(-16.5, 0, 1, 2)), dock: true };
+    const cone: Obstacle = { ...obstacle('k', box(-12, 0, 0.2, 0.2)), soft: true };
+    const bodies = [truck(clearTruck), drawbar(clearDrawbar), trailer(clearTrailer)];
+    const wall = obstacle('w', box(-10, 2, 0.5, 1));
+    const hard = createContactQuery([dock, cone, wall])(bodies);
+    expect(hard).toMatchObject({ body: 'trailer', obstacleId: 'w' });
+    expect(hard?.dock).toBeUndefined();
+    expect(createContactQuery([cone, dock])(bodies)).toMatchObject({
+      body: 'trailer',
+      obstacleId: 'd',
+      dock: true,
+    });
+  });
 });
