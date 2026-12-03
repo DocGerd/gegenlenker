@@ -280,10 +280,12 @@ function lamps(c: Sink, layout: LampLayout, parts: readonly LampPart[], withShel
 export function sideGlass(sill: readonly SillPoint[], y: Range, top: number): BufferGeometry[] {
   return sill.slice(1).map(([xb, zb], i) => {
     const [xa, za] = sill[i] ?? [xb, zb];
-    const pane = box([xa, xb], y, [Math.min(za, zb), top]);
+    const bottom = Math.min(za, zb);
+    const pane = box([xa, xb], y, [bottom, top]);
     const position = pane.getAttribute('position');
     for (let v = 0; v < position.count; v++) {
-      if (position.getY(v) < top) {
+      // positions are float32, so a top vertex can read just below `top`
+      if (position.getY(v) < (bottom + top) / 2) {
         position.setY(v, za + ((zb - za) * (position.getX(v) - xa)) / (xb - xa));
       }
     }

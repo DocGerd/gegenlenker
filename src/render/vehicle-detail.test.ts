@@ -7,7 +7,7 @@ import { trucks } from '../vehicles/registry';
 import { bodyFrontX, FLOOR_TOP, rearTyreSet, TRUCK_WHEEL_WIDTH } from './body-dims';
 import { cabShellParams, FRAME_TOP, RAIL_BOTTOM, TRUCK_WHEEL_RADIUS } from './cab-dims';
 import { GLASS_SLOT, SLOT_ATTRIBUTE } from './lamp-lens';
-import { truckDetail } from './vehicle-detail';
+import { sideGlass, truckDetail } from './vehicle-detail';
 
 const EPS = 1e-4;
 
@@ -61,4 +61,22 @@ describe('procedural cab side glass', () => {
       expect(highest).toBeCloseTo(top, 4);
     },
   );
+
+  it('keeps its top where the float32 position rounds below it', () => {
+    const top = 2.8;
+    expect(Math.fround(top)).toBeLessThan(top);
+    for (const pane of sideGlass(
+      [
+        [4, 2],
+        [5, 2],
+      ],
+      [1, 1.03],
+      top,
+    )) {
+      const position = pane.getAttribute('position');
+      const ys = Array.from({ length: position.count }, (_, v) => position.getY(v));
+      expect(Math.max(...ys)).toBeCloseTo(top, 4);
+      expect(Math.min(...ys)).toBeCloseTo(2, 4);
+    }
+  });
 });
