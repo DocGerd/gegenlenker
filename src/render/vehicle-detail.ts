@@ -16,6 +16,7 @@ import {
   RAIL_HALF_GAP,
   type RearTyreSet,
 } from './body-dims';
+import { cabGlass, type SillPoint } from '../vehicles/cab';
 import { PLATE_RELIEF, RELIEF } from './cab-dims';
 import { tint } from './tint';
 import { DARK_SLOT, GLASS_SLOT, slotOf, withSlot } from './lamp-lens';
@@ -275,6 +276,23 @@ function lamps(c: Sink, layout: LampLayout, parts: readonly LampPart[], withShel
   for (const l of layout.lamps.filter(mine)) c.box(...l.box, l.hue, slotOf(l.fns));
 }
 
+/** The side glass between its lower edge `sill` (straight between the points) and the level `top`, one box per stretch. */
+export function sideGlass(sill: readonly SillPoint[], y: Range, top: number): BufferGeometry[] {
+  return sill.slice(1).map(([xb, zb], i) => {
+    const [xa, za] = sill[i] ?? [xb, zb];
+    const bottom = Math.min(za, zb);
+    const pane = box([xa, xb], y, [bottom, top]);
+    const position = pane.getAttribute('position');
+    for (let v = 0; v < position.count; v++) {
+      // positions are float32, so a top vertex can read just below `top`
+      if (position.getY(v) < (bottom + top) / 2) {
+        position.setY(v, za + ((zb - za) * (position.getX(v) - xa)) / (xb - xa));
+      }
+    }
+    return pane;
+  });
+}
+
 export type TruckDetailParams = {
   readonly spec: TruckSpec;
   readonly halfWidth: number;
@@ -322,17 +340,11 @@ export function truckDetail(p: TruckDetailParams): {
     above(cab.grilleSill, cab.grilleHeight),
     HUE.chevronBlack,
   );
+  const { sideSill } = cabGlass(p.spec);
   for (const side of [-1, 1]) {
-    cabFront.box(
-      [
-        p.frontX - m(cab.sideGlassSetback) - m(cab.sideGlassLength),
-        p.frontX - m(cab.sideGlassSetback),
-      ],
-      lateral(side, hw, hw + RELIEF),
-      glass,
-      HUE.anthracite,
-      GLASS_SLOT,
-    );
+    for (const pane of sideGlass(sideSill, lateral(side, hw, hw + RELIEF), glass[1])) {
+      cabFront.add(pane, HUE.anthracite, GLASS_SLOT);
+    }
   }
   const bumper: Range = [p.railBottom, p.frameTop];
   const bumperHalf = hw - m(p.spec.bumperInset);

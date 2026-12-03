@@ -44,7 +44,7 @@ export const reverseCorner: ExerciseDefinition = {
   start: { x: 50, y: CORNER.y + LANE_WIDTH / 2, heading: 0 },
   target: {
     pose: { x: CORNER.x + LANE_WIDTH / 2, y: innerY + LEG2_DEPTH, heading: -Math.PI / 2 },
-    length: 6,
+    length: 10,
     width: 3,
   },
   tolerances: { position: 0.7, angle: 5 },

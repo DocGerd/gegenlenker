@@ -28,7 +28,7 @@ export const reverseBay: ExerciseDefinition = {
   start: { x: 50, y: 24, heading: Math.PI },
   target: {
     pose: { x: BAY_X, y: WALL_Y + WALL_OFFSET, heading: Math.PI / 2 },
-    length: 8,
+    length: 10,
     width: 3,
   },
   tolerances: { position: 0.5, angle: 4 },

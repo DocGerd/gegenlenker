@@ -27,7 +27,7 @@ export const straightReverse: ExerciseDefinition = {
   layout: 'depot',
   start: { x: 70, y: CORRIDOR_Y, heading: 0 },
   startArticulation: { coupling: 0, turntable: START_TURNTABLE },
-  target: { pose: { x: 10, y: CORRIDOR_Y, heading: 0 }, length: 6, width: 3 },
+  target: { pose: { x: 10, y: CORRIDOR_Y, heading: 0 }, length: 10, width: 3 },
   tolerances: { position: 0.5, angle: 3 },
   waypoint: null,
   obstacles: cones(),

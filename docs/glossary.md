@@ -123,3 +123,14 @@ One term per concept in `src/i18n/en.ts` (US spelling) and `src/i18n/de.ts`. Kee
 | Hint while the pointer is locked                 | P or Esc releases the mouse                                                 | P oder Esc gibt die Maus frei                                     |
 | First-person field of view setting               | field of view                                                               | Sichtfeld                                                         |
 | Walk, jog and look keys of the Einweiser legend  | walk, jog, look around                                                      | Gehen, Laufen, Umsehen                                            |
+| Setup: heading of the estimated turning data     | Estimated, not from published data                                          | Geschätzt, nicht aus veröffentlichten Daten                       |
+| Axle distance of the truck                       | wheelbase                                                                   | Radstand                                                          |
+| Trailer: turntable to rear axle                  | turntable to rear axle                                                      | Drehschemel bis Hinterachse                                       |
+| Body ahead of the front axle or turntable        | front overhang                                                              | vorderer Überhang                                                 |
+| Body behind the rear axle                        | rear overhang                                                               | hinterer Überhang                                                 |
+| Truck: rear axle to coupling pin                 | coupling position                                                           | Kupplungsposition                                                 |
+| Outer front wheel at full lock                   | turning radius                                                              | Wendekreisradius                                                  |
+| Distance between the front wheels                | front track                                                                 | Spurweite vorn                                                    |
+| Eye to turntable centre or effective axle        | drawbar length                                                              | Deichsellänge                                                     |
+| Largest truck-to-drawbar angle                   | coupling angle limit                                                        | Kupplungswinkel-Grenze                                            |
+| Largest drawbar-to-trailer angle                 | turntable angle limit                                                       | Drehschemelwinkel-Grenze                                          |
