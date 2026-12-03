@@ -78,11 +78,16 @@ const TASK_LABEL: Readonly<Record<GoalTask, MessageKey>> = {
 const TASK_ICON =
   '<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" /></svg>';
 
-export type GoalTasksView = { set(tasks: GoalCue['tasks']): void };
+export type GoalTasksView = {
+  set(tasks: GoalCue['tasks']): void;
+  /** Recounts the open tasks the row clips; call after its width or display changed. */
+  fit(): void;
+};
 
 /**
  * Lists `tasks` in `el`, the goal card's one-line task row, all open; `set` hides each done one, so the
- * next open ones lead the row, touching the DOM only where one changed.
+ * next open ones lead the row, touching the DOM only where one changed. The row ends in a count of the
+ * open tasks it clips (`data-more`).
  */
 export function createGoalTasksView(el: HTMLElement, tasks: readonly GoalTask[]): GoalTasksView {
   el.setAttribute('aria-label', t('goalTasks'));
@@ -97,12 +102,29 @@ export function createGoalTasksView(el: HTMLElement, tasks: readonly GoalTask[])
       return [task, li];
     }),
   );
+  const fit = (): void => {
+    el.removeAttribute('data-more');
+    const open = [...items.values()].filter((li) => !li.hidden);
+    const first = open[0];
+    if (first === undefined) return;
+    const clipped = (): number => open.filter((li) => li.offsetTop > first.offsetTop).length;
+    if (clipped() === 0) return;
+    // the count's reserved room may clip one more
+    el.dataset['more'] = '';
+    el.dataset['more'] = `+${String(clipped())}`;
+  };
   return {
     set(next) {
+      let changed = false;
       for (const { task, done } of next) {
         const li = items.get(task);
-        if (li !== undefined && li.hidden !== done) li.hidden = done;
+        if (li !== undefined && li.hidden !== done) {
+          li.hidden = done;
+          changed = true;
+        }
       }
+      if (changed) fit();
     },
+    fit,
   };
 }

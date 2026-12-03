@@ -417,10 +417,12 @@
 }
 
 /*
- * One line, one brief line high, whatever its tasks: the open ones that fit show, wrapped ones are clipped,
- * so the panels keep their measured height. Outside the brief, so it shows while the brief is folded.
+ * One line, one brief line high, whatever its tasks: the open ones that fit show, wrapped ones are clipped
+ * and counted at its end, so the panels keep their measured height. Outside the brief, so it shows while
+ * the brief is folded.
  */
 .hud-goal-tasks {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--space-2);
@@ -439,6 +441,18 @@
 .hud-goal-tasks:empty,
 .hud-goal[data-folds]:not([data-collapsed]) .hud-goal-tasks {
   display: none;
+}
+
+.hud-goal-tasks[data-more] {
+  padding-inline-end: 2em;
+}
+
+.hud-goal-tasks[data-more]::after {
+  content: attr(data-more);
+  content: attr(data-more) / '';
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
 }
 
 .hud-goal-tasks li {

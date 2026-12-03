@@ -380,6 +380,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
     briefToggle.setAttribute('aria-expanded', String(briefOpen));
     goal.toggleAttribute('data-folds', foldsBrief());
     goal.toggleAttribute('data-collapsed', foldsBrief() && !briefOpen);
+    goalTasks.fit();
     setHidden(aidsBox, collapsed.aids);
     if (gaugeBox !== null) setHidden(gaugeBox, !aids.pivots || collapsed.gauges);
   };
@@ -703,6 +704,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
         split.style.height = `${td.height}px`;
         split.style.width = landscape ? '' : `${td.width}px`;
       }
+      goalTasks.fit();
     },
     setSplit(next) {
       splitState = next;
