@@ -416,6 +416,61 @@
   color: var(--color-text-secondary);
 }
 
+/*
+ * One line, one brief line high, whatever its tasks: the open ones that fit show, wrapped ones are clipped
+ * and counted at its end, so the panels keep their measured height. Outside the brief, so it shows while
+ * the brief is folded.
+ */
+.hud-goal-tasks {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  height: var(--leading-xs);
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-2xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+}
+
+/* Where the brief folds (`data-folds`: a short screen, the mirror-only card), the row takes its place: the open brief is the card's tallest state, which the layout already holds. */
+.hud-goal-tasks:empty,
+.hud-goal[data-folds]:not([data-collapsed]) .hud-goal-tasks {
+  display: none;
+}
+
+.hud-goal-tasks[data-more] {
+  padding-inline-end: 2em;
+}
+
+.hud-goal-tasks[data-more]::after {
+  content: attr(data-more);
+  content: attr(data-more) / '';
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+}
+
+.hud-goal-tasks li {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.hud-goal-tasks svg {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+}
+
 /* In the head, so a collapsed card still offers it and the card is no taller: the row keeps the title's height. */
 .hud-uncouple {
   pointer-events: auto;
@@ -1031,6 +1086,11 @@
   bottom: calc(var(--hud-band) + var(--space-3));
   width: max-content;
   max-width: min(24rem, calc(100% - var(--hud-inset) - var(--hud-lever-clear)));
+}
+
+/* The task row clips at the title's width rather than widening the folded card towards the key legend. */
+.hud[data-mirrors] .hud-goal-tasks {
+  contain: inline-size;
 }
 
 .hud[data-mirrors] .hud-band {

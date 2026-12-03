@@ -35,6 +35,10 @@ One term per concept in `src/i18n/en.ts` (US spelling) and `src/i18n/de.ts`. Kee
 | Toggle for the target outline                    | target ghost                                                                | Zielbild                                                          |
 | Bar across the corridor's ends at a block        | stop bar                                                                    | Querbalken                                                        |
 | Goal of an exercise                              | target                                                                      | Ziel                                                              |
+| Goal card row: what the target still needs       | still to do                                                                 | noch zu tun                                                       |
+| Task: pin checked and lines connected in time    | checks                                                                      | Kontrollen                                                        |
+| Task: leave the uncoupled trailer behind         | drive away                                                                  | wegfahren                                                         |
+| Task: the stop that ends the run                 | stop                                                                        | anhalten                                                          |
 | One attempt at an exercise                       | run                                                                         | Fahrt                                                             |
 | Pause sheet action: end and score the run        | finish                                                                      | Fahrt werten                                                      |
 | Pause sheet action: drop the run unscored        | leave without scoring                                                       | Ohne Wertung verlassen                                            |

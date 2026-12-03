@@ -9,11 +9,11 @@ import type {
 import type { SignallingMode } from '../contracts/einweiser';
 import type { Role } from '../contracts/exercise';
 import type { SimSnapshot } from '../contracts/sim';
-import { isDrivingInput, type GoalCue } from '../scoring/score';
+import { isDrivingInput, type GoalCue, type GoalTask } from '../scoring/score';
 import { applyMessages, t } from '../i18n/i18n';
 import { isFormField } from '../input/keyboard';
 import { CHROME_SELECTOR } from './chrome-selector';
-import { createGoalCueView } from './goal-cue';
+import { createGoalCueView, createGoalTasksView } from './goal-cue';
 import {
   hasTopDown,
   messageColumn,
@@ -90,7 +90,7 @@ export type Hud = {
   panelsBottom(paneWidth: number): number;
   /** Points the arrow at a target beyond the top-down view; null hides it. Positions are stage CSS px. */
   setTargetArrow(arrow: { x: number; y: number; angle: number } | null): void;
-  /** The live tolerance cue; a no-op in the free yard. */
+  /** The live tolerance cue and the goal card's task row; a no-op in the free yard. */
   setGoal(cue: GoalCue): void;
   /** The sign he shows and how the driver sees him; a no-op in the driver's role. Null before the first sim step. */
   setEinweiser(state: EinweiserHud | null): void;
@@ -108,8 +108,8 @@ type PivotOptions =
 
 export type HudOptions = PivotOptions & {
   mode: 'exercise' | 'yard';
-  /** Title and brief shown for an exercise run. */
-  exercise: { title: string; brief: string } | null;
+  /** Title and brief shown for an exercise run, and its task row, which takes the brief's place where the brief folds. */
+  exercise: { title: string; brief: string; tasks: readonly GoalTask[] } | null;
   aids: AidFlags;
   /** The Einweiser's sight areas; absent means none. */
   sight?: SightFlags;
@@ -218,6 +218,10 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   const goalCue = query(hud, 'goalCue', HTMLElement);
   const goalCueView = createGoalCueView(goalCue);
   const goal = query(hud, 'goal', HTMLElement);
+  const goalTasks = createGoalTasksView(
+    query(hud, 'goalTasks', HTMLElement),
+    opts.exercise?.tasks ?? [],
+  );
   if (opts.exercise !== null) {
     query(hud, 'goalTitle', HTMLElement).textContent = opts.exercise.title;
     query(hud, 'goalBrief', HTMLElement).textContent = opts.exercise.brief;
@@ -374,7 +378,9 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
     legendToggle.setAttribute('aria-expanded', String(aidOpen));
     setHidden(briefToggle, !foldsBrief());
     briefToggle.setAttribute('aria-expanded', String(briefOpen));
+    goal.toggleAttribute('data-folds', foldsBrief());
     goal.toggleAttribute('data-collapsed', foldsBrief() && !briefOpen);
+    goalTasks.fit();
     setHidden(aidsBox, collapsed.aids);
     if (gaugeBox !== null) setHidden(gaugeBox, !aids.pivots || collapsed.gauges);
   };
@@ -698,6 +704,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
         split.style.height = `${td.height}px`;
         split.style.width = landscape ? '' : `${td.width}px`;
       }
+      goalTasks.fit();
     },
     setSplit(next) {
       splitState = next;
@@ -746,6 +753,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
     },
     setGoal(cue) {
       goalCueView.set(cue);
+      goalTasks.set(cue.tasks);
     },
     setEinweiser(state) {
       einweiser.set(state);
