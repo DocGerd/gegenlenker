@@ -374,6 +374,11 @@ for (const { locale, messages } of locales) {
         await page.goto('./');
         await startExercise(page, messages, id);
         await hudReady(page);
+        // The outside view's free camera button stands where the overlay opens.
+        const tool = page.locator('[data-hud="freeCamera"]');
+        await page.locator('[data-view="chase"]').click();
+        await settled(page);
+        const toolShown = await tool.isVisible();
         await aidToggle(page).click();
         await expect(page.locator(AID_LIST)).toBeVisible();
         for (const size of [...spillSizes, { width: 1280, height: 720 }]) {
@@ -394,6 +399,15 @@ for (const { locale, messages } of locales) {
         }
         // Where the panels fit with it, the legend stays in their flow.
         await expect(page.locator(AID_LIST)).toHaveCSS('position', 'static');
+
+        // As an overlay it steps the free camera button aside and closes on the next control input.
+        await page.setViewportSize({ width: 800, height: 700 });
+        await expect(page.locator(AID_LIST)).toHaveCSS('position', 'absolute');
+        await expect(tool).toBeHidden();
+        await page.keyboard.down('a');
+        await expect(page.locator(AID_LIST)).toBeHidden();
+        await page.keyboard.up('a');
+        if (toolShown) await expect(tool).toBeVisible();
       } finally {
         await context.close();
       }
