@@ -1077,6 +1077,11 @@
   max-width: min(24rem, calc(100% - var(--hud-inset) - var(--hud-lever-clear)));
 }
 
+/* The task row wraps at the title's or brief's width rather than widening the floating card towards the key legend. */
+.hud[data-mirrors] .hud-goal-tasks {
+  contain: inline-size;
+}
+
 .hud[data-mirrors] .hud-band {
   flex-wrap: wrap;
   align-content: center;
