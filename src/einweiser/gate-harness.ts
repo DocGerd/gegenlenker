@@ -2187,10 +2187,10 @@ const COUPLINGS: Partial<Record<ExerciseId, Coupling>> = {
  */
 const PAIR_TUNING: Readonly<Record<string, Tune>> = {
   'dock-ramp:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { R: 17 },
-  'reverse-bay:steering:man-tgm-18-290-mzgw:krone-azw-18': { R: 16 },
-  'reverse-bay:steering:man-tgm-18-290-gkw:krone-azw-18': { lane: 36, radius: 9, R: 16 },
+  'reverse-bay:steering:man-tgm-18-290-mzgw:krone-azw-18': { lane: 36, radius: 9, R: 16 },
+  'reverse-bay:steering:man-tgm-18-290-gkw:krone-azw-18': { lane: 38, radius: 11 },
   'reverse-bay:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { lane: 36, radius: 11 },
-  'reverse-corner:steering:man-tgm-18-290-gkw:krone-azw-18': { R: 18, over: 11 },
+  'reverse-corner:steering:man-tgm-18-290-gkw:krone-azw-18': { R: 18 },
   'reverse-corner:steering:man-tgm-18-290-mzgw:krone-azw-18': { R: 16 },
   'slalom:tail:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { weave: 3.4 },
   'slalom:steering:man-tgm-18-290-gkw:krone-azw-18': { weave: 2.7 },
@@ -2198,10 +2198,19 @@ const PAIR_TUNING: Readonly<Record<string, Tune>> = {
   'dock-ramp:steering:man-tgm-18-290-gkw:avs-dw-50-de-15': { R: 18 },
   'dock-ramp:steering:arocs-1835-ak:avs-dw-50-de-15': { R: 18 },
   'dock-ramp:steering:arocs-1835-ak:krone-azw-18': { R: 17 },
-  'reverse-bay:steering:arocs-1835-ak:krone-azw-18': { lane: 38, radius: 11 },
-  'reverse-bay:steering:arocs-1835-ak:hueffermann-hpa-24-81-l': { R: 17 },
+  'reverse-bay:steering:arocs-1835-ak:hueffermann-hpa-24-81-l': { lane: 36, radius: 11 },
   'slalom:steering:arocs-1835-ak:avs-dw-50-de-15': { weave: 2.7 },
   'slalom:steering:man-tgm-18-290-mzgw:kaeser-m42-thw': { weave: 2.85 },
+  'reverse-corner:steering:man-tgm-18-290-gkw:hueffermann-hpa-24-81-l': { R: 17 },
+  'reverse-corner:steering:arocs-1835-ak:krone-azw-18': { R: 16 },
+  'slalom:tail:man-tgm-18-290-mzgw:hueffermann-hpa-24-81-l': { weave: 2.7 },
+  'reverse-bay:steering:man-tgm-18-290-mzgw:hueffermann-hpa-24-81-l': { R: 16 },
+  'slalom:tail:man-tgm-18-290-gkw:krone-azw-18': { weave: 2.85 },
+  'reverse-corner:steering:man-tgm-18-290-mzgw:hueffermann-hpa-24-81-l': { R: 16 },
+  'slalom:tail:man-tgm-18-290-mzgw:krone-azw-18': { weave: 2.85 },
+  'reverse-corner:steering:arocs-1835-ak:hueffermann-hpa-24-81-l': { R: 16 },
+  'reverse-bay:steering:man-le-18-280:hueffermann-hpa-24-81-l': { lane: 36, radius: 9 },
+  'reverse-bay:steering:man-le-18-280:krone-azw-18': { lane: 38, radius: 11 },
 };
 
 /** Exercises that start without a parked trailer: the gate drives them solo and, like the coupling ones, with each trailer. */
