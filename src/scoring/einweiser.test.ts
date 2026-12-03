@@ -7,11 +7,14 @@ import {
   type EinweiserResult,
   type SignId,
 } from '../contracts/einweiser';
+import type { Obstacle } from '../contracts/layout';
 import type { SimSnapshot } from '../contracts/sim';
 import { layoutOccluders, sightGeometry } from '../einweiser/sight';
 import type { Reading } from '../einweiser/signs';
 import { createEinweiserRun } from '../einweiser/track';
 import { STILL, type Walker, type WalkKeys } from '../einweiser/walk';
+import { createContactQuery } from '../sim/collision';
+import { bodyFootprints } from '../sim/geometry';
 import { createInputRecorder, replaySnapshots, type RunIds } from '../sim/replay';
 import { createSimulation } from '../sim/simulation';
 import {
@@ -238,6 +241,43 @@ describe('Einweiser scoring', () => {
     expect(before.faults.noAchtung).toBe(1);
     const after = feed([recognised('achtung'), recognised('herkommen')]).result();
     expect(after.faults.noAchtung).toBe(0);
+  });
+
+  it('counts a late halt at the warned wall, not at the cone touched on the way', () => {
+    const { g } = scene(yard);
+    const start = { truck: { x: 0, y: 0, heading: 0 } };
+    const truck = bodyFootprints(
+      g.params,
+      createSimulation(g.params, start, () => null).snapshot(),
+    )[0];
+    if (truck === undefined) throw new Error('no truck footprint');
+    const nose = truck.obb.cx + truck.obb.halfLength;
+    const box = (id: string, from: number, soft: boolean): Obstacle => ({
+      id,
+      kind: soft ? 'cone' : 'wall',
+      height: 1,
+      ...(soft ? { soft: true } : {}),
+      obb: { cx: nose + from + 0.2, cy: 0, halfLength: 0.2, halfWidth: 2, heading: 0 },
+    });
+    const contacts = createContactQuery([box('cone', 3.2, true), box('wall', 4, false)]);
+    const sim = createSimulation(g.params, start, contacts);
+    const tracker = createEinweiserTracker(g, contacts);
+    let s = sim.snapshot();
+    while (s.blocked === null && s.step < 2000) {
+      const before = s;
+      s = sim.step({ steer: 0, lever: 1, brake: false, gear: 'D' });
+      tracker.update({
+        before,
+        after: s,
+        held: { x: -30, y: 0, heading: 0 },
+        moved: 0,
+        sign: 'herkommen',
+        inSight: true,
+        reading: { kind: 'none' },
+      });
+    }
+    expect(s).toMatchObject({ blocked: 'contact', contacts: 2, softContacts: 1 });
+    expect(tracker.result().faults.lateHalt).toBe(1);
   });
 });
 

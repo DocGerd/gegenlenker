@@ -642,6 +642,10 @@ const MESSAGE_WORD_PX: Readonly<Record<string, number>> = {
   Entfernen: 64,
   Coupled: 56,
   Gekuppelt: 70,
+  // the goal cue's coupling run
+  uncouple: 61,
+  abkuppeln: 72,
+  wegfahren: 72,
 };
 const MEASURED_SPACE_PX = 3;
 

@@ -7,6 +7,8 @@ const eyeBasis =
 const heightBasis =
   "UN R55 annex 5 5.3.2 requires at least 300 mm up and down; the trailer's own range is not published";
 const limitBasis = 'mechanical stop near 90°: drawbar meets frame or truck rear corner';
+const photo =
+  'measured on the side photo of the THW Itzehoe HPA 24.81 L (https://bos-fahrzeuge.info/einsatzfahrzeuge/227953/Heros_Itzehoe_41Anh-Tieflader/photo/773809), scaled by the sourced 3,060 mm ramp height and corrected for the rims shrinking towards the rear; turntable over the front axle; about ±4 %';
 
 export const hueffermannHpa2481L: TurntableTrailerSpec = {
   id: 'hueffermann-hpa-24-81-l',
@@ -21,11 +23,14 @@ export const hueffermannHpa2481L: TurntableTrailerSpec = {
     heightRange: estimate(300, heightBasis),
     shank: estimate(500, eyeBasis),
   },
-  wheelbase: estimate(5600, 'from platform length and typical axle positions'),
+  wheelbase: estimate(5250, `front axle to the middle of the spread tandem, ${photo}`),
   rearAxleCount: estimate(2, 'inferred from 24 t gross weight and model family'),
-  rearAxleSpacing: estimate(1310, typical),
-  frontOverhang: estimate(900, typical),
-  rearOverhang: estimate(2220, 'fitted to sourced overall length'),
+  rearAxleSpacing: estimate(1900, `spread tandem with a tool box between the axles, ${photo}`),
+  frontOverhang: estimate(500, `the deck front just ahead of the front tyre, ${photo}`),
+  rearOverhang: estimate(
+    2570,
+    `fitted to sourced overall length; the photo gives about 2,540 mm (${photo})`,
+  ),
   lengthToEye: sourced(10420, SOURCES.H),
   width: sourced(2550, SOURCES.H),
   track: estimate(2040, typical),

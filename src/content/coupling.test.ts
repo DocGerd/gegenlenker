@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { ControlVector, HitchTask, SimSnapshot, Vec2 } from '../contracts/sim';
 import type { Role } from '../contracts/exercise';
 import { hasTurntable, TRAILER_IDS, TRUCK_IDS } from '../contracts/vehicle';
-import { COUPLING_SPEED, createRunTracker, DRIVE_AWAY, runResult } from '../scoring/score';
+import {
+  COUPLING_SPEED,
+  createRunTracker,
+  DRIVE_AWAY,
+  runResult,
+  type GoalCue,
+  type RunTracker,
+} from '../scoring/score';
 import { BRAKE_DECEL } from '../sim/constants';
 import { wrapAngle } from '../sim/angle';
 import { jawOffset } from '../sim/hitch';
@@ -53,6 +60,28 @@ function follow(s: SimSnapshot, laneY: number, maxRoad: number, rigid: boolean):
 type Phase = 'couple' | 'tow' | 'drop' | 'leave' | 'halt';
 
 /**
+ * Follows the goal cue over a run: counts the steps on which its tasks all hold but the run is not
+ * reached, or the other way round, and keeps the cue of the step each phase began on.
+ */
+function cueLog(tracker: RunTracker) {
+  let mismatches = 0;
+  const entered = new Map<Phase, GoalCue>();
+  return {
+    step(s: SimSnapshot, reached: boolean, phase: Phase): void {
+      const cue = tracker.goalCue(s);
+      if (cue.tasks.every((t) => t.done) !== reached) mismatches++;
+      if (!entered.has(phase)) entered.set(phase, cue);
+    },
+    mismatches: () => mismatches,
+    /** The cue as `phase` began, and its tasks still open. */
+    open(phase: Phase) {
+      const cue = entered.get(phase);
+      return { state: cue?.state, open: cue?.tasks.filter((t) => !t.done).map((t) => t.task) };
+    },
+  };
+}
+
+/**
  * Couples, tows the trailer's rear to `dropAt` m along x, uncouples there and drives away; stops at the
  * first reach. Without `uncouple` it ends standing coupled at the drop.
  */
@@ -65,6 +94,7 @@ function drive(ids: (typeof runs)[number], dropAt: number, uncouple = true, role
   if (parked === undefined) throw new Error('coupling exercise expected');
   const maxRoad = run.params.maxRoadWheelAngle;
   const tracker = createRunTracker(exercise, role);
+  const cues = cueLog(tracker);
   let s: SimSnapshot = sim.snapshot();
   let phase: Phase = 'couple';
   let reached = false;
@@ -92,6 +122,7 @@ function drive(ids: (typeof runs)[number], dropAt: number, uncouple = true, role
     else if (phase === 'tow' && s.speed === 0 && stopsBy(s.trailerRear.x)) phase = 'drop';
     else if (phase === 'drop' && s.hitch?.coupled === false) phase = 'leave';
     else if (phase === 'leave' && gap >= DRIVE_AWAY + 0.5) phase = 'halt';
+    cues.step(s, reached, phase);
   }
   const result = runResult(
     s,
@@ -105,14 +136,27 @@ function drive(ids: (typeof runs)[number], dropAt: number, uncouple = true, role
     'day',
     false,
   );
-  return { s, result, phase, goal: tracker.goal(s) };
+  return { s, result, phase, goal: tracker.goal(s), cues };
 }
 
 describe.each(runs)('$truckId + $trailerId', (ids) => {
   it('couples, tows the trailer into the target, uncouples there and reaches it by driving away', () => {
     const target = resolveRun(ids).exercise?.target.pose.x ?? NaN;
-    const { result, s } = drive(ids, target);
+    const { result, s, cues } = drive(ids, target);
     expect(result).toMatchObject({ reached: true, contacts: 0, jackknifes: 0 });
+    // the cue's tasks all hold on the reach alone; the parked trailer's pose counts only once coupled;
+    // in the target the cue asks to uncouple, then to drive away
+    expect(cues.mismatches()).toBe(0);
+    expect(cues.open('couple').open).toEqual([
+      'couple',
+      'position',
+      'angle',
+      'uncouple',
+      'driveAway',
+      'stop',
+    ]);
+    expect(cues.open('drop')).toEqual({ state: 'inside', open: ['uncouple', 'driveAway', 'stop'] });
+    expect(cues.open('leave')).toEqual({ state: 'inside', open: ['driveAway', 'stop'] });
     expect(result.positionError).toBeLessThan(0.1);
     expect(result.coupling?.speed).toBeGreaterThan(0);
     expect(result.coupling?.speed).toBeLessThanOrEqual(COUPLING_SPEED);
@@ -140,9 +184,10 @@ describe.each(runs)('$truckId + $trailerId', (ids) => {
 
   it('guided by the Einweiser, reaches it standing coupled in the target, and only there', () => {
     const target = resolveRun(ids).exercise?.target.pose.x ?? NaN;
-    const { result, goal, s } = drive(ids, target, false, 'einweiser');
+    const { result, goal, s, cues } = drive(ids, target, false, 'einweiser');
     expect(s.hitch?.coupled).toBe(true);
     expect(goal).toBe('inside');
+    expect(cues.mismatches()).toBe(0);
     expect(result).toMatchObject({ reached: true, contacts: 0, jackknifes: 0 });
     expect(drive(ids, target - 2, false, 'einweiser').result.reached).toBe(false);
   });
@@ -227,6 +272,7 @@ function walkRound(ids: (typeof procedures)[number], skip: readonly HitchTask[] 
   const sim = createSimulation(run.params, run.start, run.contacts);
   const maxRoad = run.params.maxRoadWheelAngle;
   const tracker = createRunTracker(exercise);
+  const cues = cueLog(tracker);
   const dropAt = exercise.target.pose.x;
   const unless = (tasks: readonly HitchTask[]) => tasks.filter((t) => !skip.includes(t));
   const pending = unless(['open', 'height']);
@@ -260,6 +306,7 @@ function walkRound(ids: (typeof procedures)[number], skip: readonly HitchTask[] 
     } else if (phase === 'tow' && s.speed === 0 && stopsBy(s.trailerRear.x)) phase = 'drop';
     else if (phase === 'drop' && s.hitch?.coupled === false) phase = 'leave';
     else if (phase === 'leave' && gap >= DRIVE_AWAY + 0.5) phase = 'halt';
+    cues.step(s, reached, phase);
   }
   const result = runResult(
     s,
@@ -273,13 +320,17 @@ function walkRound(ids: (typeof procedures)[number], skip: readonly HitchTask[] 
     'day',
     false,
   );
-  return { s, result, phase, goal: tracker.goal(s), ended: tracker.ended(s) };
+  return { s, result, phase, goal: tracker.goal(s), ended: tracker.ended(s), cues };
 }
 
 describe.each(procedures)('coupling-procedure, $truckId + $trailerId', (ids) => {
   it('walks round, couples, tows into the target, uncouples there and reaches it', () => {
-    const { result } = walkRound(ids);
+    const { result, cues } = walkRound(ids);
     expect(result).toMatchObject({ reached: true, contacts: 0, jackknifes: 0 });
+    // the checks stay open from the coupling until both steps are done
+    expect(cues.mismatches()).toBe(0);
+    expect(cues.open('tow').open).toContain('checks');
+    expect(cues.open('drop').open).toEqual(['uncouple', 'driveAway', 'stop']);
     expect(result.coupling?.faults).toEqual({ unchecked: 0, unconnected: 0 });
     expect(result.coupling?.speed).toBeLessThanOrEqual(COUPLING_SPEED);
   });

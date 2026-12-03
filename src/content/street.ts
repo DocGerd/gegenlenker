@@ -43,6 +43,11 @@ function rectObb(rect: Rect2): Obb {
   };
 }
 
+/** Kinds that give way (`Obstacle.soft`). */
+const SOFT_KINDS: ReadonlySet<ObstacleKind> = new Set(['cone']);
+/** Kinds a rear end docks at (`Obstacle.dock`). */
+const DOCK_KINDS: ReadonlySet<ObstacleKind> = new Set(['ramp']);
+
 /** Collects obstacles and numbers their ids per kind: `<prefix><kind>-<n>`. */
 export class ObstacleBuilder {
   private readonly counts = new Map<ObstacleKind, number>();
@@ -60,7 +65,15 @@ export class ObstacleBuilder {
   add(kind: ObstacleKind, obb: Obb, height: number): void {
     const n = (this.counts.get(kind) ?? 0) + 1;
     this.counts.set(kind, n);
-    this.items.push({ id: `${this.prefix}${kind}-${n}`, kind, obb, height });
+    const id = `${this.prefix}${kind}-${n}`;
+    this.items.push({
+      id,
+      kind,
+      obb,
+      height,
+      ...(SOFT_KINDS.has(kind) ? { soft: true } : {}),
+      ...(DOCK_KINDS.has(kind) ? { dock: true } : {}),
+    });
   }
 
   addRect(kind: ObstacleKind, rect: Rect2, height: number): void {
@@ -116,7 +129,12 @@ export class PropBuilder {
     this.counts.set(asset, n);
     const b = new ObstacleBuilder('');
     fill(b);
-    const colliders = b.obstacles.map(({ kind, obb, height }) => ({ kind, obb, height }));
+    const colliders = b.obstacles.map(({ kind, obb, height, dock }) => ({
+      kind,
+      obb,
+      height,
+      ...(dock === undefined ? {} : { dock }),
+    }));
     this.items.push({
       id: `${asset}-${n}`,
       asset,

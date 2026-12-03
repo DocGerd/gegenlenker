@@ -125,8 +125,9 @@ def import_glb(fname, parent):
 
 # --- vehicle assembly: sim frame, x forward, z up; truck rear axle at origin -------------------
 TRUCK_COUPLING = -1.25  # man-le-18-280 couplingOffset
-DRAWBAR = 2.2  # krone-azw-18 drawbar (eye ahead of turntable, dolly frame)
+DRAWBAR = 2.95  # krone-azw-18 drawbar (eye ahead of turntable, dolly frame)
 TRAILER_WB = 5.17  # krone-azw-18 wheelbase (rear axle to turntable)
+TRAILER_REAR = 0.925  # krone-azw-18 rearOverhang: the 7.45 m swap body ends flush with it
 # heading angles (rad, CCW+): truck, drawbar, trailer. Chain of slight, growing articulation.
 TH0, TH1, TH2 = math.radians(10), math.radians(25), math.radians(40)
 
@@ -179,8 +180,8 @@ wheel_set(trailer, 0.0, 2.04, 0.30)  # rear axle, track 2.04
 wheel_set(dolly, 0.0, 2.04, 0.30)  # front axle under the turntable
 m_swap = mat("swap", "#00387b", 0.6)
 m_swapw = mat("swapw", "#f6f6f6", 0.6)
-box("swapbody", (7.45, 2.5, 2.35), (2.1, 0, 1.28 + 2.35 / 2 + 0.05), m_swap, trailer)
-box("swapstripe", (7.47, 2.52, 0.28), (2.1, 0, 1.28 + 1.3), m_swapw, trailer)
+box("swapbody", (7.45, 2.5, 2.35), (7.45 / 2 - TRAILER_REAR, 0, 1.28 + 2.35 / 2 + 0.05), m_swap, trailer)
+box("swapstripe", (7.47, 2.52, 0.28), (7.45 / 2 - TRAILER_REAR, 0, 1.28 + 1.3), m_swapw, trailer)
 # chassis rails under truck body and cab
 for s in (-0.42, 0.42):
     box("rail", (5.6, 0.14, 0.2), (1.4, s, 0.72), m_chassis, truck)
@@ -212,7 +213,7 @@ for k in range(-6, 4):
 # target bay: accent outline on a dark casing, white bay lines either side
 BAY_L, BAY_W, BAY_IN = 10.5, 4.0, 3.5  # bay length/width; how far the trailer rear is inside it
 BAY_A = TH2 - math.radians(4)  # bay axis, slightly flatter than the trailer: it is steering in
-rear = trailer_o - 1.675 * dirv(TH2)
+rear = trailer_o - TRAILER_REAR * dirv(TH2)
 BAY_C = rear - dirv(BAY_A) * (BAY_L / 2 - BAY_IN) + Vector((-math.sin(BAY_A), math.cos(BAY_A), 0)) * 0.35
 
 

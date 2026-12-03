@@ -92,7 +92,7 @@ describe.skipIf(!python)('trailer_shell.py geometry checks', () => {
     // a shorter side guard keeps clear of the wider dolly tyres' swing
     const [start] = krone.lafette?.guardSpan ?? [0];
     const lafette = krone.lafette && { ...krone.lafette, guardSpan: [start, start + 1] as const };
-    const wide = { ...krone, lafette, track: 2.5, rearAxleXs: [-1.6] };
+    const wide = { ...krone, lafette, track: 2.5, rearAxleXs: [krone.rearX + 0.075] };
     expect(run(wide)).toMatch(/underrun guard/);
   });
 

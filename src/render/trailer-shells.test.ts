@@ -125,7 +125,8 @@ describe.each(TURNTABLE_IDS)('trailer shell asset of %s', (id) => {
       let top = -Infinity;
       for (let i = 0; i < positions.count; i++) {
         point.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld);
-        if (point.x <= f.a.rearX + 1) top = Math.max(top, point.y);
+        // behind the rear container locks, which stand 0.5 m from the frame end (Krone drawing)
+        if (point.x <= f.a.rearX + 0.35) top = Math.max(top, point.y);
       }
       expect(top).toBeCloseTo(f.deck, 2);
       expect(top).toBeLessThanOrEqual(f.deck + TOLERANCE);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Obstacle } from '../contracts/layout';
 import type {
   ContactQuery,
   ControlVector,
@@ -148,10 +149,14 @@ describe('simulation', () => {
   });
 
   it('a sustained full-lock forward circle raises no jackknife event', () => {
-    for (const { truck, trailer, p } of pairs) {
-      // The MAN trucks + Hüffermann have no full-lock steady state: the dolly-axle circle is smaller than the trailer wheelbase.
-      const steer =
-        truck.id !== 'arocs-1835-ak' && trailer.id === 'hueffermann-hpa-24-81-l' ? 0.9 : 1;
+    // Without a full-lock steady state the dolly-axle circle is smaller than the trailer wheelbase.
+    const holdsFullLock = (q: VehicleParams): boolean => {
+      if (!hasTurntable(q)) return true;
+      const coupling = Math.hypot(q.wheelbase / Math.tan(q.maxRoadWheelAngle), q.couplingOffset);
+      return coupling ** 2 - q.drawbar ** 2 > q.trailerWheelbase ** 2;
+    };
+    for (const { p } of pairs) {
+      const steer = holdsFullLock(p) ? 1 : 0.9;
       const sim = createSimulation(p, origin, noContacts);
       const { snaps } = driveDistance(sim, ctl({ steer, lever: 1 }), 300);
       const end = last(snaps);
@@ -419,6 +424,44 @@ describe('simulation', () => {
     const again = last(driveUntil(sim, reverse, (s) => s.blocked !== null));
     expect(again.blocked).toBe('contact');
     expect(again.contacts).toBe(2);
+  });
+
+  it('drives through soft obstacles, counting each once a run, two at a time too', () => {
+    const cone = (id: string, cx: number, cy: number): Obstacle => ({
+      id,
+      kind: 'cone',
+      height: 0.8,
+      soft: true,
+      obb: { cx, cy, halfLength: 0.2, halfWidth: 0.2, heading: 0 },
+    });
+    const cones = createContactQuery([cone('a', 20, -0.5), cone('b', 20, 0.5), cone('c', 40, 0)]);
+    const sim = createSimulation(manKrone(), origin, cones);
+    const through = driveUntil(sim, ctl({ lever: 1 }), (s) => s.trailerRear.x > 45);
+    const back = driveUntil(sim, ctl({ lever: 1, gear: 'R' }), (s) => s.truck.x < 10);
+    for (const s of [...through, ...back]) expect(s.blocked).toBeNull();
+    expect(through.find((s) => s.contacts > 0)?.contacts).toBe(2);
+    expect(last(back)).toMatchObject({ contacts: 3, softContacts: 3 });
+  });
+
+  it('a soft contact hides no hard one: the wall behind a cone still blocks', () => {
+    const query = createContactQuery([
+      {
+        id: 'cone',
+        kind: 'cone',
+        height: 0.8,
+        soft: true,
+        obb: { cx: 19, cy: 0, halfLength: 0.2, halfWidth: 0.2, heading: 0 },
+      },
+      {
+        id: 'wall',
+        kind: 'wall',
+        height: 2,
+        obb: { cx: 20, cy: 0, halfLength: 0.5, halfWidth: 10, heading: 0 },
+      },
+    ]);
+    const sim = createSimulation(manKrone(), origin, query);
+    const at = last(driveUntil(sim, ctl({ lever: 1 }), (s) => s.blocked !== null));
+    expect(at).toMatchObject({ blocked: 'contact', contacts: 2, softContacts: 1 });
   });
 
   it('sweeping out of a pivot limit and straight back counts one jackknife', () => {
@@ -804,6 +847,37 @@ describe('simulation', () => {
       const far = predictCombination(p, stand, wallAhead(10));
       expect(far.blockedAt).toBeCloseTo(10, 1);
       expect(contactAhead(far)).toBe(false);
+    });
+
+    it('runs through soft obstacles, standing in one too, and stops at a hard one behind them', () => {
+      const p = manKrone();
+      const stand = createSimulation(p, origin, noContacts).step(ctl({ gear: 'D' }));
+      const truck = bodyFootprints(p, stand)[0]?.obb;
+      if (truck === undefined) throw new Error('no truck footprint');
+      const nose = truck.cx + truck.halfLength;
+      const box = (id: string, cx: number, soft: boolean): Obstacle => ({
+        id,
+        kind: soft ? 'cone' : 'wall',
+        height: 1,
+        ...(soft ? { soft: true } : {}),
+        obb: { cx, cy: 0, halfLength: 0.2, halfWidth: 3, heading: 0 },
+      });
+      const cones = [box('in', truck.cx, true), box('ahead', nose + 1, true)];
+      expect(createContactQuery(cones)(bodyFootprints(p, stand))?.soft).toEqual(['in']);
+
+      const through = predictCombination(p, stand, createContactQuery(cones));
+      expect(through).toMatchObject({ blocked: null, blockedAt: null });
+      expect(through.left).toHaveLength(PREDICT_DISTANCE / PREDICT_STEP + 1);
+      expect(contactAhead(through)).toBe(false);
+
+      const walled = predictCombination(
+        p,
+        stand,
+        createContactQuery([...cones, box('wall', nose + 2.2, false)]),
+      );
+      expect(walled.blocked).toBe('contact');
+      expect(walled.blockedAt).toBeCloseTo(2, 1);
+      expect(contactAhead(walled)).toBe(true);
     });
 
     it('warns of a limit stop like a contact, inside the warning distance only', () => {

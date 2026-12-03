@@ -210,7 +210,7 @@ export const LOW_LOADER = {
   carrierDepth: 0.08, // rear lamp carrier, ahead of rearX
   slopeLength: 0.95, // rear section sloping down to the ramps
   slopeDrop: 0.2,
-  frontLength: 1.6, // raised front section over the dolly
+  frontLength: 1.5, // raised front section over the dolly, ending ahead of its tyres' swing (trailer_shell.py)
   frontRise: 0.15,
 } as const;
 

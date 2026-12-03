@@ -26,6 +26,7 @@ One term per concept in `src/i18n/en.ts` (US spelling) and `src/i18n/de.ts`. Kee
 | Angle reached its limit                          | limit stop                                                                  | Anschlag (am Anschlag)                                            |
 | Steer the other way to ease an angle             | countersteer                                                                | gegenlenken                                                       |
 | Vehicle touches an obstacle or itself            | contact                                                                     | Berührung                                                         |
+| Cone (slalom, straight reverse); gives way       | cone                                                                        | Leitkegel                                                         |
 | Best stored result                               | best                                                                        | Bestwert                                                          |
 | Driving area                                     | yard                                                                        | Hof                                                               |
 | Aids on / off                                    | aids                                                                        | Hilfen                                                            |
@@ -35,6 +36,10 @@ One term per concept in `src/i18n/en.ts` (US spelling) and `src/i18n/de.ts`. Kee
 | Toggle for the target outline                    | target ghost                                                                | Zielbild                                                          |
 | Bar across the corridor's ends at a block        | stop bar                                                                    | Querbalken                                                        |
 | Goal of an exercise                              | target                                                                      | Ziel                                                              |
+| Goal card row: what the target still needs       | still to do                                                                 | noch zu tun                                                       |
+| Task: pin checked and lines connected in time    | checks                                                                      | Kontrollen                                                        |
+| Task: leave the uncoupled trailer behind         | drive away                                                                  | wegfahren                                                         |
+| Task: the stop that ends the run                 | stop                                                                        | anhalten                                                          |
 | One attempt at an exercise                       | run                                                                         | Fahrt                                                             |
 | Pause sheet action: end and score the run        | finish                                                                      | Fahrt werten                                                      |
 | Pause sheet action: drop the run unscored        | leave without scoring                                                       | Ohne Wertung verlassen                                            |
@@ -122,3 +127,14 @@ One term per concept in `src/i18n/en.ts` (US spelling) and `src/i18n/de.ts`. Kee
 | Hint while the pointer is locked                 | P or Esc releases the mouse                                                 | P oder Esc gibt die Maus frei                                     |
 | First-person field of view setting               | field of view                                                               | Sichtfeld                                                         |
 | Walk, jog and look keys of the Einweiser legend  | walk, jog, look around                                                      | Gehen, Laufen, Umsehen                                            |
+| Setup: heading of the estimated turning data     | Estimated, not from published data                                          | Geschätzt, nicht aus veröffentlichten Daten                       |
+| Axle distance of the truck                       | wheelbase                                                                   | Radstand                                                          |
+| Trailer: turntable to rear axle                  | turntable to rear axle                                                      | Drehschemel bis Hinterachse                                       |
+| Body ahead of the front axle or turntable        | front overhang                                                              | vorderer Überhang                                                 |
+| Body behind the rear axle                        | rear overhang                                                               | hinterer Überhang                                                 |
+| Truck: rear axle to coupling pin                 | coupling position                                                           | Kupplungsposition                                                 |
+| Outer front wheel at full lock                   | turning radius                                                              | Wendekreisradius                                                  |
+| Distance between the front wheels                | front track                                                                 | Spurweite vorn                                                    |
+| Eye to turntable centre or effective axle        | drawbar length                                                              | Deichsellänge                                                     |
+| Largest truck-to-drawbar angle                   | coupling angle limit                                                        | Kupplungswinkel-Grenze                                            |
+| Largest drawbar-to-trailer angle                 | turntable angle limit                                                       | Drehschemelwinkel-Grenze                                          |

@@ -40,7 +40,7 @@ for (const { locale, messages } of locales) {
     await expect(
       page.getByRole('heading', { level: 1, name: messages.about, exact: true }),
     ).toBeFocused();
-    await expect(screen(page, 'about').getByRole('heading', { level: 2 })).toHaveCount(3);
+    await expect(screen(page, 'about').getByRole('heading', { level: 2 })).toHaveCount(4);
     expect(requests).toEqual([]);
     const items = screen(page, 'about').locator('[data-about="asset"]');
     await expect(items).toHaveCount(ABOUT_CREDITS.assets.length);

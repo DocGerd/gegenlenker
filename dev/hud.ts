@@ -44,7 +44,11 @@ const hud = createHud(stage, {
   exercise:
     params.get('mode') === 'yard'
       ? null
-      : { title: 'Reverse into a bay', brief: 'Reverse the trailer into the bay and stop.' },
+      : {
+          title: 'Reverse into a bay',
+          brief: 'Reverse the trailer into the bay and stop.',
+          tasks: ['position', 'angle', 'stop'],
+        },
   aids: { pivots: true, path: true, tracks: false, ghost: false },
   topDown: 'follow',
   chase: true,
