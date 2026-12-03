@@ -1,10 +1,11 @@
-import type {
-  AidFlags,
-  CollapsedPanels,
-  Rect,
-  TopDownMode,
-  TopDownSplit,
-  ViewRects,
+import {
+  DEFAULT_TOP_DOWN_LAYOUT,
+  type AidFlags,
+  type CollapsedPanels,
+  type Rect,
+  type TopDownMode,
+  type TopDownSplit,
+  type ViewRects,
 } from '../contracts/render';
 import type { SignallingMode } from '../contracts/einweiser';
 import type { Role } from '../contracts/exercise';
@@ -17,6 +18,7 @@ import { createGoalCueView, createGoalTasksView } from './goal-cue';
 import {
   hasTopDown,
   messageColumn,
+  orientationOf,
   readSafeInsets,
   type MeasuredLegend,
 } from '../render/viewports';
@@ -310,13 +312,20 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   let briefDone = false;
   let keysOpen = false;
   let aidOpen = false;
+  /** Set by `syncAidSpill`: the open aid legend, in flow, would push the panels out of the default pane. */
+  let aidSpills = false;
+  /** Where the open aid legend stands over the top view instead of in the panels' flow. */
+  const aidOverlay = (): boolean => shortScreen || aidSpills;
   /** Whether the pane has a corner for the free camera button: set by `fitFreeCamera`. */
   let freeCameraFits = true;
   const syncFreeCamera = (): void => {
     if (freeCamera === null) return;
     setHidden(freeCamera, view !== 'chase' || !freeCameraFits);
-    // An open key list or aid legend of a short screen opens over the corner: the button steps aside but keeps its box, so the framing stays.
-    freeCamera.toggleAttribute('data-covered', shortScreen && (keysOpen || aidOpen));
+    // An open key list of a short screen or aid legend overlay opens over the corner: the button steps aside but keeps its box, so the framing stays.
+    freeCamera.toggleAttribute(
+      'data-covered',
+      (shortScreen && keysOpen) || (aidOverlay() && aidOpen),
+    );
   };
   /**
    * The button stands over the pane's bottom edge, in the divider's reserve, or at the pane's own edge
@@ -374,6 +383,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
     legend.toggleAttribute('data-overlay', shortScreen);
     setLegendState(shortCockpit);
     topDown.toggleAttribute('data-short', shortScreen);
+    topDown.toggleAttribute('data-aid-overlay', aidOverlay());
     setHidden(aidLegend, !aidOpen);
     legendToggle.setAttribute('aria-expanded', String(aidOpen));
     setHidden(briefToggle, !foldsBrief());
@@ -396,7 +406,29 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
     syncToggles();
   };
   const syncReserve = (): void =>
-    syncToolbarReserve(root, topDown, toolbar, opts.pedalsBox, shortScreen);
+    syncToolbarReserve(root, topDown, toolbar, opts.pedalsBox, aidOverlay());
+  /**
+   * Runs before anything measures the panels, after `syncShortScreen`. Judged at the default share
+   * alone, the one the split falls back to with panels too tall for it, so the legend does not flip
+   * as the divider moves.
+   */
+  const syncAidSpill = (): void => {
+    aidSpills = false;
+    if (aidOpen && !shortScreen) {
+      const width = root.clientWidth;
+      const height = root.clientHeight;
+      const share = DEFAULT_TOP_DOWN_LAYOUT[orientationOf(width, height)];
+      // rounded as `computeViewports` rounds it
+      const pane =
+        width >= height
+          ? { width: Math.round(share * width), height }
+          : { width, height: height - Math.round((1 - share) * height) };
+      topDown.removeAttribute('data-aid-overlay');
+      const panels = measurePanelsBottom(topDown, infoRow, pane.width, syncReserve);
+      aidSpills = panels + (parseFloat(getComputedStyle(topDown).paddingBottom) || 0) > pane.height;
+    }
+    topDown.toggleAttribute('data-aid-overlay', aidOverlay());
+  };
 
   const selectView = (mode: TopDownMode): void => {
     view = mode;
@@ -582,7 +614,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   let started = false;
 
   let lastControl: SimSnapshot['control'] | null = null;
-  /** On a short screen the first drive input collapses the brief, and any later change closes the open legend. */
+  /** On a short screen the first drive input collapses the brief, and any later change closes the open overlay. */
   const onControl = (c: SimSnapshot['control']): void => {
     const changed =
       lastControl !== null &&
@@ -592,7 +624,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
         c.gear !== lastControl.gear);
     lastControl = c;
     // his snapshot's control is the AI driver's, not an input of his
-    if (driver && shortScreen && (keysOpen || aidOpen) && changed) {
+    if (driver && ((shortScreen && keysOpen) || (aidOverlay() && aidOpen)) && changed) {
       keysOpen = false;
       aidOpen = false;
       syncToggles();
@@ -685,7 +717,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
       // After the reserves, which narrow the toolbar.
       if (hasTopDown(views)) {
         syncSegmentRows(viewButtons);
-        placeAidOverlay(root, aidsBox, aidLegend, views.topDown, shortScreen);
+        placeAidOverlay(root, aidsBox, aidLegend, views.topDown, aidOverlay());
       }
       if (paneTools !== null && hasTopDown(views)) {
         const td = views.topDown;
@@ -714,6 +746,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
     },
     panelsBottom(paneWidth) {
       syncShortScreen();
+      syncAidSpill();
       return measurePanelsBottom(topDown, infoRow, paneWidth, syncReserve);
     },
     legendBox,
