@@ -300,6 +300,9 @@ export const de: Record<MessageKey, string> = {
   aboutLicense: 'Lizenz',
   aboutThirdParty: 'Lizenzen Dritter',
   aboutAssets: 'Quellen der Assets',
+  aboutPrivacy: 'Datenschutz',
+  aboutPrivacyText:
+    'Einstellungen, Ergebnisse und Bestwerte bleiben in diesem Browser auf dem Gerät. Die App hat keine Konten, kein Tracking und überträgt keine Daten. Das Löschen der Websitedaten im Browser entfernt sie.',
   aboutSource: 'Quellcode',
   aboutIncludes: 'inkl. {packages}',
   whatsNewEnglishNote: 'Diese Einträge sind auf Englisch.',
