@@ -88,6 +88,7 @@ export function render(body: HTMLElement): void {
       t('aboutLicense'),
       licenceDetails(`${ABOUT_CREDITS.app.name} · ${ABOUT_CREDITS.app.spdx}`, ABOUT_CREDITS.app),
     ),
+    section(t('aboutPrivacy'), element('p', 'about-meta', t('aboutPrivacyText'))),
     section(t('aboutThirdParty'), list(...ABOUT_CREDITS.thirdParty.map(thirdPartyItem))),
     section(t('aboutAssets'), list(...ABOUT_CREDITS.assets.map(assetItem))),
   );

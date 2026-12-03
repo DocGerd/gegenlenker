@@ -282,6 +282,9 @@ export const en = {
   aboutLicense: 'License',
   aboutThirdParty: 'Third-party licenses',
   aboutAssets: 'Asset credits',
+  aboutPrivacy: 'Privacy',
+  aboutPrivacyText:
+    'Settings, results and best results stay in this browser on the device. The app has no accounts, no tracking and sends no data anywhere. Clearing the site data removes them.',
   aboutSource: 'Source code',
   aboutIncludes: 'incl. {packages}',
   whatsNewEnglishNote: 'These entries are in English.',
