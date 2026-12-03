@@ -607,6 +607,35 @@ test('the last row and Start can be reached at 1280x585 in German, with Back and
   await context.close();
 });
 
+test('setup flags the chosen vehicles estimated turning data, follows a change, and keeps Start reachable at 1280x585', async ({
+  browser,
+}) => {
+  const [, , tgm] = TRUCK_IDS;
+  const context = await browser.newContext({
+    locale: 'de-DE',
+    viewport: { width: 1280, height: 585 },
+  });
+  const page = await context.newPage();
+  await seedStorage(page, { settings: { truckId: tgm, trailerId: hueffermann } });
+  const entry = exerciseEntry('slalom');
+  await page.goto('./');
+  await openSetup(page, de, entry);
+  const setup = screen(page, 'setup');
+  const flags = setup.locator('[data-menu="estimates"]');
+  await expect(flags).toContainText(de.estimatedTurning);
+  await expect(flags).toContainText(de.paramTurningRadius);
+  await setup
+    .getByRole('radiogroup', { name: de.trailer, exact: true })
+    .getByText(de.noTrailer)
+    .click();
+  await expect(flags).not.toContainText(de.paramDrawbar);
+  const start = startControl(page, de, entry);
+  await start.scrollIntoViewIfNeeded();
+  await expect(start).toBeInViewport();
+  await expect(setup.getByRole('button', { name: de.back })).toBeInViewport();
+  await context.close();
+});
+
 const settingsRadio = (page: Page, group: string, value: string): Locator =>
   screen(page, 'settings')
     .getByRole('radiogroup', { name: group, exact: true })
