@@ -13,9 +13,8 @@ export const EVENT_CLEAR_DISTANCE = 0.5;
 /** Minimum penetration depth (m) that counts as overlap; flush contact is not a contact. */
 export const OVERLAP_EPSILON = 1e-6;
 /**
- * Reversing onto a dock (`Obstacle.dock`) no faster than this (m/s, estimate: a crawl, as at the
- * coupling's `COUPLING_SPEED`, well under the walking-pace `V_MAX`), the rear end meets the bumpers
- * without a contact.
+ * Reversing onto a dock (`Obstacle.dock`) no faster than this (m/s, estimate: a crawl, well under the
+ * walking-pace `V_MAX`), the rear end meets the bumpers without a contact.
  */
 export const DOCK_SPEED = 0.5;
 
