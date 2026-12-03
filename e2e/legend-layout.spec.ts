@@ -7,6 +7,7 @@ import {
   expectMessagesClear,
   expectMirrorsClearControls,
   handle,
+  hudReady,
   locales,
   overlaps,
   settled,
@@ -162,7 +163,7 @@ const KEY_LIST = '.hud-legend dl';
 const AID_LIST = '[data-hud="aidLegend"]';
 
 /**
- * What an open overlay of a short screen leaves or covers: it stands in the top-down pane, clear of the
+ * What an open overlay, or the aid legend in the panels' flow, leaves or covers: it stands in the top-down pane, clear of the
  * mirrors, the controls, the divider and the toolbar. Taller than its room, it scrolls: its first item
  * shows whole and every item can be scrolled into view.
  */
@@ -350,6 +351,67 @@ for (const { locale, messages } of locales) {
         }
       });
     }
+  }
+}
+
+/** From 700 px up, sizes where the aid legend in the panels' flow would push them out of the pane. */
+const spillSizes = [
+  { width: 800, height: 700 },
+  { width: 800, height: 800 },
+  { width: 900, height: 700 },
+  { width: 620, height: 774 },
+];
+
+for (const { locale, messages } of locales) {
+  for (const id of ['straight-reverse', 'coupling'] as const) {
+    test(`the open aid legend keeps the counters inside the pane at ${locale} with the ${id} card`, async ({
+      browser,
+    }) => {
+      test.slow();
+      const context = await browser.newContext({ locale, viewport: { width: 800, height: 700 } });
+      try {
+        const page = await context.newPage();
+        await page.goto('./');
+        await startExercise(page, messages, id);
+        await hudReady(page);
+        // The outside view's free camera button stands where the overlay opens.
+        const tool = page.locator('[data-hud="freeCamera"]');
+        await page.locator('[data-view="chase"]').click();
+        await settled(page);
+        const toolShown = await tool.isVisible();
+        await aidToggle(page).click();
+        await expect(page.locator(AID_LIST)).toBeVisible();
+        for (const size of [...spillSizes, { width: 1280, height: 720 }]) {
+          const at = `${size.width}x${size.height}`;
+          await page.setViewportSize(size);
+          await settled(page);
+          await expect
+            .poll(
+              async () => {
+                const [counters] = await boxes(page.locator('.hud-counters'));
+                const [pane] = await boxes(page.locator('.hud-topdown'));
+                return (counters?.bottom ?? Infinity) - (pane?.bottom ?? -Infinity);
+              },
+              { message: `the counters stick out of the pane at ${at}` },
+            )
+            .toBeLessThanOrEqual(0);
+          await expect.poll(() => overlayTrouble(page, AID_LIST), { message: at }).toEqual([]);
+        }
+        // Where the panels fit with it, the legend stays in their flow.
+        await expect(page.locator(AID_LIST)).toHaveCSS('position', 'static');
+
+        // As an overlay it steps the free camera button aside and closes on the next control input.
+        await page.setViewportSize({ width: 800, height: 700 });
+        await expect(page.locator(AID_LIST)).toHaveCSS('position', 'absolute');
+        await expect(tool).toBeHidden();
+        await page.keyboard.down('a');
+        await expect(page.locator(AID_LIST)).toBeHidden();
+        await page.keyboard.up('a');
+        if (toolShown) await expect(tool).toBeVisible();
+      } finally {
+        await context.close();
+      }
+    });
   }
 }
 

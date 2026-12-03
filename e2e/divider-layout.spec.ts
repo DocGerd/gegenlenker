@@ -40,7 +40,7 @@ async function expectDividerClearOrHidden(page: Page, size: Size): Promise<void>
 }
 
 test('opening the aid legend re-measures the divider against the panels', async ({ page }) => {
-  // 700 px is the lowest height with the in-flow legend (below, it is an overlay); this narrow, the open legend leaves the divider no room.
+  // 700 px is the lowest height with the in-flow legend (below, or where the panels would not fit with it, it is an overlay); this narrow, the open legend leaves the divider no room.
   const size = { width: 1024, height: 700 };
   await page.setViewportSize(size);
   await startStraightReverse(page, en);
