@@ -138,6 +138,7 @@ export const en = {
   couplingAngle: 'Coupling angle',
   turntableAngle: 'Turntable angle',
   contacts: 'Contacts',
+  softContacts: 'Of these, cones',
   jackknifes: 'Limit stops',
   directionChanges: 'Direction changes',
   time: 'Time',

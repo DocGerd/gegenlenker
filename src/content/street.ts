@@ -43,6 +43,9 @@ function rectObb(rect: Rect2): Obb {
   };
 }
 
+/** Kinds that give way (`Obstacle.soft`). */
+const SOFT_KINDS: ReadonlySet<ObstacleKind> = new Set(['cone']);
+
 /** Collects obstacles and numbers their ids per kind: `<prefix><kind>-<n>`. */
 export class ObstacleBuilder {
   private readonly counts = new Map<ObstacleKind, number>();
@@ -60,7 +63,8 @@ export class ObstacleBuilder {
   add(kind: ObstacleKind, obb: Obb, height: number): void {
     const n = (this.counts.get(kind) ?? 0) + 1;
     this.counts.set(kind, n);
-    this.items.push({ id: `${this.prefix}${kind}-${n}`, kind, obb, height });
+    const id = `${this.prefix}${kind}-${n}`;
+    this.items.push({ id, kind, obb, height, ...(SOFT_KINDS.has(kind) ? { soft: true } : {}) });
   }
 
   addRect(kind: ObstacleKind, rect: Rect2, height: number): void {

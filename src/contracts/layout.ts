@@ -24,6 +24,8 @@ export type Obstacle = {
   readonly kind: ObstacleKind;
   readonly obb: Obb;
   readonly height: number;
+  /** It gives way: touching it is a contact, but the vehicle drives on (a cone). */
+  readonly soft?: true;
 };
 /** A prop's collision box, in world coordinates. */
 export type Collider = {

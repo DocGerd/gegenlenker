@@ -93,7 +93,9 @@ export function predictCombination(
   const rejection = (q: KinematicState): BlockReason | null => {
     const pivot = pivotViolation(params, q);
     if (pivot !== null) return pivot;
-    return contacts(footprints(q)) === null ? null : 'contact';
+    // soft obstacles give way, as in the sim; the query reports a hard contact before them
+    const hit = contacts(footprints(q));
+    return hit === null || hit.soft !== undefined ? null : 'contact';
   };
 
   const left: Vec2[] = [];

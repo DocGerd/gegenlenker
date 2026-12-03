@@ -40,7 +40,10 @@ export type SimContact = {
   readonly point: Vec2;
   /** The eye struck the coupling. */
   readonly strike?: Strike;
+  /** The bodies touch only soft obstacles (`Obstacle.soft`): every one of them, `obstacleId` first. */
+  readonly soft?: readonly string[];
 };
+/** A hard contact, where there is one, before a soft one. */
 export type ContactQuery = (bodies: readonly BodyFootprint[]) => SimContact | null;
 /** The automatic coupling's funnel as it catches a drawbar eye (`resolveCoupling`), in the truck's frame: metres, radians. */
 export type JawCatch = {
@@ -136,6 +139,8 @@ export type SimSnapshot = {
     readonly self: boolean;
   } | null;
   readonly contacts: number;
+  /** Of `contacts`, the soft obstacles touched, each once a run; absent while none. */
+  readonly softContacts?: number;
   readonly jackknifes: number;
   readonly directionChanges: number;
   readonly hitch?: HitchState;

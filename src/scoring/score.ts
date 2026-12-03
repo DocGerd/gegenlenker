@@ -234,6 +234,7 @@ export function runResult(
     positionError: e.position,
     angleError: e.angle,
     contacts: s.contacts,
+    ...(s.softContacts === undefined ? {} : { softContacts: s.softContacts }),
     jackknifes: s.jackknifes,
     directionChanges: s.directionChanges,
     time: s.time - startTime,

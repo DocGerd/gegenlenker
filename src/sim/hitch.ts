@@ -312,7 +312,10 @@ export function drivenRig(
   const parked = parkedContacts(params, s, jaw, s.hitch)(bodyFootprints(truckOnly(params), s));
   return {
     params: truckOnly(params),
-    contacts: (bodies) => contacts(bodies) ?? parked(bodies),
+    contacts: (bodies) => {
+      const yard = contacts(bodies);
+      return (yard?.soft === undefined ? yard : null) ?? parked(bodies) ?? yard;
+    },
     reach: couplingReach(s, jaw),
   };
 }
