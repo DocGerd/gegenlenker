@@ -108,7 +108,7 @@ type PivotOptions =
 
 export type HudOptions = PivotOptions & {
   mode: 'exercise' | 'yard';
-  /** Title and brief shown for an exercise run, and the task row (none when absent) that stays when the brief folds. */
+  /** Title and brief shown for an exercise run, and its task row (none when absent), which takes the brief's place where the brief folds. */
   exercise: { title: string; brief: string; tasks?: readonly GoalTask[] } | null;
   aids: AidFlags;
   /** The Einweiser's sight areas; absent means none. */
@@ -378,6 +378,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
     legendToggle.setAttribute('aria-expanded', String(aidOpen));
     setHidden(briefToggle, !foldsBrief());
     briefToggle.setAttribute('aria-expanded', String(briefOpen));
+    goal.toggleAttribute('data-folds', foldsBrief());
     goal.toggleAttribute('data-collapsed', foldsBrief() && !briefOpen);
     setHidden(aidsBox, collapsed.aids);
     if (gaugeBox !== null) setHidden(gaugeBox, !aids.pivots || collapsed.gauges);

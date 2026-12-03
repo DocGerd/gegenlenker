@@ -75,37 +75,33 @@ const TASK_LABEL: Readonly<Record<GoalTask, MessageKey>> = {
   halt: 'signHalt',
 };
 
-/** A ring, ticked once done: one box either way, so the row never reflows and the panels keep their measured height. */
 const TASK_ICON =
-  '<svg viewBox="0 0 12 12" role="img"><circle cx="6" cy="6" r="5" /><path class="hud-task-tick" d="M3.5 6.2l1.8 1.8 3.2-3.7" /></svg>';
+  '<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" /></svg>';
 
 export type GoalTasksView = { set(tasks: GoalCue['tasks']): void };
 
-/** Lists `tasks` in `el`, the goal card's task row, all open; `set` ticks each, touching the DOM only where one changed. */
+/**
+ * Lists `tasks` in `el`, the goal card's one-line task row, all open; `set` hides each done one, so the
+ * next open ones lead the row, touching the DOM only where one changed.
+ */
 export function createGoalTasksView(el: HTMLElement, tasks: readonly GoalTask[]): GoalTasksView {
   el.setAttribute('aria-label', t('goalTasks'));
-  const items = new Map<GoalTask, { li: HTMLElement; icon: Element; done: boolean }>(
+  const items = new Map<GoalTask, HTMLElement>(
     tasks.map((task) => {
       const li = document.createElement('li');
       li.innerHTML = TASK_ICON;
-      const icon = li.firstElementChild;
-      if (icon === null) throw new Error('no task icon');
-      icon.setAttribute('aria-label', t('taskOpen'));
       const label = document.createElement('span');
       label.textContent = t(TASK_LABEL[task]);
       li.append(label);
       el.append(li);
-      return [task, { li, icon, done: false }];
+      return [task, li];
     }),
   );
   return {
     set(next) {
       for (const { task, done } of next) {
-        const item = items.get(task);
-        if (item === undefined || item.done === done) continue;
-        item.done = done;
-        item.li.toggleAttribute('data-done', done);
-        item.icon.setAttribute('aria-label', t(done ? 'taskDone' : 'taskOpen'));
+        const li = items.get(task);
+        if (li !== undefined && li.hidden !== done) li.hidden = done;
       }
     },
   };
