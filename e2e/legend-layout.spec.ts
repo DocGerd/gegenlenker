@@ -90,10 +90,15 @@ test('below 700 px the brief collapses on the first drive input and the key lege
   await keysToggle.click();
   await expect(list).toBeHidden();
 
-  // The first drive input collapses the brief, also after a taller window in between.
+  // The first drive input collapses the brief, also after a taller window in between; the task row stays.
   await page.keyboard.press('4');
   await expect(brief).toBeHidden();
   await expect(briefToggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('.hud-goal-tasks li')).toHaveText([
+    en.taskPosition,
+    en.taskAngle,
+    en.taskStop,
+  ]);
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(briefToggle).toBeHidden();
   await expect(brief).toBeVisible();

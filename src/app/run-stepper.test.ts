@@ -40,7 +40,7 @@ const tracker = (
   update: reachedAt,
   ended: endedAt,
   goal: () => 'away',
-  goalCue: () => ({ state: 'away', distance: 0, positionOk: false, angleOk: false }),
+  goalCue: () => ({ state: 'away', distance: 0, positionOk: false, angleOk: false, tasks: [] }),
   waypointVisited: () => true,
 });
 

@@ -416,6 +416,50 @@
   color: var(--color-text-secondary);
 }
 
+/* Outside the brief, so it stays when the brief folds; a tick changes no box, so the panels keep their height. */
+.hud-goal-tasks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-2xs);
+  line-height: var(--leading-2xs);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+}
+
+.hud-goal-tasks:empty {
+  display: none;
+}
+
+.hud-goal-tasks li {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.hud-goal-tasks li[data-done] {
+  color: var(--color-accent-strong);
+}
+
+.hud-goal-tasks svg {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hud-goal-tasks li:not([data-done]) .hud-task-tick {
+  display: none;
+}
+
 /* In the head, so a collapsed card still offers it and the card is no taller: the row keeps the title's height. */
 .hud-uncouple {
   pointer-events: auto;
