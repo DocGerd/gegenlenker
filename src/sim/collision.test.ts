@@ -149,4 +149,35 @@ describe('createContactQuery', () => {
     const query = createContactQuery([obstacle('a', box(50, 50, 1, 1))]);
     expect(query([truck(clearTruck), drawbar(clearDrawbar), trailer(clearTrailer)])).toBeNull();
   });
+
+  it('reports a hard contact before a soft one, and else every soft obstacle touched', () => {
+    const cone = (id: string, obb: Obb): Obstacle => ({ ...obstacle(id, obb), soft: true });
+    const cones = [cone('k', box(-12, 0, 0.2, 0.2)), cone('l', box(1, 1, 0.2, 0.2))];
+    const bodies = [truck(clearTruck), drawbar(clearDrawbar), trailer(clearTrailer)];
+    expect(createContactQuery([...cones, obstacle('c', box(0, 0, 1, 1))])(bodies)).toEqual({
+      body: 'truck',
+      obstacleId: 'c',
+      point: { x: 0, y: 0 },
+    });
+    expect(createContactQuery(cones)(bodies)).toMatchObject({
+      body: 'truck',
+      obstacleId: 'l',
+      soft: ['l', 'k'],
+    });
+  });
+
+  it('reports a dock after a hard contact, before a soft one', () => {
+    const dock: Obstacle = { ...obstacle('d', box(-16.5, 0, 1, 2)), dock: true };
+    const cone: Obstacle = { ...obstacle('k', box(-12, 0, 0.2, 0.2)), soft: true };
+    const bodies = [truck(clearTruck), drawbar(clearDrawbar), trailer(clearTrailer)];
+    const wall = obstacle('w', box(-10, 2, 0.5, 1));
+    const hard = createContactQuery([dock, cone, wall])(bodies);
+    expect(hard).toMatchObject({ body: 'trailer', obstacleId: 'w' });
+    expect(hard?.dock).toBeUndefined();
+    expect(createContactQuery([cone, dock])(bodies)).toMatchObject({
+      body: 'trailer',
+      obstacleId: 'd',
+      dock: true,
+    });
+  });
 });

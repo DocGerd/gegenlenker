@@ -55,19 +55,50 @@ function stoppedInTarget(s: SimSnapshot, exercise: ExerciseDefinition): boolean 
 
 /**
  * `away`: no cue (turn point pending or far from the target); `outside`: near the target but beyond a tolerance;
- * `inside`: stopping now ends the run, or in a coupling run leaves the trailer there to uncouple. A coupling
- * run cues only once coupled, and again once the truck has driven away from the uncoupled trailer; guided
+ * `inside`: the trailer is in tolerance, and `GoalCue.tasks` says what is left: in a driver's coupling run
+ * uncoupling and driving away, else the stop that ends the run. A coupling run cues only once coupled; guided
  * by the Einweiser, only while coupled, and stopping coupled inside ends it. A procedure run that skipped a
  * step can no longer reach the target: it ends at tow-off (`RunTracker.ended`) and cues nothing.
  */
 export type GoalState = 'away' | 'outside' | 'inside';
 
-/** Display data behind `GoalState`: the trailer rear's distance to the target in metres and which criterion holds. */
+/** A condition of reaching the target. The Einweiser's run ends on a stop after a recognised `halt`. */
+export type GoalTask =
+  | 'couple'
+  | 'checks'
+  | 'waypoint'
+  | 'position'
+  | 'angle'
+  | 'uncouple'
+  | 'driveAway'
+  | 'stop'
+  | 'halt';
+
+/** The conditions of `exercise`'s run in `role`, in the order a run meets them; the stop comes last. */
+export function goalTasks(exercise: ExerciseDefinition, role: Role = 'driver'): GoalTask[] {
+  const couples = exercise.parkedTrailer !== undefined;
+  const driver = role === 'driver';
+  const tasks: GoalTask[] = [];
+  if (couples) tasks.push('couple');
+  if (couples && driver && exercise.procedure !== undefined) tasks.push('checks');
+  if (exercise.waypoint !== null) tasks.push('waypoint');
+  tasks.push('position', 'angle');
+  if (couples && driver) tasks.push('uncouple', 'driveAway');
+  tasks.push(driver ? 'stop' : 'halt');
+  return tasks;
+}
+
+/**
+ * Display data behind `GoalState`: the trailer rear's distance to the target in metres, which criterion
+ * holds, and whether each of `goalTasks` holds. The stop holds only with all the others, so all hold
+ * exactly when the run reaches the target.
+ */
 export type GoalCue = {
   state: GoalState;
   distance: number;
   positionOk: boolean;
   angleOk: boolean;
+  tasks: readonly { readonly task: GoalTask; readonly done: boolean }[];
 };
 
 export type RunTracker = {
@@ -75,7 +106,8 @@ export type RunTracker = {
   /** The run is over short of the target: a driver's procedure run towed off with a walk-round step skipped. */
   ended(s: SimSnapshot): boolean;
   goal(s: SimSnapshot): GoalState;
-  goalCue(s: SimSnapshot): GoalCue;
+  /** `halted`: the Einweiser's latest reading was a recognised Halt (`EinweiserTracker.halted`); the driver's role ignores it. */
+  goalCue(s: SimSnapshot, halted?: boolean): GoalCue;
   waypointVisited(): boolean;
 };
 
@@ -100,23 +132,56 @@ export function createRunTracker(exercise: ExerciseDefinition, role: Role = 'dri
   const skipped = (s: SimSnapshot): boolean => strict && skippedAny(s.hitch?.faults ?? NO_FAULTS);
   const left = (s: SimSnapshot): boolean =>
     !couples || (tows ? coupled(s) : leftTrailer(s) && !skipped(s));
-  const cue = (s: SimSnapshot): GoalCue => {
+  const tasks = goalTasks(exercise, role);
+  const cue = (s: SimSnapshot, halted = true): GoalCue => {
     const error = targetError(s, exercise.target);
     const ok = withinTolerance(error, exercise.tolerances);
     let state: GoalState = 'away';
-    // a coupling run cues the towed trailer, and the dropped one once the truck has left it
+    // a coupling run cues the towed trailer, and the dropped one
     const hitch = s.hitch;
-    const waiting =
-      couples &&
-      (hitch === undefined ||
-        hitch.couplingSpeed === null ||
-        skipped(s) ||
-        (tows ? !hitch.coupled : !hitch.coupled && ok.position && ok.angle && !leftTrailer(s)));
+    const once = hitch !== undefined && hitch.couplingSpeed !== null;
+    const waiting = couples && (!once || skipped(s) || (tows && !coupled(s)));
     if (waypointVisited && !waiting) {
       if (ok.position && ok.angle) state = 'inside';
       else if (error.position <= exercise.target.length) state = 'outside';
     }
-    return { state, distance: error.position, positionOk: ok.position, angleOk: ok.angle };
+    // the parked trailer's pose counts only once the truck has coupled to it
+    const brought = !couples || (tows ? coupled(s) : once);
+    const holds = (task: GoalTask): boolean => {
+      switch (task) {
+        case 'couple':
+          return brought;
+        case 'checks':
+          // coupled, the steps after coupling are done (or were at tow-off); uncoupled, none was skipped
+          return once && !skipped(s) && (!coupled(s) || hitch.next === 'uncouple');
+        case 'waypoint':
+          return waypointVisited;
+        case 'position':
+          return brought && ok.position;
+        case 'angle':
+          return brought && ok.angle;
+        case 'uncouple':
+          return once && !coupled(s);
+        case 'driveAway':
+          return leftTrailer(s);
+        case 'stop':
+          return Math.abs(s.speed) < STOPPED_SPEED;
+        case 'halt':
+          return Math.abs(s.speed) < STOPPED_SPEED && halted;
+      }
+    };
+    const held = tasks.map((task) => holds(task));
+    const rest = held.slice(0, -1).every(Boolean);
+    return {
+      state,
+      distance: error.position,
+      positionOk: ok.position,
+      angleOk: ok.angle,
+      tasks: tasks.map((task, i) => ({
+        task,
+        done: held[i] === true && (i < held.length - 1 || rest),
+      })),
+    };
   };
   return {
     update(s) {
@@ -169,6 +234,7 @@ export function runResult(
     positionError: e.position,
     angleError: e.angle,
     contacts: s.contacts,
+    ...(s.softContacts === undefined ? {} : { softContacts: s.softContacts }),
     jackknifes: s.jackknifes,
     directionChanges: s.directionChanges,
     time: s.time - startTime,

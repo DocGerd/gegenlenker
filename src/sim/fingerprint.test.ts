@@ -35,13 +35,13 @@ describe('data fingerprint', () => {
 
   // Changes only with the data or SIM_REVISION; an accidental key reorder in the hashed constants would show here.
   it('is pinned for one combination', () => {
-    expect(base).toBe('486498ad');
+    expect(base).toBe('30250e4d');
   });
 
   // A coupling run also changes with its catch and COUPLING_REVISION, which no other run hashes.
   it('is pinned for one coupling run', () => {
     expect(resolveRun({ ...ids, layoutId: 'depot', exerciseId: 'coupling' }).fingerprint).toBe(
-      '8a9ef693',
+      '14c5e125',
     );
   });
 
@@ -54,7 +54,7 @@ describe('data fingerprint', () => {
       resolveRun({ ...depot, exerciseId: 'coupling' }).fingerprint,
       resolveRun({ ...depot, exerciseId: 'straight-reverse' }).fingerprint,
       resolveRun({ ...depot, exerciseId: 'coupling-offcentre' }).fingerprint,
-    ]).toEqual(['9b32278f', '6a6f9706', '059947da', '26e4e5d3']);
+    ]).toEqual(['4e422bc7', '1b54b334', '45526c95', '2510979b']);
   });
 
   // the procedure differs from the in-line coupling it repeats only in its start and its required steps
@@ -102,10 +102,14 @@ describe('data fingerprint', () => {
 
   it('changes with what moves the run or its score', () => {
     const moved = editFirst((o) => ({ ...o, obb: { ...o.obb, cx: o.obb.cx + 0.01 } }));
+    const soft = editFirst((o) => ({ ...o, soft: true }));
+    const dock = editFirst((o) => ({ ...o, dock: true }));
     const tolerances = { ...exercise.tolerances, position: exercise.tolerances.position + 0.1 };
     const variants: RunData[] = [
       { ...data, params: { ...run.params, drawbar: run.params.drawbar + 0.001 } },
       { ...data, obstacles: moved },
+      { ...data, obstacles: soft },
+      { ...data, obstacles: dock },
       { ...data, exercise: { ...exercise, tolerances } },
       { ...data, start: { ...data.start, x: data.start.x + 0.001 } },
       { ...data, exercise: { ...exercise, startArticulation: { coupling: 0, turntable: 0.01 } } },

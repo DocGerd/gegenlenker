@@ -1,6 +1,6 @@
 import type { Obstacle } from '../contracts/layout';
-import type { BodyFootprint, ContactQuery, Obb, Vec2 } from '../contracts/sim';
-import { OVERLAP_EPSILON } from './constants';
+import type { BodyFootprint, BodyId, ContactQuery, Obb, SimContact, Vec2 } from '../contracts/sim';
+import { DOCK_SPEED, OVERLAP_EPSILON } from './constants';
 
 const radius = (obb: Obb): number => Math.hypot(obb.halfLength, obb.halfWidth);
 
@@ -102,22 +102,75 @@ const hit = (a: Obb, b: Obb): boolean =>
 /** `obstacleId` of a truck-against-trailer contact. */
 export const SELF_OBSTACLE_ID = 'self';
 
-export const createContactQuery =
-  (obstacles: readonly Obstacle[]): ContactQuery =>
-  (bodies: readonly BodyFootprint[]) => {
-    for (const { body, obb } of bodies) {
-      for (const obstacle of obstacles) {
-        if (hit(obb, obstacle.obb)) {
-          return { body, obstacleId: obstacle.id, point: contactPoint(obb, obstacle.obb) };
+/**
+ * `point` lies nearer the rear face of `obb` than either flank: the box meets it with its rear end,
+ * however deep, not with a side or its front.
+ */
+const atRear = (obb: Obb, point: Vec2): boolean => {
+  const c = Math.cos(obb.heading);
+  const s = Math.sin(obb.heading);
+  const [dx, dy] = [point.x - obb.cx, point.y - obb.cy];
+  return dx * c + dy * s + obb.halfLength < obb.halfWidth - Math.abs(dy * c - dx * s);
+};
+
+/**
+ * The first of `obstacles`, in list order, that a body touches, the bodies in order; with `docking`,
+ * flagged `dock` where the body meets it with its rear end.
+ */
+const firstHit = (
+  bodies: readonly BodyFootprint[],
+  obstacles: readonly Obstacle[],
+  docking = false,
+): SimContact | null => {
+  for (const { body, obb } of bodies) {
+    for (const obstacle of obstacles) {
+      if (hit(obb, obstacle.obb)) {
+        const point = contactPoint(obb, obstacle.obb);
+        const dock = docking && atRear(obb, point) ? { dock: true as const } : {};
+        return { body, obstacleId: obstacle.id, point, ...dock };
+      }
+    }
+  }
+  return null;
+};
+
+/**
+ * Hard obstacles in list order, then the truck against its trailer, then docks in list order (met
+ * other than with a body's rear end, a hard contact), then every soft obstacle at once.
+ */
+export const createContactQuery = (obstacles: readonly Obstacle[]): ContactQuery => {
+  const hard = obstacles.filter((o) => o.soft !== true && o.dock !== true);
+  const docks = obstacles.filter((o) => o.soft !== true && o.dock === true);
+  const soft = obstacles.filter((o) => o.soft === true);
+  return (bodies: readonly BodyFootprint[]) => {
+    const blocking = firstHit(bodies, hard);
+    if (blocking !== null) return blocking;
+    const truck = bodies.find((b) => b.body === 'truck');
+    if (truck !== undefined) {
+      for (const { body, obb } of bodies) {
+        if (body === 'trailer' && hit(truck.obb, obb)) {
+          return { body, obstacleId: SELF_OBSTACLE_ID, point: contactPoint(truck.obb, obb) };
         }
       }
     }
-    const truck = bodies.find((b) => b.body === 'truck');
-    if (truck === undefined) return null;
+    const dock = firstHit(bodies, docks, true);
+    if (dock !== null) return dock;
+    let first: SimContact | null = null;
+    const touched: string[] = [];
     for (const { body, obb } of bodies) {
-      if (body === 'trailer' && hit(truck.obb, obb)) {
-        return { body, obstacleId: SELF_OBSTACLE_ID, point: contactPoint(truck.obb, obb) };
+      for (const obstacle of soft) {
+        if (touched.includes(obstacle.id) || !hit(obb, obstacle.obb)) continue;
+        touched.push(obstacle.id);
+        first ??= { body, obstacleId: obstacle.id, point: contactPoint(obb, obstacle.obb) };
       }
     }
-    return null;
+    return first === null ? null : { ...first, soft: touched };
   };
+};
+
+/**
+ * `contact` is a dock that `rear`, the rear end's body, meets reversing at `velocity` no faster than
+ * `DOCK_SPEED`: the dock stops it without a contact.
+ */
+export const docksAt = (contact: SimContact | null, rear: BodyId, velocity: number): boolean =>
+  contact?.dock === true && contact.body === rear && velocity <= 0 && velocity >= -DOCK_SPEED;

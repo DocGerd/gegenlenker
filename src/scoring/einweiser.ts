@@ -46,6 +46,9 @@ export type EinweiserTracker = {
   result(): EinweiserResult;
 };
 
+/** The contacts the warning can foresee: it ignores soft obstacles. */
+const hardContacts = (s: SimSnapshot): number => s.contacts - (s.softContacts ?? 0);
+
 /** The Einweiser faults (`docs/einweiser-spike.md` §4), each counted once per incident. */
 export function createEinweiserTracker(g: SightGeometry, contacts: ContactQuery): EinweiserTracker {
   const faults = Object.fromEntries(EINWEISER_FAULTS.map((f) => [f, 0])) as Record<
@@ -103,7 +106,7 @@ export function createEinweiserTracker(g: SightGeometry, contacts: ContactQuery)
           ),
         );
       warnedFor = warned ? warnedFor + DT : 0;
-      flag('lateHalt', lateHalt(after.contacts > s.contacts, sign, warnedFor));
+      flag('lateHalt', lateHalt(hardContacts(after) > hardContacts(s), sign, warnedFor));
       if (moving && previousHeld !== null && walkedBackwards(previousHeld, held)) backwards = true;
       previousSign = sign;
       previousHeld = held;

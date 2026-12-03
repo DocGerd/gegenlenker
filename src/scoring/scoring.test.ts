@@ -157,10 +157,34 @@ describe('scoring', () => {
       distance: 5,
       positionOk: false,
       angleOk: true,
+      tasks: [
+        { task: 'position', done: false },
+        { task: 'angle', done: true },
+        { task: 'stop', done: false },
+      ],
     });
     const crooked = snap({ trailerRear: { x: 0, y: 0 }, trailer: { x: 0, y: 0, heading: 1 } });
     expect(tracker.goalCue(crooked)).toMatchObject({ positionOk: true, angleOk: false });
     expect(tracker.goalCue(snap(INSIDE))).toMatchObject({ state: 'inside' });
+  });
+
+  it('ticks the stop only once every other task holds, so all hold exactly on the reach', () => {
+    const tracker = createRunTracker(exercise({ x: 90, y: 25 }));
+    const open = (s: SimSnapshot, halted?: boolean): string[] =>
+      tracker
+        .goalCue(s, halted)
+        .tasks.filter((t) => !t.done)
+        .map((t) => t.task);
+    expect(open(snap(INSIDE))).toEqual(['waypoint', 'stop']);
+    tracker.update(snap({ truck: { x: 90, y: 25, heading: 0 } }));
+    expect(open(snap({ ...INSIDE, speed: 0.2 }))).toEqual(['stop']);
+    expect(tracker.update(snap(INSIDE))).toBe(true);
+    expect(open(snap(INSIDE))).toEqual([]);
+
+    // the Einweiser's run ends on a stop after a recognised Halt
+    const guided = createRunTracker(exercise(), 'einweiser');
+    expect(guided.goalCue(snap(INSIDE), false).tasks.at(-1)).toEqual({ task: 'halt', done: false });
+    expect(guided.goalCue(snap(INSIDE), true).tasks.at(-1)).toEqual({ task: 'halt', done: true });
   });
 
   it('requires the waypoint before the target counts', () => {

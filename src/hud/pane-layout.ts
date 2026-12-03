@@ -22,7 +22,7 @@ export const syncToolbarReserve = (
   topDown: HTMLElement,
   toolbar: HTMLElement,
   pedalsBox: (() => DOMRect) | undefined,
-  shortScreen: boolean,
+  aidOverlay: boolean,
 ): void => {
   topDown.removeAttribute('data-toolbar-reserve');
   topDown.removeAttribute('data-aids-reserve');
@@ -41,8 +41,8 @@ export const syncToolbarReserve = (
     topDown.setAttribute('data-toolbar-reserve', '');
     return;
   }
-  // A short screen's open aid legend is an overlay: it must not move the reserve or the panels.
-  const aidSelector = shortScreen
+  // An aid legend overlay must not move the reserve or the panels.
+  const aidSelector = aidOverlay
     ? '.hud-aids .hud-toggle'
     : '.hud-aids .hud-toggle, .hud-aid-legend';
   if (reaches(aidSelector)) topDown.setAttribute('data-aids-reserve', '');
@@ -77,15 +77,15 @@ export const placeKeysList = (
   keysList.style.setProperty('--keys-top', `${low - stage.top - pane.y + gap}px`);
 };
 
-/** The aid legend of a short screen opens over the top view, below the aids chips (hud.css); the offset is from the pane's top. */
+/** The aid legend overlay opens over the top view, below the aids chips (hud.css); the offset is from the pane's top. */
 export const placeAidOverlay = (
   root: HTMLElement,
   aidsBox: HTMLElement,
   aidLegend: HTMLElement,
   pane: Rect,
-  shortScreen: boolean,
+  overlay: boolean,
 ): void => {
-  if (!shortScreen) return;
+  if (!overlay) return;
   const group = aidsBox.querySelector('.hud-group');
   if (group === null) return;
   const gap = parseFloat(getComputedStyle(root).getPropertyValue('--space-2')) || 8;
