@@ -6,7 +6,7 @@ import { SIM_CONSTANTS } from './constants';
 
 // Bump when simulation, collision or scoring behaviour changes, so stored runs and replays of old
 // behaviour are dropped. Not for which result is kept as the best (`recordBest`): a run's outcome is unchanged.
-export const SIM_REVISION = 4;
+export const SIM_REVISION = 5;
 
 // Bump when the coupling's catch, funnel, strikes or walk-round steps change behaviour: only runs that
 // couple hash it (`jaw`), so every other stored run is kept.
@@ -30,7 +30,8 @@ export type RunData = {
 /**
  * FNV-1a over what a run's path and score depend on, so stored runs from other data can be told apart.
  * Visual-only content (markings, surfaces, obstacle ids, heights and kinds) is left out; obstacle order
- * is hashed, since the first contact in list order is the one reported, and so is which obstacles are soft.
+ * is hashed, since the first contact in list order is the one reported, and so is which obstacles are soft
+ * or docks.
  */
 export function dataFingerprint({
   params,
@@ -43,13 +44,14 @@ export function dataFingerprint({
   const text = JSON.stringify([
     SIM_REVISION,
     params,
-    obstacles.map(({ obb, soft }) => [
+    obstacles.map(({ obb, soft, dock }) => [
       obb.cx,
       obb.cy,
       obb.halfLength,
       obb.halfWidth,
       obb.heading,
       soft === true,
+      dock === true,
     ]),
     start,
     exercise && [

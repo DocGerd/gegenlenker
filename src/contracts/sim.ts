@@ -42,8 +42,10 @@ export type SimContact = {
   readonly strike?: Strike;
   /** The bodies touch only soft obstacles (`Obstacle.soft`): every one of them, `obstacleId` first. */
   readonly soft?: readonly string[];
+  /** `obstacleId` is a dock (`Obstacle.dock`), and the bodies touch nothing harder. */
+  readonly dock?: true;
 };
-/** A hard contact, where there is one, before a soft one. */
+/** A hard contact, where there is one, before a dock, before a soft one. */
 export type ContactQuery = (bodies: readonly BodyFootprint[]) => SimContact | null;
 /** The automatic coupling's funnel as it catches a drawbar eye (`resolveCoupling`), in the truck's frame: metres, radians. */
 export type JawCatch = {
@@ -160,7 +162,8 @@ export type Prediction = {
   readonly lead: 'trailer' | 'truck' | null;
   readonly left: readonly Vec2[];
   readonly right: readonly Vec2[];
-  readonly blocked: BlockReason | null;
+  /** `dock`: the rear end meets a dock slowly enough to stop there without a contact (`DOCK_SPEED`). */
+  readonly blocked: BlockReason | 'dock' | null;
   /** Path length (m) travelled before the block; null when not blocked. */
   readonly blockedAt: number | null;
 };

@@ -1,6 +1,7 @@
 import type {
   BlockReason,
   BodyFootprint,
+  BodyId,
   ContactQuery,
   ControlVector,
   HitchTask,
@@ -14,7 +15,7 @@ import { hasTrailer, hasTurntable, type RigParams, type VehicleParams } from '..
 import { wrapAngle } from './angle';
 import { ACCEL, BRAKE_DECEL, DECEL, DT, EVENT_CLEAR_DISTANCE, V_MAX } from './constants';
 import { adjustedEye, freshChecklist, nextStep, towOff } from './checklist';
-import { SELF_OBSTACLE_ID } from './collision';
+import { docksAt, SELF_OBSTACLE_ID } from './collision';
 import { bodyFootprints } from './geometry';
 import {
   eyeOf,
@@ -174,13 +175,18 @@ export function createSimulation(
   };
 
   type Rejection = { reason: BlockReason; key: string; contact?: SimContact };
-  /** What a state runs into: a rejection, or else the soft obstacles it touches, which do not stop it. */
-  type Hits = { rejected: Rejection | null; soft: readonly string[] };
-  const hard = (hit: SimContact | null): SimContact | null =>
-    hit?.soft === undefined ? hit : null;
+  /**
+   * What a state runs into: a rejection, or else the soft obstacles it touches, which do not stop it,
+   * or a dock that stops it without a contact (`docked`).
+   */
+  type Hits = { rejected: Rejection | null; soft: readonly string[]; docked?: true };
+  /** `hit`, unless it gives way or is a dock that `rear` meets at `v` (`docksAt`). */
+  const stops = (hit: SimContact | null, rear: BodyId | null, v: number): SimContact | null =>
+    hit?.soft === undefined && (rear === null || !docksAt(hit, rear, v)) ? hit : null;
 
-  /** Coupled, the whole combination; uncoupled, the truck alone against the obstacles and the parked trailer. */
-  const hits = (next: KinematicState, coupled = parked === null): Hits => {
+  /** Moving at `v`: coupled, the whole combination; uncoupled, the truck alone against the obstacles and the parked trailer. */
+  const hits = (next: KinematicState, v: number, coupled = parked === null): Hits => {
+    let yard: SimContact | null;
     let hit: SimContact | null;
     let soft: readonly string[];
     if (coupled || hitch === null || parked === null) {
@@ -189,22 +195,26 @@ export function createSimulation(
         const angle = pivot === 'coupling' ? couplingAngle(next) : turntableAngle(next);
         return { rejected: { reason: pivot, key: `${pivot}:${Math.sign(angle)}` }, soft: [] };
       }
-      hit = contacts(bodyFootprints(params, joints(params, next)));
-      soft = hit?.soft ?? [];
+      yard = contacts(bodyFootprints(params, joints(params, next)));
+      hit = stops(yard, solo ? 'truck' : 'trailer', v);
+      soft = yard?.soft ?? [];
     } else {
       const bodies = bodyFootprints(hitch.truck, jointsOf(next));
       const from = bodyFootprints(hitch.truck, jointsOf(q));
-      const yard = contacts(bodies);
+      yard = contacts(bodies);
       // the funnel swings a rigid body about its axle, which the yard has not checked it at
       const swung =
         rigid && next.th1 !== q.th1 ? contacts(standingBodies(hitch.params, next)) : null;
-      hit = hard(yard) ?? hard(swung) ?? parkedFor(next).contacts(from)(bodies);
+      hit =
+        stops(yard, 'truck', v) ?? stops(swung, null, v) ?? parkedFor(next).contacts(from)(bodies);
       soft = [...(yard?.soft ?? []), ...(swung?.soft ?? [])];
     }
-    const blocking = hard(hit);
-    if (blocking === null) return { rejected: null, soft };
-    const key = `contact:${blocking.body}:${blocking.obstacleId}`;
-    return { rejected: { reason: 'contact', key, contact: blocking }, soft: [] };
+    if (hit === null)
+      return yard?.dock === true
+        ? { rejected: null, soft: [], docked: true }
+        : { rejected: null, soft };
+    const key = `contact:${hit.body}:${hit.obstacleId}`;
+    return { rejected: { reason: 'contact', key, contact: hit }, soft: [] };
   };
 
   /**
@@ -213,7 +223,7 @@ export function createSimulation(
    * turns with the drawbar), and the turntable moves at most one step's travel along the drawbar. Null
    * where it does not catch, or the coupled rig would be rejected.
    */
-  const caught = (next: KinematicState): (Hits & { next: KinematicState }) | null => {
+  const caught = (next: KinematicState, v: number): (Hits & { next: KinematicState }) | null => {
     if (hitch === null || parked === null) return null;
     const { dolly } = parked;
     const j = parkedJoints(hitch.params, next, dolly);
@@ -223,8 +233,10 @@ export function createSimulation(
     if (!takes(hitch.jaw, { eyeHeight, jawOpen }, at, next.th0, next.th1)) return null;
     const th1 = Math.atan2(j.coupling.y - dolly.y, j.coupling.x - dolly.x);
     const joined = rigid ? { ...next, th1, th2: th1 } : { ...next, th1 };
-    const found = hits(joined, true);
-    return found.rejected === null ? { next: joined, ...found } : null;
+    const found = hits(joined, v, true);
+    return found.rejected === null && found.docked === undefined
+      ? { next: joined, ...found }
+      : null;
   };
 
   /** Uncoupled, `next` with the drawbar yawed so the eye stays inside the funnel (`guided`); null where it jams. */
@@ -237,10 +249,10 @@ export function createSimulation(
     return rigid ? { ...next, th1, th2: th1 } : { ...next, th1 };
   };
 
-  /** `moved` as the funnel leaves it, and what it runs into: a jam in the funnel, or `hits`. */
-  const settle = (moved: KinematicState): Hits & { next: KinematicState } => {
+  /** `moved` at `v` as the funnel leaves it, and what it runs into: a jam in the funnel, or `hits`. */
+  const settle = (moved: KinematicState, v: number): Hits & { next: KinematicState } => {
     const next = guide(moved);
-    if (next !== null) return { next, ...hits(next) };
+    if (next !== null) return { next, ...hits(next, v) };
     if (hitch === null) throw new Error('only a parked drawbar jams');
     const eye = eyeOf(hitch.params, jointsOf(moved).dolly);
     const contact = { body: 'drawbar', obstacleId: SELF_OBSTACLE_ID, point: eye } as const;
@@ -360,15 +372,19 @@ export function createSimulation(
         // step left and re-trigger, so the block lifts only when a full-speed step is valid and,
         // at a pivot, also eases the fold rather than merely slowing it.
         const probe = integrate(q, blockedSign * V_MAX, delta);
-        held = settle(probe).rejected !== null || !easesPivot(blocked, probe, q);
+        held =
+          settle(probe, blockedSign * V_MAX).rejected !== null || !easesPivot(blocked, probe, q);
         if (!held) blocked = null;
       }
       if (!held) speed = nextSpeed(speed, control);
       if (!held && speed !== 0) {
         const moved = integrate(q, speed, delta);
-        const joined = speed < 0 ? caught(moved) : null;
-        const { next, rejected, soft } = joined ?? settle(moved);
-        if (rejected !== null) {
+        const joined = speed < 0 ? caught(moved, speed) : null;
+        const { next, rejected, soft, docked } = joined ?? settle(moved, speed);
+        if (docked !== undefined) {
+          // the dock holds the rear end where it touched
+          speed = 0;
+        } else if (rejected !== null) {
           if (!incident.has(rejected.key)) {
             incident.add(rejected.key);
             if (rejected.reason === 'contact') contactCount += 1;
