@@ -65,6 +65,13 @@ const via: Partial<Record<ExerciseId, Vec2[]>> = {
     return { x, y: laneCentre + 3 * Math.cos((Math.PI * (x - BARRIER_X[0])) / barrierSpacing) };
   }),
 };
+/** Signs of a box's corners along and across it. */
+const CORNERS = [
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+] as const;
 const dist = (a: Vec2, b: Vec2): number => Math.hypot(a.x - b.x, a.y - b.y);
 const MOVE = 0.5;
 const CAP = 20_000;
@@ -163,12 +170,7 @@ describe.each(cases)('$name', ({ resolved, start, ids, exercise, pairs }) => {
 
     it('target zone lies in the yard and overlaps no obstacle', () => {
       const { yard } = resolved;
-      for (const [dl, dw] of [
-        [1, 1],
-        [1, -1],
-        [-1, 1],
-        [-1, -1],
-      ] as const) {
+      for (const [dl, dw] of CORNERS) {
         const c = Math.cos(zone.heading);
         const s = Math.sin(zone.heading);
         const x = zone.cx + dl * zone.halfLength * c - dw * zone.halfWidth * s;
@@ -197,6 +199,54 @@ describe.each(cases)('$name', ({ resolved, start, ids, exercise, pairs }) => {
       },
     );
 
+    /** The truck's pose with the rig straight and its rear end on the target pose. */
+    const onTarget = (params: RigParams): Pose2 => {
+      const h = target.pose.heading;
+      const reach = hasTrailer(params)
+        ? params.trailerRearOverhang +
+          (hasTurntable(params) ? params.trailerWheelbase : 0) +
+          params.drawbar +
+          params.couplingOffset
+        : params.truckRear;
+      return {
+        x: target.pose.x + reach * Math.cos(h),
+        y: target.pose.y + reach * Math.sin(h),
+        heading: h,
+      };
+    };
+
+    // The drawn zone is where the rear body goes (`TargetZone`): one too short for it sends a driver
+    // who fills it past the position tolerance, or into whatever stands behind the target.
+    it.each(pairs)(
+      '%s + %s stands clear on the target, its rear body inside the zone',
+      (_t, _tr, truck, trailer) => {
+        const params = resolveRig(truck, trailer);
+        const query = createContactQuery(resolved.obstacles);
+        const s = createSimulation(params, { truck: onTarget(params) }, query).snapshot();
+        const bodies = bodyFootprints(params, s);
+        expect(query(bodies)).toBeNull();
+        const rear = hasTrailer(params) ? 'trailer' : 'truck';
+        const c = Math.cos(zone.heading);
+        const sn = Math.sin(zone.heading);
+        // how far (m) each rear-body corner lies outside the zone, along and across it
+        const overhang = bodies
+          .filter((b) => b.body === rear)
+          .flatMap(({ obb }) => {
+            const oc = Math.cos(obb.heading);
+            const os = Math.sin(obb.heading);
+            return CORNERS.map(([dl, dw]) => {
+              const dx = obb.cx + dl * obb.halfLength * oc - dw * obb.halfWidth * os - zone.cx;
+              const dy = obb.cy + dl * obb.halfLength * os + dw * obb.halfWidth * oc - zone.cy;
+              return Math.max(
+                Math.abs(dx * c + dy * sn) - zone.halfLength,
+                Math.abs(dy * c - dx * sn) - zone.halfWidth,
+              );
+            });
+          });
+        expect(Math.max(...overhang)).toBeLessThanOrEqual(1e-9);
+      },
+    );
+
     // The model is time-reversible, so a forward drive out of the target that ends near the reverse
     // run's origin shows a reverse run from there into the target exists. It starts from the
     // straight pose on the target, not from the exact start pose. A coupling run tows forward into
@@ -207,24 +257,7 @@ describe.each(cases)('$name', ({ resolved, start, ids, exercise, pairs }) => {
         (_t, _tr, truck, trailer) => {
           const params = resolveRig(truck, trailer);
           const query = createContactQuery(resolved.obstacles);
-          const h = target.pose.heading;
-          const reach = hasTrailer(params)
-            ? params.trailerRearOverhang +
-              (hasTurntable(params) ? params.trailerWheelbase : 0) +
-              params.drawbar +
-              params.couplingOffset
-            : params.truckRear;
-          const sim = createSimulation(
-            params,
-            {
-              truck: {
-                x: target.pose.x + reach * Math.cos(h),
-                y: target.pose.y + reach * Math.sin(h),
-                heading: h,
-              },
-            },
-            query,
-          );
+          const sim = createSimulation(params, { truck: onTarget(params) }, query);
           expect(query(bodyFootprints(params, sim.snapshot()))).toBeNull();
 
           const goal = exercise.waypoint ?? start;
