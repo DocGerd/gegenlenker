@@ -108,8 +108,8 @@ type PivotOptions =
 
 export type HudOptions = PivotOptions & {
   mode: 'exercise' | 'yard';
-  /** Title and brief shown for an exercise run, and its task row (none when absent), which takes the brief's place where the brief folds. */
-  exercise: { title: string; brief: string; tasks?: readonly GoalTask[] } | null;
+  /** Title and brief shown for an exercise run, and its task row, which takes the brief's place where the brief folds. */
+  exercise: { title: string; brief: string; tasks: readonly GoalTask[] } | null;
   aids: AidFlags;
   /** The Einweiser's sight areas; absent means none. */
   sight?: SightFlags;
