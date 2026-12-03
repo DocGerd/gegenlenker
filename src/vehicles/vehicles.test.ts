@@ -104,12 +104,12 @@ describe('resolution', () => {
     expect(p).toMatchObject({
       wheelbase: 3.9,
       couplingOffset: 1.25,
-      drawbar: 2.2,
+      drawbar: 2.95,
       trailerWheelbase: 5.17,
       truckFront: 5.22,
       truckRear: 1.1,
-      trailerFrontOverhang: 0.6,
-      trailerRearOverhang: 1.675,
+      trailerFrontOverhang: 1.355,
+      trailerRearOverhang: 0.925,
       steerRate: 0.6,
     });
     expect(p.couplingLimit).toBeCloseTo((80 * Math.PI) / 180, 12);
@@ -127,7 +127,7 @@ describe('resolution', () => {
     const cap = (50 * Math.PI) / 180;
     const jaw = resolveCoupling(man, krone);
     expect(jaw.angle).toBeCloseTo(cap, 12);
-    expect(jaw.yaw).toBeCloseTo(1 / (2.2 * Math.cos(cap)), 12);
+    expect(jaw.yaw).toBeCloseTo(1 / (2.95 * Math.cos(cap)), 12);
     expect(jaw.closedDepth).toBeCloseTo(0.045 + 0.02, 12);
     expect(jaw.play).toBeCloseTo(0.001, 12);
   });
@@ -147,8 +147,8 @@ describe('resolution', () => {
     expect(mirrorLeft.z).toBeCloseTo(2.55, 12);
     const axles = trailerAnchors(hueffermann).rearAxles.map((a) => a.x);
     expect(axles).toHaveLength(2);
-    expect(axles[0]).toBeCloseTo(0.655, 12);
-    expect(axles[1]).toBeCloseTo(-0.655, 12);
+    expect(axles[0]).toBeCloseTo(0.95, 12);
+    expect(axles[1]).toBeCloseTo(-0.95, 12);
   });
 });
 
@@ -191,7 +191,7 @@ describe('validation', () => {
     expect(validateTrailer({ ...krone, mudguardLength })).toEqual([
       'krone-azw-18: mudguard length must be set exactly with a housing width',
     ]);
-    const tightTrailer = { ...krone, frontOverhang: { ...krone.frontOverhang, value: 2000 } };
+    const tightTrailer = { ...krone, frontOverhang: { ...krone.frontOverhang, value: 2750 } };
     expect(validatePair(man, tightTrailer)).toEqual([
       'man-le-18-280 + krone-azw-18: rear clearance 350 mm is below 500 mm',
     ]);

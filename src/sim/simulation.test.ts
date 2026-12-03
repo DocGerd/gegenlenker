@@ -148,10 +148,14 @@ describe('simulation', () => {
   });
 
   it('a sustained full-lock forward circle raises no jackknife event', () => {
-    for (const { truck, trailer, p } of pairs) {
-      // The MAN trucks + Hüffermann have no full-lock steady state: the dolly-axle circle is smaller than the trailer wheelbase.
-      const steer =
-        truck.id !== 'arocs-1835-ak' && trailer.id === 'hueffermann-hpa-24-81-l' ? 0.9 : 1;
+    // Without a full-lock steady state the dolly-axle circle is smaller than the trailer wheelbase.
+    const holdsFullLock = (q: VehicleParams): boolean => {
+      if (!hasTurntable(q)) return true;
+      const coupling = Math.hypot(q.wheelbase / Math.tan(q.maxRoadWheelAngle), q.couplingOffset);
+      return coupling ** 2 - q.drawbar ** 2 > q.trailerWheelbase ** 2;
+    };
+    for (const { p } of pairs) {
+      const steer = holdsFullLock(p) ? 1 : 0.9;
       const sim = createSimulation(p, origin, noContacts);
       const { snaps } = driveDistance(sim, ctl({ steer, lever: 1 }), 300);
       const end = last(snaps);

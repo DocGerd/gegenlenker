@@ -13,7 +13,8 @@ export const kroneAzw18: TurntableTrailerSpec = {
   name: 'Krone AZW 18',
   body: 'box',
   joint: 'turntable',
-  drawbar: sourced(2200, SOURCES.K),
+  // The drawing's eye → drawbar hinge 2,200 (its "Zuggabellänge") plus hinge → turntable 750.
+  drawbar: sourced(2950, SOURCES.K),
   eye: {
     bore: sourced(40, SOURCES.K),
     thickness: estimate(30, eyeBasis),
@@ -23,8 +24,14 @@ export const kroneAzw18: TurntableTrailerSpec = {
   },
   wheelbase: sourced(5170, SOURCES.K),
   rearAxleCount: sourced(1, SOURCES.K),
-  frontOverhang: estimate(600, 'fits a 7.45 m swap body'),
-  rearOverhang: estimate(1675, 'length to eye − drawbar − wheelbase'),
+  frontOverhang: estimate(
+    1355,
+    'a 7.45 m swap body ending flush with the frame end; the datasheet (SOURCES.K) lays the frame out for a 7.15 m body flush at the rear, with its front stop 1,060 mm ahead of the turntable',
+  ),
+  rearOverhang: estimate(
+    925,
+    'length to eye − drawbar − wheelbase: the frame end in the datasheet drawing (SOURCES.K), taken as the swap body rear',
+  ),
   lengthToEye: sourced(9045, SOURCES.K),
   width: estimate(2550, typical),
   track: estimate(2040, typical),

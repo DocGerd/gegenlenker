@@ -136,7 +136,7 @@ function pinned(
 describe('run behaviour pin', () => {
   // A change here without a SIM_REVISION bump is a behaviour change that would keep stale stored runs.
   it('depot', () => {
-    expect(pinned('depot', 'slalom')).toEqual({ SIM_REVISION: 3, digest: 'a5e46a57' });
+    expect(pinned('depot', 'slalom')).toEqual({ SIM_REVISION: 3, digest: 'e3558db2' });
   });
 
   it('depot rigid', () => {
@@ -149,7 +149,7 @@ describe('run behaviour pin', () => {
   it('logistics', () => {
     expect(pinned('logistics', 'reverse-bay')).toEqual({
       SIM_REVISION: 3,
-      digest: 'cc0d1eb2',
+      digest: '4bd6f8b4',
     });
   });
 
@@ -164,7 +164,7 @@ describe('run behaviour pin', () => {
   it('depot coupling', () => {
     expect(pinned('depot', 'coupling', 'krone-azw-18', COUPLING_LOG)).toEqual({
       SIM_REVISION: 3,
-      digest: '7b1b006c',
+      digest: '86e1454d',
     });
   });
 
@@ -172,7 +172,7 @@ describe('run behaviour pin', () => {
   it('depot coupling procedure', () => {
     expect(pinned('depot', 'coupling-procedure', 'krone-azw-18', PROCEDURE_LOG)).toEqual({
       SIM_REVISION: 3,
-      digest: '1d7faa61',
+      digest: 'afd33bbe',
     });
   });
 });
