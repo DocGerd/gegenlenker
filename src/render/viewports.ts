@@ -88,7 +88,15 @@ export const MESSAGE_KEYS = {
     'blockedEyeLowGuide',
     'blockedJawClosedGuide',
   ],
-  cue: ['goalInside', 'goalDistance', 'goalAngleOk', 'goalAngleOff', 'goalPositionOk'],
+  cue: [
+    'goalInside',
+    'goalInsideUncouple',
+    'goalInsideDriveAway',
+    'goalDistance',
+    'goalAngleOk',
+    'goalAngleOff',
+    'goalPositionOk',
+  ],
   /** The Einweiser's sight cue (`sightCueBox`), not part of the stack. */
   sight: [
     'sightDirect',
@@ -723,6 +731,8 @@ const textsOf = (keys: readonly MessageKey[]): string[] =>
 const cueTexts = (): string[] =>
   [en, de].flatMap((lang) => [
     lang.goalInside,
+    lang.goalInsideUncouple,
+    lang.goalInsideDriveAway,
     lang.goalPositionOk,
     `${lang.goalDistance} ${lang.goalAngleOk}`,
     `${lang.goalDistance} ${lang.goalAngleOff}`,

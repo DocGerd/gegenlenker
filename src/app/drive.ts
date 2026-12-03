@@ -32,7 +32,7 @@ import type { SightFlags } from '../render/scene-renderer';
 import { mountPerfOverlay, perfRequested } from '../render/perf-overlay';
 import { computeViewports, orientationOf, topDownSplit } from '../render/viewports';
 import { holdWakeLock } from '../pwa/wake-lock';
-import { createRunTracker } from '../scoring/score';
+import { createRunTracker, goalTasks } from '../scoring/score';
 import { advanceClock } from '../sim/clock';
 import { CONTACT_WARN_DISTANCE, PREDICT_DISTANCE } from '../sim/constants';
 import { drawnFootprints, drivenRig } from '../sim/hitch';
@@ -360,6 +360,7 @@ export function startDrive(
         : {
             title: t(EXERCISE_TITLE[role][exercise.id]),
             brief: t(EXERCISE_BRIEF[role][exercise.id]),
+            tasks: goalTasks(exercise, role),
           },
     aids,
     sight,
@@ -664,7 +665,7 @@ export function startDrive(
       if (einweiser !== null) hud.setEinweiser(einweiser.hud());
       const startTime = stepper.startTime();
       hud.setRunTime(startTime === null ? 0 : snapshot.time - startTime);
-      if (tracker !== null) hud.setGoal(tracker.goalCue(snapshot));
+      if (tracker !== null) hud.setGoal(tracker.goalCue(snapshot, einweiser?.halted()));
       const at = targetCentre && renderer.project(targetCentre.x, targetCentre.y);
       hud.setTargetArrow(
         at && arrowRects ? targetArrow(at, arrowRects.clear, ARROW_MARGIN, arrowRects.place) : null,

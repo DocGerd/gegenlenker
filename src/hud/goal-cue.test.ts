@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { en } from '../i18n/en';
 import { setLanguage } from '../i18n/i18n';
-import type { GoalCue } from '../scoring/score';
+import type { GoalCue, GoalTask } from '../scoring/score';
 import { goalCueTexts } from './goal-cue';
 
 const outside = (distance: number, angleOk: boolean): GoalCue => ({
@@ -8,6 +9,18 @@ const outside = (distance: number, angleOk: boolean): GoalCue => ({
   distance,
   positionOk: false,
   angleOk,
+  tasks: [],
+});
+
+const inside = (open: readonly GoalTask[]): GoalCue => ({
+  state: 'inside',
+  distance: 0.2,
+  positionOk: true,
+  angleOk: true,
+  tasks: (['position', 'angle', 'uncouple', 'driveAway', 'stop'] as const).map((task) => ({
+    task,
+    done: !open.includes(task),
+  })),
 });
 
 describe('goalCueTexts', () => {
@@ -30,8 +43,8 @@ describe('goalCueTexts', () => {
     const states = [
       goalCueTexts(outside(2, true)),
       goalCueTexts(outside(2, false)),
-      goalCueTexts({ state: 'outside', distance: 0.2, positionOk: true, angleOk: false }),
-      goalCueTexts({ state: 'inside', distance: 0.2, positionOk: true, angleOk: true }),
+      goalCueTexts({ ...outside(0.2, false), positionOk: true }),
+      goalCueTexts(inside([])),
     ].map((cue) => cue.state);
     expect(new Set(states).size).toBe(4);
   });
@@ -41,5 +54,13 @@ describe('goalCueTexts', () => {
     expect(goalCueTexts(outside(2.43, true)).distance).toBe('2,4 m · ');
     setLanguage('en');
     expect(goalCueTexts(outside(2.43, true)).distance).toBe('2.4 m · ');
+  });
+
+  it('asks to uncouple, then to drive away, before the stop in a coupling run', () => {
+    expect(goalCueTexts(inside(['uncouple', 'driveAway', 'stop'])).state).toBe(
+      en.goalInsideUncouple,
+    );
+    expect(goalCueTexts(inside(['driveAway', 'stop'])).state).toBe(en.goalInsideDriveAway);
+    expect(goalCueTexts(inside(['stop'])).state).toBe(en.goalInside);
   });
 });

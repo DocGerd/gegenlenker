@@ -50,6 +50,7 @@ test('a mirror-only run has no top-down pane, keeps the brief and finish, and re
   await expect(fold).toHaveAttribute('aria-expanded', 'false');
   await expect(brief).toBeHidden();
   await expect(goal).toBeVisible();
+  await expect(page.locator('.hud-goal-tasks')).toBeVisible();
   await fold.click();
   await expect(brief).toBeVisible();
 
