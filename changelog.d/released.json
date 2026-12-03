@@ -1,5 +1,65 @@
 [
   {
+    "version": "1.12.0",
+    "date": "2026-12-03",
+    "entries": [
+      {
+        "id": "784.added",
+        "category": "added",
+        "prs": [784],
+        "en": "The About screen now states that settings, results and bests stay in the browser and nothing is sent anywhere."
+      },
+      {
+        "id": "785.fixed",
+        "category": "fixed",
+        "prs": [785],
+        "en": "The side windows of the simplified cab (Low graphics preset) now follow the same lower edge as the detailed cab."
+      },
+      {
+        "id": "786.fixed",
+        "category": "fixed",
+        "prs": [786],
+        "en": "Every exercise target bay is long enough for every trailer and solo truck, so filling the marked bay no longer runs the rear past the target tolerance or into the ramp or fence behind it."
+      },
+      {
+        "id": "787.added",
+        "category": "added",
+        "prs": [787],
+        "en": "The vehicle setup now flags which turning data of the chosen truck and trailer, such as wheelbase, overhangs or drawbar length, is estimated rather than taken from published data."
+      },
+      {
+        "id": "788.fixed",
+        "category": "fixed",
+        "prs": [788],
+        "en": "Touching a cone in the slalom or straight reverse no longer stops the truck: it counts as a contact, and the result lists the cones touched."
+      },
+      {
+        "id": "789.fixed",
+        "category": "fixed",
+        "prs": [789],
+        "en": "The Krone and Hüffermann trailers turn about their real axle positions: the Krone turntable and axles sit further back under the body, and the Hüffermann low-loader has its spread rear tandem and a turntable near the deck front."
+      },
+      {
+        "id": "790.added",
+        "category": "added",
+        "prs": [790],
+        "en": "While driving, the exercise card lists what the target still needs (coupling, checks, turn point, position, angle, uncoupling, driving away, stop), and in a coupling exercise the tolerance cue asks to uncouple and then to drive away instead of to stop."
+      },
+      {
+        "id": "791.fixed",
+        "category": "fixed",
+        "prs": [791],
+        "en": "In \"Dock at a ramp\" the rear may touch the loading ramp when reversing at a crawl: the ramp stops the vehicle without counting a contact, and only a faster touch counts as one."
+      },
+      {
+        "id": "793.fixed",
+        "category": "fixed",
+        "prs": [793],
+        "en": "With the aid legend open on a narrow or portrait screen, the counters no longer drop out of the top view: where the legend would push them out, it opens over the top view."
+      }
+    ]
+  },
+  {
     "version": "1.11.0",
     "date": "2026-12-02",
     "entries": [
