@@ -845,6 +845,37 @@ describe('simulation', () => {
       expect(contactAhead(far)).toBe(false);
     });
 
+    it('runs through soft obstacles, standing in one too, and stops at a hard one behind them', () => {
+      const p = manKrone();
+      const stand = createSimulation(p, origin, noContacts).step(ctl({ gear: 'D' }));
+      const truck = bodyFootprints(p, stand)[0]?.obb;
+      if (truck === undefined) throw new Error('no truck footprint');
+      const nose = truck.cx + truck.halfLength;
+      const box = (id: string, cx: number, soft: boolean): Obstacle => ({
+        id,
+        kind: soft ? 'cone' : 'wall',
+        height: 1,
+        ...(soft ? { soft: true } : {}),
+        obb: { cx, cy: 0, halfLength: 0.2, halfWidth: 3, heading: 0 },
+      });
+      const cones = [box('in', truck.cx, true), box('ahead', nose + 1, true)];
+      expect(createContactQuery(cones)(bodyFootprints(p, stand))?.soft).toEqual(['in']);
+
+      const through = predictCombination(p, stand, createContactQuery(cones));
+      expect(through).toMatchObject({ blocked: null, blockedAt: null });
+      expect(through.left).toHaveLength(PREDICT_DISTANCE / PREDICT_STEP + 1);
+      expect(contactAhead(through)).toBe(false);
+
+      const walled = predictCombination(
+        p,
+        stand,
+        createContactQuery([...cones, box('wall', nose + 2.2, false)]),
+      );
+      expect(walled.blocked).toBe('contact');
+      expect(walled.blockedAt).toBeCloseTo(2, 1);
+      expect(contactAhead(walled)).toBe(true);
+    });
+
     it('warns of a limit stop like a contact, inside the warning distance only', () => {
       const at = (blocked: 'contact' | 'coupling' | 'turntable', blockedAt: number) =>
         warnAhead({ ...NO_PREDICTION, blocked, blockedAt });

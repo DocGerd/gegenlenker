@@ -153,8 +153,7 @@ export type InputChange = { readonly step: number; readonly control: ControlVect
 
 /**
  * Predicted ground paths at constant target steer: the two corners of the leading end, sampled
- * together, so `left[k]` and `right[k]` lie on one cross-section. They stop where the simulation would
- * block, or the vehicle would touch a soft obstacle.
+ * together, so `left[k]` and `right[k]` lie on one cross-section. They stop where the simulation would block.
  */
 export type Prediction = {
   /** The rear end when reversing (the trailer's, solo the truck's), the truck's front when driving forward; null when nothing is predicted. */
