@@ -42,7 +42,7 @@ export type SimContact = {
   readonly strike?: Strike;
   /** The bodies touch only soft obstacles (`Obstacle.soft`): every one of them, `obstacleId` first. */
   readonly soft?: readonly string[];
-  /** `obstacleId` is a dock (`Obstacle.dock`), and the bodies touch nothing harder. */
+  /** `obstacleId` is a dock (`Obstacle.dock`) that `body` meets with its rear end, and the bodies touch nothing harder. */
   readonly dock?: true;
 };
 /** A hard contact, where there is one, before a dock, before a soft one. */

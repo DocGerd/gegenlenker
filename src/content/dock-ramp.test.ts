@@ -12,9 +12,11 @@ const OFFSET = 0.25; // beside the bay's centre: docked, the rear stands just in
 const RUN_UP = 5;
 const HOLD_STEPS = 60; // R held on after the stop
 const MAX_STEPS = 5000;
+const LOOK_AFTER = 30; // steps under way before the prediction is read
+const SIDE_GAP = 0.2; // the solo truck's flank to the ramp face
 
-const drive = (lever: number, gear: 'D' | 'R' = 'R'): ControlVector => ({
-  steer: 0,
+const drive = (lever: number, gear: 'D' | 'R' = 'R', steer = 0): ControlVector => ({
+  steer,
   lever,
   brake: false,
   gear,
@@ -28,10 +30,10 @@ function dockRamp(trailerId: TrailerId | null) {
   return { run, exercise };
 }
 
-/** The rig square to the ramp, its rear end `runUp` short of the target and `OFFSET` beside it. */
-function atRamp(trailerId: TrailerId | null, runUp = RUN_UP) {
+/** The rig `turn` off square to the ramp, its rear end `runUp` short of the target and `OFFSET` beside it. */
+function atRamp(trailerId: TrailerId | null, runUp = RUN_UP, turn = 0) {
   const { run, exercise } = dockRamp(trailerId);
-  const { pose } = exercise.target;
+  const pose = { ...exercise.target.pose, heading: exercise.target.pose.heading + turn };
   const rig = createSimulation(run.params, { truck: pose }, run.contacts).snapshot();
   const truck = {
     x: pose.x + OFFSET + rig.truck.x - rig.trailerRear.x,
@@ -61,6 +63,19 @@ function stopAt(
     deepest = Math.max(deepest, s.trailerRear.y);
   }
   return { s, impact, deepest };
+}
+
+/** What the prediction expects `LOOK_AFTER` steps into `control`, and where `control` stops `sim`. */
+function meet(
+  sim: ReturnType<typeof createSimulation>,
+  trailerId: TrailerId | null,
+  control: ControlVector,
+) {
+  const { run } = dockRamp(trailerId);
+  let s = sim.snapshot();
+  for (let i = 0; i < LOOK_AFTER; i++) s = sim.step(control);
+  const { blocked } = predictCombination(run.params, s, run.contacts);
+  return { blocked, ...stopAt(sim, control) };
 }
 
 function dock(trailerId: TrailerId | null, lever: number) {
@@ -109,6 +124,15 @@ describe.each([['krone-azw-18' as const], [null]])(
       expect(fast.predicted.blocked).toBe('contact');
       expect(warnAhead(fast.predicted)).toBe('contact');
     });
+
+    it('docks corner first at the angle tolerance', () => {
+      const tolerance = (dockRamp(trailerId).exercise.tolerances.angle * Math.PI) / 180;
+      const { sim } = atRamp(trailerId, RUN_UP, tolerance);
+      const { blocked, s, impact } = meet(sim, trailerId, drive(0.3));
+      expect(impact).toBeGreaterThan(0);
+      expect(blocked).toBe('dock');
+      expect(s).toMatchObject({ contacts: 0, blocked: null });
+    });
   },
 );
 
@@ -122,6 +146,20 @@ it('a truck driving into the ramp front first makes a contact, however slowly', 
   const sim = createSimulation(run.params, { truck }, run.contacts);
   const { s, impact } = stopAt(sim, drive(0.3, 'D'));
   expect(impact).toBeLessThanOrEqual(DOCK_SPEED);
+  expect(s).toMatchObject({ contacts: 1, blocked: 'contact' });
+});
+
+// facing along the ramp, full left lock in R swings the rear into it at 0 and the front at PI
+it.each([
+  ['its rear flank', 0],
+  ['its front corner', Math.PI],
+])('a solo truck reversing slowly along the ramp makes a contact with %s', (_, heading) => {
+  const { run } = dockRamp(null);
+  const truck = { x: 40, y: RAMP.minY - run.params.truckWidth / 2 - SIDE_GAP, heading };
+  const sim = createSimulation(run.params, { truck }, run.contacts);
+  const { blocked, s, impact } = meet(sim, null, drive(0.3, 'R', 1));
+  expect(impact).toBeLessThanOrEqual(DOCK_SPEED);
+  expect(blocked).toBe('contact');
   expect(s).toMatchObject({ contacts: 1, blocked: 'contact' });
 });
 

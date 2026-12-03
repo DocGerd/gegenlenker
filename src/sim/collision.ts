@@ -102,15 +102,32 @@ const hit = (a: Obb, b: Obb): boolean =>
 /** `obstacleId` of a truck-against-trailer contact. */
 export const SELF_OBSTACLE_ID = 'self';
 
-/** The first of `obstacles`, in list order, that a body touches, the bodies in order. */
+/**
+ * `point` lies nearer the rear face of `obb` than either flank: the box meets it with its rear end,
+ * however deep, not with a side or its front.
+ */
+const atRear = (obb: Obb, point: Vec2): boolean => {
+  const c = Math.cos(obb.heading);
+  const s = Math.sin(obb.heading);
+  const [dx, dy] = [point.x - obb.cx, point.y - obb.cy];
+  return dx * c + dy * s + obb.halfLength < obb.halfWidth - Math.abs(dy * c - dx * s);
+};
+
+/**
+ * The first of `obstacles`, in list order, that a body touches, the bodies in order; with `docking`,
+ * flagged `dock` where the body meets it with its rear end.
+ */
 const firstHit = (
   bodies: readonly BodyFootprint[],
   obstacles: readonly Obstacle[],
+  docking = false,
 ): SimContact | null => {
   for (const { body, obb } of bodies) {
     for (const obstacle of obstacles) {
       if (hit(obb, obstacle.obb)) {
-        return { body, obstacleId: obstacle.id, point: contactPoint(obb, obstacle.obb) };
+        const point = contactPoint(obb, obstacle.obb);
+        const dock = docking && atRear(obb, point) ? { dock: true as const } : {};
+        return { body, obstacleId: obstacle.id, point, ...dock };
       }
     }
   }
@@ -118,8 +135,8 @@ const firstHit = (
 };
 
 /**
- * Hard obstacles in list order, then the truck against its trailer, then docks in list order, then
- * every soft obstacle at once.
+ * Hard obstacles in list order, then the truck against its trailer, then docks in list order (met
+ * other than with a body's rear end, a hard contact), then every soft obstacle at once.
  */
 export const createContactQuery = (obstacles: readonly Obstacle[]): ContactQuery => {
   const hard = obstacles.filter((o) => o.soft !== true && o.dock !== true);
@@ -136,8 +153,8 @@ export const createContactQuery = (obstacles: readonly Obstacle[]): ContactQuery
         }
       }
     }
-    const dock = firstHit(bodies, docks);
-    if (dock !== null) return { ...dock, dock: true };
+    const dock = firstHit(bodies, docks, true);
+    if (dock !== null) return dock;
     let first: SimContact | null = null;
     const touched: string[] = [];
     for (const { body, obb } of bodies) {
