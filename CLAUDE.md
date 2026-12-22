@@ -100,3 +100,7 @@ Test logic and critical paths only; no blanket coverage, no tests without value.
 - OpenSSF Best Practices project 17033: its current level and answers are at `https://www.bestpractices.dev/projects/17033.json`; keep `SECURITY.md`'s response process and `CONTRIBUTING.md`'s governance section true.
 - CodeQL is advanced setup (`.github/workflows/codeql.yml`, every PR plus develop/main pushes); default setup stays off, since enabling it makes GitHub reject the workflow's uploads.
 - Scorecard runs on develop only (the default branch): a code-scanning alert open only on `refs/heads/main` is a stale snapshot; check `alerts/<n>/instances` before acting.
+- New rules go where they load on demand: rendering and layout in `src/render/CLAUDE.md`, Blender, glb and textures in `tools/blender/CLAUDE.md`, visual and performance checks in the `visual-check` skill; the root holds only project-wide rules.
+- `/code-review` follows `REVIEW.md` from `develop`; its eval set is `.claude/code-review/eval/` (`/eval-builder`). A session that tunes `REVIEW.md` never opens `cases.yaml` or searches that folder (it holds the held-out test cases). `eval label` writes into `cases.yaml`: commit it after labelling.
+- An eval run that stops with `The review did not load REVIEW.md` can be intermittent: the same command with `--continue` keeps the finished cases.
+- A nested `CLAUDE.md` (`src/render/`, `tools/blender/`) is not docs-like for `changes`, so a PR touching one runs the full e2e; put root-only edits in their own PR.

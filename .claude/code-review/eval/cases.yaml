@@ -39,16 +39,31 @@ cases:
     head: b815ed1b4bf7f891485a2bd4c43be7474eaaa6b0
     expected_findings: []
     source: PR 274
+    labels:
+      - answer: not_worth_raising
+        file: src/app/whats-new-seen.ts
+        line: 35
+        summary: "With the app open in two tabs or windows, entries already read in one are still badged \"New\" and listed under \"Since your last visit\" in the other. `current()` returns the module-level `seen` cache and never re-reads storage, and `markAllSeen()` then overwrites the stored list from that stale cache.… [+153 chars]"
   - name: pr-80
     base: 9eb830a220e1e029db0d125a20b1401dd8c51656
     head: 8e8ea19f935f7bef7bc0f597e71c8c4bc291b8df
     expected_findings: []
     source: PR 80
+    labels:
+      - answer: real
+        file: src/render/vehicle-visual.ts
+        line: 151
+        summary: "Every shadow mesh is drawn twice per perspective view, and three re-resolves its shader program each time. The shadow material is `transparent` with `side: DoubleSide` and leaves `forceSinglePass` at its default of false, so three renders a BackSide pass and then a FrontSide pass, setting `material.… [+283 chars]"
   - name: pr-268
     base: 175b80431f5fed0f918056ffffd21b15686639d9
     head: 7d12b470deb1510e8ffe133063ade409416d535e
     expected_findings: []
     source: PR 268
+    labels:
+      - answer: real
+        file: src/app/app.ts
+        line: 220
+        summary: "Tapping What's new on a slow connection shows a blank screen, and Android back then leaves the app instead of returning to the menu. The click handler closes the menu before `import('./whats-new')` resolves, and `enter()` pushes the history entry only after the chunk has loaded. The drive and replay… [+245 chars]"
 
   - name: pr-9
     base: 93eb6e89a5d229be5ad988578dc4867eaf5d297d
@@ -165,6 +180,19 @@ cases:
     base: b544924e5a0142c4fe1b5b2f53b28b6ee2a871a7
     head: 81b6229d7144445ce7d2fe9fc95c9460ba6c7aeb
     expected_findings: []
+    labels:
+      - answer: not_worth_raising
+        file: src/pwa/config.ts
+        line: 36
+        summary: "On devices with a display cutout, the installed app can draw drive controls and HUD elements under the notch or camera hole. `display_override` now prefers `fullscreen`, which removes the system bars, and `index.html` sets `viewport-fit=cover`, but `src/hud/hud.css`, `src/input/controls.css` and `co… [+177 chars]"
+      - answer: not_worth_raising
+        file: src/pwa/update-prompt.ts
+        line: 45
+        summary: "In a user's first session, tapping Reload on the update toast can appear to do nothing while the new service worker takes over the old page. The new hourly check can now find an update in a page that had no controller when it registered; the plugin's prompt mode reloads only when the `controlling` e… [+250 chars]"
+      - answer: real
+        file: src/app/app.ts
+        line: 136
+        summary: "Firefox users get an unexplained permission prompt for persistent storage as soon as the menu opens. `startApp` calls `requestPersistentStorage()` on every launch with no user gesture, before there is any run to protect, and Firefox asks the user where Chrome decides silently. Fix: request persisten… [+142 chars]"
   - name: pr-83
     base: ff3c0b7cfe732d0241dffa9ce5936c54ccb9e92d
     head: 2a32a564c6c478ab218f5caa025a04648eafb867
@@ -293,6 +321,11 @@ cases:
     head: cac7dade94d91272ff41b4739c0d5c8f76063bdc
     expected_findings: []
     source: PR 561
+    labels:
+      - answer: not_worth_raising
+        file: src/i18n/en.ts
+        line: 283
+        summary: "The new Finish hint promises that the replay is kept, but a run longer than 20 minutes loses it. `storeLastRun` and `isReplayable` in `src/app/storage.ts` drop any log over `MAX_REPLAY_STEPS` (72,000 steps at 60 Hz) and also delete the previously stored run; the German text in `src/i18n/de.ts` (\"ble… [+197 chars]"
   - name: pr-621
     split: test
     base: 93a64d8ea88c901beef294928451f35978f70eb1
