@@ -1,0 +1,318 @@
+cases:
+  - name: pr-75
+    base: 81b6229d7144445ce7d2fe9fc95c9460ba6c7aeb
+    head: 8b5e8882e1ee8ab5d5d7e06329630e946f15ca54
+    expected_findings:
+      - file: src/app/pause-sheet.ts
+        line: 52
+        severity: important
+        summary: "Closing the pause sheet removes the focused button while the focusout handler is still attached. It refocuses the detached Continue button, so driving keys stop working."
+        failure_scenario: "The user pauses with Esc, continues with Esc, then presses 2 for reverse. The gear stays in P until they click the page."
+    source: "issue 98, fixed in PR 101"
+  - name: pr-77
+    base: 60b673b4dd81067e4d883ab2e9bb4cd7156d918c
+    head: 1fc02d89fb231ac2432888cb69eb66e6e46d5ca3
+    expected_findings:
+      - file: src/render/vehicle-detail.ts
+        line: 170
+        severity: important
+        summary: "The windscreen and side glass are opaque boxes on a layer the cockpit camera sees. The driver's eye is inside the cab, so they block the road ahead."
+        failure_scenario: "With the Arocs selected, much of the forward cockpit view is dark instead of showing the road."
+    source: "issue 87, fixed in PR 93"
+  - name: pr-84
+    base: f47654a182983889814060aabaa9436d177214ee
+    head: ff3c0b7cfe732d0241dffa9ce5936c54ccb9e92d
+    expected_findings:
+      - file: src/scoring/debrief.ts
+        line: 30
+        severity: important
+        summary: "deltasToBest compares any run with the best, even if only one of them reached the target. A failed run can look better than a successful one."
+        failure_scenario: "The best run reached the target in 80 s. The user gives up after 30 s, and the result shows a green \"-50 s vs best\"."
+      - file: src/app/drive.ts
+        line: 285
+        severity: important
+        summary: "The assisted flag is set from the first sim step, before the truck moves. Aids are on by default, so turning them off before driving off still counts the run as assisted."
+        failure_scenario: "The user opens a drive, turns every aid off while still in P, then drives the whole exercise. The run is stored under the assisted best."
+    source: "issues 90 and 89, fixed in PR 95 and PR 96"
+  - name: pr-274
+    base: a7f7e01cb879f64fbf9927e2dad4f6ec4312e505
+    head: b815ed1b4bf7f891485a2bd4c43be7474eaaa6b0
+    expected_findings: []
+    source: PR 274
+  - name: pr-80
+    base: 9eb830a220e1e029db0d125a20b1401dd8c51656
+    head: 8e8ea19f935f7bef7bc0f597e71c8c4bc291b8df
+    expected_findings: []
+    source: PR 80
+  - name: pr-268
+    base: 175b80431f5fed0f918056ffffd21b15686639d9
+    head: 7d12b470deb1510e8ffe133063ade409416d535e
+    expected_findings: []
+    source: PR 268
+
+  - name: pr-9
+    base: 93eb6e89a5d229be5ad988578dc4867eaf5d297d
+    head: 6cff337f861841d6e4ec881810097c8f716bb314
+    expected_findings:
+      - file: src/input/controls.ts
+        line: 140
+        severity: important
+        summary: "The gear buttons act only on `pointerdown`, so Enter, Space or assistive technology on a focused button does nothing."
+        failure_scenario: "A user tabs to R and presses Enter: the gear stays in P."
+    source: "issue 452, fixed in PR 469"
+  - name: pr-11
+    base: 6cff337f861841d6e4ec881810097c8f716bb314
+    head: 7aa7de639cb30037ba26a888b57f6d324f579511
+    expected_findings:
+      - file: src/content/exercises/slalom.ts
+        line: 10
+        severity: important
+        summary: "`BARRIER_SPAN` leaves the middle of the lane open at every barrier. Start, waypoint and target all lie on that line, so the slalom can be driven straight."
+        failure_scenario: A trainee holds the wheel straight from start to waypoint and touches no cone.
+    source: "issue 111, fixed in PR 113"
+  - name: pr-78
+    split: test
+    base: d55a2df5fb3b8b0a78c60df90158f875624a02fc
+    head: 9ac329defa29a3a8b517575ebd96e5ce0a5f8caa
+    expected_findings:
+      - file: src/render/follow-framing.ts
+        line: 87
+        severity: important
+        summary: "When the vehicle's circle fills the clear area, the slack is zero and so is the look-ahead. The way ahead then shows late, above all in reverse."
+        failure_scenario: "On a 1366x768 laptop, a trainee reverses towards a bay, and the target appears only when the trailer is nearly there."
+    source: "issue 105, fixed in PR 106"
+  - name: pr-106
+    split: test
+    base: 5a83042dbbdde055a72c772a09070c8d21cf21ed
+    head: 0e3984c5cc0afe604fdc062c0e5517e4fe1a1b64
+    expected_findings:
+      - file: src/hud/hud.ts
+        line: 395
+        severity: important
+        summary: "`setRunTime` rounds the run time down, but the result and replay round to nearest. The clock can read 0.1 s less than the result."
+        failure_scenario: A run of 64.17 s shows 64.1 s on the clock and 64.2 s in the result.
+    source: "issue 109, fixed in PR 112"
+  - name: pr-149
+    split: test
+    base: d28ead1ef13da0277442cdcc5360be30f29e3cbb
+    head: 4e49aec2e45196128e9a6c12db032c6a1d285478
+    expected_findings:
+      - file: src/app/drive.ts
+        line: 286
+        severity: important
+        summary: "The panel height that limits the divider is measured only in `arrange()`. Opening the aid legend doesn't run it, so the panels can grow over the divider."
+        failure_scenario: "On a very short landscape window, a trainee opens the aid legend, and the panels reach the divider handle."
+      - file: src/hud/hud.ts
+        line: 211
+        severity: important
+        summary: "The new divider handle has no data-chrome, so the target arrow doesn't avoid it and can land on the handle in the follow view."
+        failure_scenario: "At 1280x585 with the target to the left, the arrow sits on the handle."
+    source: "issue 151, fixed in PR 153; issue 454, fixed in PR 472"
+  - name: pr-365
+    split: test
+    base: 1e60dbb5c1966d0ef85198146fdcc6023496c9bd
+    head: a38c2c3d058da456f6c76b5ab3a4afda5f7f1ba4
+    expected_findings:
+      - file: src/hud/hud.css
+        line: 232
+        severity: important
+        summary: "The short-screen key list starts `--space-4` from the pane's left edge, where the divider strip sits. The open list covers the handle."
+        failure_scenario: "At 1280x585, a trainee opens the key list and can't grab the divider under it."
+    source: "issue 433, fixed in PR 439"
+  - name: pr-434
+    base: 6f320eb8bf834f9e75df7dc158ad60c6bd3113ef
+    head: 1b57a60882a4cb84412ced78f1cdc42ccf91d0df
+    expected_findings:
+      - file: src/i18n/de.ts
+        line: 73
+        severity: important
+        summary: "One soft hyphen in the gauge label turns off automatic hyphenation. If the first half is still too wide, `overflow-wrap: anywhere` splits it mid-syllable with no hyphen."
+        failure_scenario: "At 1280x585 in German, the label reads \"DREHSCHE / MELWINKEL\"."
+    source: "issue 453, fixed in PR 460"
+  - name: pr-478
+    split: test
+    base: d4aff11de0495bb0645574835935df0f6d6216cd
+    head: e4bcea3f9472ffb5376c9e84c4462f13eab2f917
+    expected_findings:
+      - file: src/app/about-credits.ts
+        line: 78
+        severity: important
+        summary: "The asset titles and credited roles are fixed English strings that bypass `t()`, so the German About screen shows English."
+        failure_scenario: "A German user opens About and reads \"Yard-kit tile\" and \"(processing)\"."
+    source: "issue 548, fixed in PR 559"
+  - name: pr-563
+    base: 18b1bee589ef9496daacfd32994f487969870320
+    head: 77124e5130bd9347964a91c516c7984fefcb4662
+    expected_findings:
+      - file: src/render/wheel-detail.ts
+        line: 161
+        severity: important
+        summary: "The brake drum is `anthracite`, the hue the vehicle shader reserves for glass. On High it is drawn as dark mirror glass."
+        failure_scenario: "In the outside view on High, a wheel's drum reflects the sky like a window."
+    source: fixed in PR 772
+  - name: pr-658
+    split: test
+    base: 359e15c5234c412a3c64dcbc09851d326ab7b182
+    head: 05be35e624c443628612908cd152d2c24b024b9e
+    expected_findings:
+      - file: src/render/coupling-dims.ts
+        line: 104
+        severity: important
+        summary: "The coupling housing is `anthracite`, so on High it also gets the glass look instead of painted steel."
+        failure_scenario: "In the outside view on High, the coupling housing reflects the sky like a window."
+    source: fixed in PR 772
+  - name: pr-73
+    base: b544924e5a0142c4fe1b5b2f53b28b6ee2a871a7
+    head: 81b6229d7144445ce7d2fe9fc95c9460ba6c7aeb
+    expected_findings: []
+  - name: pr-83
+    base: ff3c0b7cfe732d0241dffa9ce5936c54ccb9e92d
+    head: 2a32a564c6c478ab218f5caa025a04648eafb867
+    expected_findings: []
+  - name: pr-125
+    split: test
+    base: 9fcb8eae8cac53e4c3a6cca5c79ee388fb3d7ba0
+    head: 512d1f90a2908b71eb513dea211b69da730a1659
+    expected_findings: []
+  - name: pr-281
+    base: fb13eecc6f713b9d1c66f4a47259cfca2759afa9
+    head: 9f81649a3ee28aee4e19ababe1d54121196b7de8
+    expected_findings: []
+  - name: pr-321
+    base: 1ef8b7f75a745f98e6c35c8f9fcdf8021dc2034b
+    head: fde99ad9048e383b3e510aaf4b54dd2b382c114f
+    expected_findings: []
+  - name: pr-350
+    base: b03a620abfbd971ae2c63e7cde6e6ed16f643e64
+    head: 2730a491fdeb2b5fef89b07dd838189c912e72d3
+    expected_findings:
+      - file: src/hud/hud.ts
+        line: 735
+        severity: important
+        summary: "The key legend now changes height when the cockpit is under SHORT_HEIGHT, and topDownSplit limits the divider by that measured height, so the divider's range moves while it is dragged."
+        failure_scenario: "At 900x1150 the divider's maximum is 60% at first, then 59% once it is dragged to its minimum."
+    source: "issue 609, fixed in PR 623"
+  - name: pr-479
+    split: test
+    base: 9ed778981419c2cececf47715e3d678ffa9cc6a6
+    head: d4aff11de0495bb0645574835935df0f6d6216cd
+    expected_findings: []
+  - name: pr-562
+    base: a665a633b712fa7614454f3cbabcc78ff06fb975
+    head: 71c73903483e4a33fbff7f3fea19d362f96b896f
+    expected_findings: []
+  - name: pr-564
+    split: test
+    base: dad15353bb981772cf9e5ec33edd097e5cc76675
+    head: 5f177ec3a17279dc7c1befe8250c50ee20e3a45e
+    expected_findings: []
+  - name: pr-656
+    split: test
+    base: 32b7909cdfb6f0620bed222b2bb237b9a888d9c4
+    head: a2a1bcfdc23175a5e52606f74e5ad59696cd2214
+    expected_findings: []
+
+  - name: pr-18
+    base: 55c49d75495b286f0d7281d1de2b10cfd7927c3c
+    head: 64d0b7083fd2c1057ada46f31f960dbc85a170fb
+    expected_findings:
+      - file: src/app/drive.ts
+        line: 207
+        severity: important
+        summary: "Views and touch controls are now mounted together, but computeViewports places the mirrors without regard to the controls, so on a short portrait screen the Stop button and the wheel cover the bottoms of the mirrors."
+        failure_scenario: "At 768x1024 the left mirror ends at y=781, but the Stop button starts at about y=730."
+    source: "issue 33, fixed in PR 47"
+  - name: pr-96
+    base: e0d9b8e3dc61c98826e91f00c2baea5bb61d19ef
+    head: cc23f7541617899e6719b0113effb82036c59768
+    expected_findings:
+      - file: src/scoring/score.ts
+        line: 98
+        severity: important
+        summary: "The result time now starts at the first driving input, but the replay view still counts from step 0, so its clock and total include the idle wait and don't match the result."
+        failure_scenario: "The driver waits 20 s, then drives for 40 s: the result says 40 s, the replay 60 s."
+    source: "issue 100, fixed in PR 103"
+  - name: pr-141
+    base: 580ae4b87406732dcf499cd422e4aaf627581cb6
+    head: 54bbc14a41d3fd711e9423c0d32b4f1e0a318d12
+    expected_findings:
+      - file: src/pwa/config.ts
+        line: 49
+        severity: important
+        summary: "The ground texture and its transcoder are left out of the precache, but the menu still says \"Ready offline\" once the precache is complete, so High can lose its ground texture offline without notice."
+        failure_scenario: "A user installs on Balanced, picks High and goes offline: the menu says \"Ready offline\", but the ground is plain."
+    source: "issue 208, fixed in PR 509"
+  - name: pr-308
+    base: c2d5c8e70bd252907542a968d3cd10ece96dbde3
+    head: 24df2c340b54934a942d12ee0ef8eee16b369bd0
+    expected_findings:
+      - file: src/render/viewports.ts
+        line: 385
+        severity: important
+        summary: "The class IV mirrors are placed without a check against the forward sight cone, so on a narrow or low cockpit they cover part of the driver's view ahead."
+        failure_scenario: "At 1240x1020 with the top view at its largest, the left class IV mirror reaches about 25 px into the cone."
+    source: "issue 392, fixed in PR 409"
+  - name: pr-368
+    base: a38c2c3d058da456f6c76b5ab3a4afda5f7f1ba4
+    head: b6b00507da5bff5e3c366a23911c3ee037730c0e
+    expected_findings:
+      - file: src/hud/hud.css
+        line: 771
+        severity: important
+        summary: "In portrait mirror-only mode the band wraps, but its height is fixed. With side safe-area insets, gear, speed and counters stack in three rows and overflow it, so the counters end below the safe area."
+        failure_scenario: "At 768x1024 with 48 px side and 20 px bottom insets, the counters end at y=1022; the safe area ends at y=1004."
+    source: "issue 507, fixed in PR 510"
+  - name: pr-704
+    split: test
+    base: d25a9d81bc31434454d871171ca58350b19970bb
+    head: 5072f2348e18785182edb758a7ea4f112c5afbe3
+    expected_findings:
+      - file: src/render/trailer-dims.ts
+        line: 231
+        severity: important
+        summary: "The compressor's tub and louvres use anthracite, the hue that vehicle-pbr.ts reserves for glass, so at High they draw as dark mirror glass."
+        failure_scenario: "At High, the compressor's lower body reflects the sky like a windscreen."
+    source: fixed in PR 772
+  - name: pr-324
+    base: 355b6f928cca5712a7f880833ba1b014fcc177ed
+    head: 1ef8b7f75a745f98e6c35c8f9fcdf8021dc2034b
+    expected_findings: []
+    source: PR 324
+  - name: pr-326
+    base: db2f1a509c01ba15dea648036adf42d786f1a486
+    head: 68024247e1794ec712809c9129841db026f04498
+    expected_findings: []
+    source: PR 326
+  - name: pr-285
+    base: 3efb6f0902cb8968a608242af900a72f9ccd3ed0
+    head: 2726eafd1aefb6547e82ba32bea740263a08b0e2
+    expected_findings: []
+    source: PR 285
+  - name: pr-561
+    base: fcdfeb2fb649ed5404fc0b641e5a589472a49fb9
+    head: cac7dade94d91272ff41b4739c0d5c8f76063bdc
+    expected_findings: []
+    source: PR 561
+  - name: pr-621
+    split: test
+    base: 93a64d8ea88c901beef294928451f35978f70eb1
+    head: 2ce7f7d63080d5b8d09979637f5c404e42ac314f
+    expected_findings: []
+    source: PR 621
+  - name: pr-624
+    split: test
+    base: 8440038103226ae6ee541e00452c8746fe10d8d8
+    head: 885e2e52ce3b460d90ed76aca57ecb304dc04628
+    expected_findings: []
+    source: PR 624
+  - name: pr-640
+    split: test
+    base: 08489bad7cb0d9d8f3fa752337cc1d0edb929a75
+    head: 2a9e646c835dad885f5e52db04af6df3770ca911
+    expected_findings: []
+    source: PR 640
+  - name: pr-646
+    base: 45b96fd36da0371871f7193b62112b58463353c8
+    head: 30819ef2b20ff0b836eb9d1cbf6adcb378a4b0c8
+    expected_findings: []
+    source: PR 646
