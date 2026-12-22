@@ -4,6 +4,7 @@ test-results/
 playwright-report/
 .remember/
 .claude/*
+!.claude/code-review/
 !.claude/settings.json
 !.claude/hooks/
 !.claude/skills/

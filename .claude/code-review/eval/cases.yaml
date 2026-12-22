@@ -71,6 +71,7 @@ cases:
         failure_scenario: A trainee holds the wheel straight from start to waypoint and touches no cone.
     source: "issue 111, fixed in PR 113"
   - name: pr-78
+    split: test
     base: d55a2df5fb3b8b0a78c60df90158f875624a02fc
     head: 9ac329defa29a3a8b517575ebd96e5ce0a5f8caa
     expected_findings:
@@ -81,6 +82,7 @@ cases:
         failure_scenario: "On a 1366x768 laptop, a trainee reverses towards a bay, and the target appears only when the trailer is nearly there."
     source: "issue 105, fixed in PR 106"
   - name: pr-106
+    split: test
     base: 5a83042dbbdde055a72c772a09070c8d21cf21ed
     head: 0e3984c5cc0afe604fdc062c0e5517e4fe1a1b64
     expected_findings:
@@ -91,6 +93,7 @@ cases:
         failure_scenario: A run of 64.17 s shows 64.1 s on the clock and 64.2 s in the result.
     source: "issue 109, fixed in PR 112"
   - name: pr-149
+    split: test
     base: d28ead1ef13da0277442cdcc5360be30f29e3cbb
     head: 4e49aec2e45196128e9a6c12db032c6a1d285478
     expected_findings:
@@ -106,6 +109,7 @@ cases:
         failure_scenario: "At 1280x585 with the target to the left, the arrow sits on the handle."
     source: "issue 151, fixed in PR 153; issue 454, fixed in PR 472"
   - name: pr-365
+    split: test
     base: 1e60dbb5c1966d0ef85198146fdcc6023496c9bd
     head: a38c2c3d058da456f6c76b5ab3a4afda5f7f1ba4
     expected_findings:
@@ -126,6 +130,7 @@ cases:
         failure_scenario: "At 1280x585 in German, the label reads \"DREHSCHE / MELWINKEL\"."
     source: "issue 453, fixed in PR 460"
   - name: pr-478
+    split: test
     base: d4aff11de0495bb0645574835935df0f6d6216cd
     head: e4bcea3f9472ffb5376c9e84c4462f13eab2f917
     expected_findings:
@@ -146,6 +151,7 @@ cases:
         failure_scenario: "In the outside view on High, a wheel's drum reflects the sky like a window."
     source: fixed in PR 772
   - name: pr-658
+    split: test
     base: 359e15c5234c412a3c64dcbc09851d326ab7b182
     head: 05be35e624c443628612908cd152d2c24b024b9e
     expected_findings:
@@ -164,6 +170,7 @@ cases:
     head: 2a32a564c6c478ab218f5caa025a04648eafb867
     expected_findings: []
   - name: pr-125
+    split: test
     base: 9fcb8eae8cac53e4c3a6cca5c79ee388fb3d7ba0
     head: 512d1f90a2908b71eb513dea211b69da730a1659
     expected_findings: []
@@ -186,6 +193,7 @@ cases:
         failure_scenario: "At 900x1150 the divider's maximum is 60% at first, then 59% once it is dragged to its minimum."
     source: "issue 609, fixed in PR 623"
   - name: pr-479
+    split: test
     base: 9ed778981419c2cececf47715e3d678ffa9cc6a6
     head: d4aff11de0495bb0645574835935df0f6d6216cd
     expected_findings: []
@@ -194,10 +202,12 @@ cases:
     head: 71c73903483e4a33fbff7f3fea19d362f96b896f
     expected_findings: []
   - name: pr-564
+    split: test
     base: dad15353bb981772cf9e5ec33edd097e5cc76675
     head: 5f177ec3a17279dc7c1befe8250c50ee20e3a45e
     expected_findings: []
   - name: pr-656
+    split: test
     base: 32b7909cdfb6f0620bed222b2bb237b9a888d9c4
     head: a2a1bcfdc23175a5e52606f74e5ad59696cd2214
     expected_findings: []
@@ -253,6 +263,7 @@ cases:
         failure_scenario: "At 768x1024 with 48 px side and 20 px bottom insets, the counters end at y=1022; the safe area ends at y=1004."
     source: "issue 507, fixed in PR 510"
   - name: pr-704
+    split: test
     base: d25a9d81bc31434454d871171ca58350b19970bb
     head: 5072f2348e18785182edb758a7ea4f112c5afbe3
     expected_findings:
@@ -283,16 +294,19 @@ cases:
     expected_findings: []
     source: PR 561
   - name: pr-621
+    split: test
     base: 93a64d8ea88c901beef294928451f35978f70eb1
     head: 2ce7f7d63080d5b8d09979637f5c404e42ac314f
     expected_findings: []
     source: PR 621
   - name: pr-624
+    split: test
     base: 8440038103226ae6ee541e00452c8746fe10d8d8
     head: 885e2e52ce3b460d90ed76aca57ecb304dc04628
     expected_findings: []
     source: PR 624
   - name: pr-640
+    split: test
     base: 08489bad7cb0d9d8f3fa752337cc1d0edb929a75
     head: 2a9e646c835dad885f5e52db04af6df3770ca911
     expected_findings: []
