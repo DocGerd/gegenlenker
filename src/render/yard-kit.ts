@@ -5,7 +5,6 @@ import {
   DirectionalLight,
   DoubleSide,
   Group,
-  LightProbe,
   Mesh,
   NoBlending,
   PerspectiveCamera,
@@ -13,12 +12,7 @@ import {
   type BufferGeometry,
 } from 'three';
 import { dot, float, max, normalMap, sqrt, texture, uv, vec2, vec3, vec4 } from 'three/tsl';
-import {
-  MeshStandardNodeMaterial,
-  type Node,
-  NodeMaterial,
-  type WebGPURenderer,
-} from 'three/webgpu';
+import { type Node, NodeMaterial, type WebGPURenderer } from 'three/webgpu';
 import { isKitDecor, type KitPlacement, type ResolvedLayout } from '../contracts/layout';
 import { DEFAULT_LIGHTING, type LightingMode, type ScenePalette } from '../contracts/render';
 import atlasAUrl from './assets/yard-kit-atlas-a.ktx2?url';
@@ -37,7 +31,9 @@ import {
 import { verifyShader } from './shader-check';
 import { startShells, type Shells } from './glb-shells';
 import { startTextureSet, TEXTURE_FAILED, type TextureMaps, type TextureSet } from './texture-set';
-import { VehicleLightingModel, type VehicleEnvironment } from './vehicle-pbr';
+import { SkyLight } from './sky-light';
+import { ReflectiveNodeMaterial } from './reflective-material';
+import type { VehicleEnvironment } from './vehicle-pbr';
 import { mergeKit, parseKitGlb, type KitPieces } from './yard-kit-pieces';
 
 /*
@@ -68,7 +64,7 @@ const LEAF_SPECULAR = 0.05;
 export type KitTextureKey = 'atlasA' | 'atlasB' | 'leaves';
 
 /** The kit's lit material: the vehicles' lighting, so the sky map adds reflections but no diffuse light. */
-class KitNodeMaterial extends MeshStandardNodeMaterial {
+class KitNodeMaterial extends ReflectiveNodeMaterial {
   static override get type(): string {
     return 'KitNodeMaterial';
   }
@@ -78,10 +74,6 @@ class KitNodeMaterial extends MeshStandardNodeMaterial {
   constructor(specularShare: Node<'float'>) {
     super({ metalness: 0, side: DoubleSide });
     this.specularShare = specularShare;
-  }
-
-  override setupLightingModel(): VehicleLightingModel {
-    return new VehicleLightingModel(this.specularShare);
   }
 }
 
@@ -94,9 +86,7 @@ export type KitMaterials = { readonly atlas: KitNodeMaterial; readonly leaves: K
 export function createKitMaterials(maps: TextureMaps<KitTextureKey>): KitMaterials {
   const packed = texture(maps.atlasB, uv());
   const atlas = new KitNodeMaterial(float(1).sub(packed.b));
-  // a vec4: the shadow pass reads its alpha
-  const albedo = vec4(texture(maps.atlasA, uv()).rgb, 1).toVar(YARD_KIT_SHADER_MARKER);
-  atlas.colorNode = albedo;
+  atlas.colorNode = texture(maps.atlasA, uv()).rgb.toVar(YARD_KIT_SHADER_MARKER);
   atlas.roughnessNode = packed.b;
   atlas.aoNode = packed.a;
   const xy = packed.rg.mul(2).sub(1);
@@ -131,7 +121,7 @@ export async function precompileYardKit(
   // the atlas is built as the sun-shadow receiver it is on High
   const sun = new DirectionalLight();
   sun.castShadow = true;
-  const lights = [sun, new LightProbe(), new AmbientLight()];
+  const lights = [sun, new SkyLight(), new AmbientLight()];
   for (const light of lights) light.layers.set(PERSPECTIVE_LAYER);
   scene.add(...lights);
   const camera = new PerspectiveCamera();
@@ -165,19 +155,20 @@ export async function precompileYardKit(
 }
 
 /**
- * The kit material's shadow-pass program, for the grade's shader check: a box under an override
+ * The leaves' shadow-pass program, for the grade's shader check: a box under an override
  * shaped like the one three puts on a caster in the sun's shadow pass (`Renderer._getShadowNodes`:
  * black, with the material's `colorNode` alpha and its alpha test). three fills that override in
  * while it renders, but `compileAsync` queues its node builders after restoring it, so the check
  * cannot read three's own program. It builds the same graph from the material's `colorNode`, so a
- * lost leaf cut or a GLSL error in it fails the check instead of a frame.
+ * lost leaf cut or a GLSL error in it fails the check instead of a frame. The opaque atlas needs no
+ * sample: three reads `colorNode` only for casters that use alpha.
  */
-function kitShadowSample(kind: keyof KitMaterials): GradeSample {
+export function leafShadowSample(): GradeSample {
   const map = new DataTexture(new Uint8Array(4), 1, 1);
   map.needsUpdate = true;
   const materials = createKitMaterials({ atlasA: map, atlasB: map, leaves: map });
   const geometry = new BoxGeometry();
-  const material = materials[kind];
+  const material = materials.leaves;
   const shell = new NodeMaterial();
   shell.colorNode = vec4(0, 0, 0, (material.colorNode as Node<'vec4'>).a);
   shell.alphaTest = material.alphaTest;
@@ -186,7 +177,7 @@ function kitShadowSample(kind: keyof KitMaterials): GradeSample {
   return {
     mesh: new Mesh(geometry, material),
     override: shell,
-    markers: kind === 'leaves' ? [YARD_KIT_SHADER_MARKER, 'discard'] : [YARD_KIT_SHADER_MARKER],
+    markers: [YARD_KIT_SHADER_MARKER, 'discard'],
     dispose: () => {
       geometry.dispose();
       shell.dispose();
@@ -196,12 +187,6 @@ function kitShadowSample(kind: keyof KitMaterials): GradeSample {
     },
   };
 }
-
-/** The grade check's samples of the kit's shadow casters: the cut leaves and the opaque atlas. */
-export const KIT_SHADOW_SAMPLES: readonly (() => GradeSample)[] = [
-  () => kitShadowSample('leaves'),
-  () => kitShadowSample('atlas'),
-];
 
 /** What the kit layer builds its meshes from. */
 export type LoadedKit = { readonly maps: TextureMaps<KitTextureKey>; readonly pieces: KitPieces };

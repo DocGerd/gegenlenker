@@ -1,5 +1,5 @@
-import { DataTexture, DirectionalLight, LightProbe, SpotLight, type Texture } from 'three';
-import { WebGPURenderer } from 'three/webgpu';
+import { DataTexture, DirectionalLight, SpotLight, type Texture } from 'three';
+import { type MeshStandardNodeMaterial, WebGPURenderer } from 'three/webgpu';
 import { afterEach, describe, expect, it } from 'vitest';
 import { GRADE_SHADER_MARKER, setGradeDisabled } from './grade';
 import { GROUND_PBR_MARKER } from './ground-pbr-material';
@@ -11,6 +11,8 @@ import {
   SAMPLER_CEILING,
   SHADOW_SAMPLERS,
 } from './ground-pbr-spec';
+import { PlainOcclusionLightingModel } from './plain-occlusion';
+import { SkyLight } from './sky-light';
 import type { TextureMaps } from './texture-set';
 import { FLOOD_SHADOW } from './yard-lights';
 
@@ -121,6 +123,13 @@ describe('PBR ground precompile', () => {
   });
 });
 
+it('lights the PBR ground with its authored occlusion', () => {
+  const sample = pbrGroundNightSample();
+  const material = sample.mesh.material as MeshStandardNodeMaterial;
+  expect(material.setupLightingModel()).toBeInstanceOf(PlainOcclusionLightingModel);
+  sample.dispose();
+});
+
 describe('the PBR ground at night', () => {
   it('is checked under the whole High light set, within the sampler ceiling', () => {
     const sample = pbrGroundNightSample();
@@ -128,7 +137,7 @@ describe('the PBR ground at night', () => {
     expect(lights.filter((l) => l instanceof DirectionalLight).map((l) => l.castShadow)).toEqual([
       false,
     ]);
-    expect(lights.filter((l) => l instanceof LightProbe)).toHaveLength(1);
+    expect(lights.filter((l) => l instanceof SkyLight)).toHaveLength(1);
     const spots = lights.filter((l): l is SpotLight => l instanceof SpotLight);
     // four lamp lights (two dipped lamps, two rear lights) and the yard's four masts
     expect(spots).toHaveLength(8);
