@@ -5,7 +5,6 @@ import {
   DirectionalLight,
   HemisphereLight,
   Layers,
-  LightProbe,
   Mesh,
   SpotLight,
   type Light,
@@ -60,6 +59,7 @@ import {
   TOP_DOWN_LAYERS,
   YARD_CASTER_LAYER,
 } from './seams';
+import { SkyLight } from './sky-light';
 import { RESTYLED_KINDS } from './yard-props';
 import { FLOOD_POOL_NAME, FLOOD_SHADOW, STREET_POOL_NAME, yardLightSpecs } from './yard-lights';
 import { RetroNodeMaterial, type RetroCheck, type RetroVerdict } from './retro';
@@ -656,23 +656,23 @@ describe('environment at night', () => {
     });
   });
 
-  it('lights the perspective views from a dim tinted probe alone, with no shadow, at every preset', () => {
+  it('lights the perspective views from a dim tinted sky light alone, with no shadow, at every preset', () => {
     const env = build();
     const lights: Light[] = [];
     env.object.traverse((o) => {
       if ('isLight' in o) lights.push(o as Light);
     });
-    const [legacySun, legacyAmbient, sun, probe] = lights;
+    const [legacySun, legacyAmbient, sun, skyLight] = lights;
     for (const preset of ['low', 'balanced', 'high'] as const) {
       env.setLook(lookFor(QUALITY_FLAGS[preset], 'night'));
       for (const l of [legacySun, legacyAmbient]) expect(l?.layers.mask).toBe(mask(AIDS_LAYER));
-      for (const l of [sun, probe]) {
+      for (const l of [sun, skyLight]) {
         expect(l?.layers.mask, preset).toBe(mask(PERSPECTIVE_LAYER));
         expect(l?.visible, preset).toBe(true);
       }
       expect(sun?.intensity, preset).toBe(0);
       expect(sun?.castShadow, preset).toBe(false);
-      expect(probe?.intensity, preset).toBe(NIGHT_AMBIENT);
+      expect(skyLight?.intensity, preset).toBe(NIGHT_AMBIENT);
     }
     env.dispose();
   });
@@ -869,11 +869,11 @@ describe('environment quality wiring', () => {
     const env = proceduralEnvironment(layout, palette, undefined, sky.textures);
     sky.deliver();
     const lights = lightsOf(env.object);
-    const [legacySun, legacyAmbient, hdriSun, probe] = lights;
+    const [legacySun, legacyAmbient, hdriSun, skyLight] = lights;
     expect(legacySun).toBeInstanceOf(DirectionalLight);
     expect(legacyAmbient).toBeInstanceOf(HemisphereLight);
     expect(hdriSun).toBeInstanceOf(DirectionalLight);
-    expect(probe).toBeInstanceOf(LightProbe);
+    expect(skyLight).toBeInstanceOf(SkyLight);
     const props = [...seen(env.object, cameras.cockpit)]
       .filter((m): m is Mesh => m instanceof Mesh)
       .filter((m) => m.layers.mask === only(PERSPECTIVE_LAYER) && !isNodeMaterial(m));
@@ -888,7 +888,7 @@ describe('environment quality wiring', () => {
       for (const l of [legacySun, legacyAmbient]) {
         expect(l?.layers.mask, label).toBe(only(on ? AIDS_LAYER : DEFAULT_LAYER));
       }
-      for (const l of [hdriSun, probe]) expect(l?.visible, label).toBe(on);
+      for (const l of [hdriSun, skyLight]) expect(l?.visible, label).toBe(on);
       if (on) {
         const [material, ...rest] = wears();
         expect(rest, label).toEqual([]);

@@ -3,7 +3,6 @@ import {
   DirectionalLight,
   Group,
   HemisphereLight,
-  LightProbe,
   SphericalHarmonics3,
   Vector3,
 } from 'three';
@@ -12,6 +11,7 @@ import { gradeDisabled } from './grade';
 import { HDRI_LIGHT } from './hdri-light';
 import { AIDS_LAYER, DEFAULT_LAYER, PERSPECTIVE_LAYER, type ShadowFocus } from './seams';
 import { neutralSky } from './sky';
+import { SkyLight } from './sky-light';
 import { fitSunShadow, prepareShadow, queueShadow, SUN_DISTANCE } from './sun-shadow';
 
 export const SUN_ELEVATION = (50 * Math.PI) / 180;
@@ -23,7 +23,7 @@ export const NIGHT_AMBIENT = 0.1;
 export const NIGHT_TINT: readonly [number, number, number] = [0.55, 0.7, 1];
 /** SH9 basis constants of band 0 and the y term of band 1 (three's `getBasisAt`). */
 const SH_Y00 = 0.282095;
-/** The cosine lobe's band-0 factor, π * `SH_Y00`: a probe's irradiance from a uniform radiance of 1 is π, so its band-0 term is π over this. */
+/** The cosine lobe's band-0 factor, π * `SH_Y00`: the irradiance from a uniform radiance of 1 is π, so its band-0 term is π over this. */
 const SH_IRRADIANCE_0 = 0.886227;
 const SH_Y10 = 0.488603;
 
@@ -159,7 +159,7 @@ export function perspectiveLight(palette: ScenePalette): PerspectiveLight {
   };
 }
 
-/** A probe's SH for a uniform radiance of `tint` from every direction. */
+/** A sky light's SH for a uniform radiance of `tint` from every direction. */
 export function uniformSh(tint: readonly [number, number, number]): SphericalHarmonics3 {
   const sh = new SphericalHarmonics3();
   sh.coefficients[0]?.set(...tint).multiplyScalar(Math.PI / SH_IRRADIANCE_0);
@@ -211,22 +211,22 @@ export function createLightRig(palette: ScenePalette): LightRig {
   sun.position.copy(sunDirection).multiplyScalar(SUN_DISTANCE);
   prepareShadow(sun);
   let shadowWanted = false;
-  // the probe owns its SH: night overwrites it and day copies `light.sh` back
-  const probe = new LightProbe(light.sh.clone(), 1);
-  for (const l of [sun, probe]) {
+  // the sky light owns its SH: night overwrites it and day copies `light.sh` back
+  const skyLight = new SkyLight(light.sh.clone());
+  for (const l of [sun, skyLight]) {
     l.layers.set(PERSPECTIVE_LAYER);
     l.visible = false;
   }
 
   const object = new Group();
   // in the graph: three never updates the matrix of a target outside it
-  object.add(legacySun, legacyAmbient, sun, sun.target, probe);
+  object.add(legacySun, legacyAmbient, sun, sun.target, skyLight);
   return {
     object,
     setSplit(on) {
       for (const l of [legacySun, legacyAmbient]) l.layers.set(on ? AIDS_LAYER : DEFAULT_LAYER);
       sun.visible = on;
-      probe.visible = on;
+      skyLight.visible = on;
     },
     setTopDownLight(share) {
       legacySun.intensity = SUN_INTENSITY * share;
@@ -234,8 +234,8 @@ export function createLightRig(palette: ScenePalette): LightRig {
     },
     setLevels({ sun: sunShare, ambient, tint }) {
       sun.intensity = light.sunIntensity * sunShare;
-      probe.sh.copy(tint === null ? light.sh : uniformSh(tint));
-      probe.intensity = ambient;
+      skyLight.sh.copy(tint === null ? light.sh : uniformSh(tint));
+      skyLight.intensity = ambient;
     },
     setShadow(on) {
       shadowWanted = on;

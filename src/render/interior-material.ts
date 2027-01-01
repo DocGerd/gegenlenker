@@ -3,7 +3,6 @@ import {
   DirectionalLight,
   Float32BufferAttribute,
   HemisphereLight,
-  LightProbe,
   Mesh,
   PerspectiveCamera,
   Scene,
@@ -20,12 +19,7 @@ import {
   uniform,
   vertexColor,
 } from 'three/tsl';
-import {
-  MeshLambertNodeMaterial,
-  MeshStandardNodeMaterial,
-  type Node,
-  type WebGPURenderer,
-} from 'three/webgpu';
+import { MeshLambertNodeMaterial, type Node, type WebGPURenderer } from 'three/webgpu';
 import type { LightingMode } from '../contracts/render';
 import { GRADE, GRADE_SHADER_MARKER, gradeDisabled, setGraded } from './grade';
 import {
@@ -37,7 +31,8 @@ import {
 } from './shader-check';
 import { gpuLost } from './seams';
 import { type InteriorSurface, SURFACES } from './interior/interior-style';
-import { VehicleLightingModel } from './vehicle-pbr';
+import { SkyLight } from './sky-light';
+import { ReflectiveNodeMaterial } from './reflective-material';
 
 /*
  * The cab interior's lit materials (#159, #692): High's PBR one, and Balanced's Lambert one under the legacy
@@ -190,7 +185,7 @@ export class InteriorLambertMaterial extends MeshLambertNodeMaterial {
   }
 }
 
-export class InteriorNodeMaterial extends MeshStandardNodeMaterial {
+export class InteriorNodeMaterial extends ReflectiveNodeMaterial {
   static override get type(): string {
     return 'InteriorNodeMaterial';
   }
@@ -198,7 +193,7 @@ export class InteriorNodeMaterial extends MeshStandardNodeMaterial {
   /** `glowFor` the lighting mode. */
   readonly glow = uniform(0);
   readonly grained: boolean;
-  private readonly specularShare: Node<'float'>;
+  readonly specularShare: Node<'float'>;
 
   constructor(grained: boolean, envMap: Texture | null = null) {
     // the vertex colour is folded into colorNode
@@ -211,16 +206,12 @@ export class InteriorNodeMaterial extends MeshStandardNodeMaterial {
     this.specularShare = finish.specular;
     this.emissiveNode = finish.glow(this.glow);
   }
-
-  override setupLightingModel(): VehicleLightingModel {
-    return new VehicleLightingModel(this.specularShare);
-  }
 }
 
 /**
  * Builds the interior material on `gpu` the way the cockpit draws it, `grained` or not: on High with `envMap`, graded
- * unless the grade is off, as a shadow receiver under a casting sun and a light probe; on Balanced
- * (`envMap` null) as the Lambert material under the legacy sun and hemisphere, a lamp's spot and the night probe.
+ * unless the grade is off, as a shadow receiver under a casting sun and the sky light; on Balanced
+ * (`envMap` null) as the Lambert material under the legacy sun and hemisphere, a lamp's spot and the night sky light.
  * Resolves whether it compiled. three swaps a material whose node graph throws for a plain one and
  * only logs it, so the built shader must carry the marker.
  */
@@ -256,11 +247,11 @@ async function buildInteriorShader(
   const sun = new DirectionalLight();
   const scene = new Scene();
   if (envMap === null) {
-    scene.add(mesh, sun, new HemisphereLight(), new SpotLight(), new LightProbe());
+    scene.add(mesh, sun, new HemisphereLight(), new SpotLight(), new SkyLight());
   } else {
     mesh.receiveShadow = true;
     sun.castShadow = true;
-    scene.add(mesh, sun, new LightProbe());
+    scene.add(mesh, sun, new SkyLight());
   }
   const verdict = { accepted: true };
   // only the WebGL 2 backend reports here; a node build error rejects the build on either

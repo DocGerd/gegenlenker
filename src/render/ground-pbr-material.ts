@@ -42,6 +42,7 @@ import {
   slabNormalMatrix,
   VERGE_ROUGHNESS,
 } from './ground-pbr-spec';
+import { PlainOcclusionLightingModel } from './plain-occlusion';
 
 /** The ground mask (`groundMask`) and the metres its texture spans from the layout origin. */
 export type MaskBinding = {
@@ -52,6 +53,16 @@ export type MaskBinding = {
 
 /** Names the PBR ground in its shader, so a compile error can be traced to it. */
 export const GROUND_PBR_MARKER = 'groundPbr';
+
+class GroundNodeMaterial extends MeshStandardNodeMaterial {
+  static override get type(): string {
+    return 'GroundNodeMaterial';
+  }
+
+  override setupLightingModel(): PlainOcclusionLightingModel {
+    return new PlainOcclusionLightingModel();
+  }
+}
 
 type Vec2Node = Node<'vec2'>;
 type FloatNode = Node<'float'>;
@@ -94,7 +105,7 @@ export function createGroundPbrMaterial(
   origin: { readonly x: number; readonly y: number },
   mask: MaskBinding,
 ): MeshStandardNodeMaterial {
-  const material = new MeshStandardNodeMaterial({ vertexColors: true, metalness: 0 });
+  const material = new GroundNodeMaterial({ vertexColors: true, metalness: 0 });
   const select3 = attribute('groundSelect', 'vec3');
   const weights: Readonly<Record<PbrSurface, FloatNode>> = {
     concrete: select3.x,
