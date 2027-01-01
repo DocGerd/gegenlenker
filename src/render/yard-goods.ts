@@ -161,7 +161,51 @@ export function skip(p: Parts, at: At, hue: number): void {
   flat([-0.7, 0.7], [-0.4, 0.4], [0.5, 0.65], HUE.anthracite, 1.2);
 }
 
-/** Swap body on four support legs: smooth box, frame ribs, corner castings, door bars. */
+export type SwapBox = (x: Range, y: Range, z: Range, hue: number, shade?: number) => void;
+
+/** How far the ribs, door bars and corner castings stand proud of a swap body's skin. */
+export const SWAP_RELIEF = { rib: 0.02, door: 0.03, casting: OVERLAY } as const;
+
+/** A swap body without its legs, its skin centred in plan: smooth box, frame ribs, corner castings, door bars at +x. */
+export function swapBodyShell(
+  bx: SwapBox,
+  l: number,
+  w: number,
+  bottom: number,
+  top: number,
+  hue: number,
+): void {
+  const { ribPitch } = SWAP;
+  const { rib, door, casting } = SWAP_RELIEF;
+  bx([-l / 2, l / 2], [-w / 2, w / 2], [bottom, top], hue, 0.9);
+  const ribs = Math.floor(l / ribPitch);
+  for (let i = 0; i < ribs; i++) {
+    const x = around(-l / 2 + ribPitch * (i + 0.5), 0.04);
+    bx(x, [w / 2, w / 2 + rib], [bottom + 0.08, top - 0.08], hue, 1.15);
+    bx(x, [-w / 2 - rib, -w / 2], [bottom + 0.08, top - 0.08], hue, 1.15);
+  }
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      for (const z of [bottom, top - 0.16] as const) {
+        const x: Range =
+          sx > 0 ? [l / 2 - 0.16, l / 2 + casting] : [-l / 2 - casting, -l / 2 + 0.16];
+        const y: Range =
+          sy > 0 ? [w / 2 - 0.16, w / 2 + casting] : [-w / 2 - casting, -w / 2 + 0.16];
+        bx(x, y, [z - casting, z + 0.16 + casting], HUE.anthracite);
+      }
+    }
+  }
+  for (const y of [-0.6, -0.2, 0.2, 0.6]) {
+    bx(
+      [l / 2, l / 2 + door],
+      around(y * (w / 2 / 0.75), 0.025),
+      [bottom + 0.1, top - 0.1],
+      HUE.anthracite,
+    );
+  }
+}
+
+/** Swap body on four support legs. */
 export function swapBody(
   p: Parts,
   at: At,
@@ -170,8 +214,8 @@ export function swapBody(
   top: number,
   hue: number,
 ): void {
-  const { leg, legHeight, ribPitch } = SWAP;
-  const bx = (x: Range, y: Range, z: Range, c: number, shade = 1): void => {
+  const { leg, legHeight } = SWAP;
+  const bx: SwapBox = (x, y, z, c, shade) => {
     p.box(shift(x, at.x), shift(y, at.y), shift(z, at.z), c, shade);
   };
   const [l, w] = [length, width];
@@ -186,33 +230,7 @@ export function swapBody(
   for (const y of [-(w / 2 - 0.3), w / 2 - 0.3]) {
     bx([-l / 2, l / 2], around(y, 0.08), [legHeight - 0.12, legHeight], HUE.anthracite);
   }
-  const bodyTop = top;
-  bx([-l / 2, l / 2], [-w / 2, w / 2], [legHeight, bodyTop], hue, 0.9);
-  const ribs = Math.floor(l / ribPitch);
-  for (let i = 0; i < ribs; i++) {
-    const x = around(-l / 2 + ribPitch * (i + 0.5), 0.04);
-    bx(x, [w / 2, w / 2 + 0.02], [legHeight + 0.08, bodyTop - 0.08], hue, 1.15);
-    bx(x, [-w / 2 - 0.02, -w / 2], [legHeight + 0.08, bodyTop - 0.08], hue, 1.15);
-  }
-  for (const sx of [-1, 1]) {
-    for (const sy of [-1, 1]) {
-      for (const z of [legHeight, bodyTop - 0.16] as const) {
-        const x: Range =
-          sx > 0 ? [l / 2 - 0.16, l / 2 + OVERLAY] : [-l / 2 - OVERLAY, -l / 2 + 0.16];
-        const y: Range =
-          sy > 0 ? [w / 2 - 0.16, w / 2 + OVERLAY] : [-w / 2 - OVERLAY, -w / 2 + 0.16];
-        bx(x, y, [z - OVERLAY, z + 0.16 + OVERLAY], HUE.anthracite);
-      }
-    }
-  }
-  for (const y of [-0.6, -0.2, 0.2, 0.6]) {
-    bx(
-      [l / 2, l / 2 + 0.03],
-      around(y * (w / 2 / 0.75), 0.025),
-      [legHeight + 0.1, bodyTop - 0.1],
-      HUE.anthracite,
-    );
-  }
+  swapBodyShell(bx, l, w, legHeight, top, hue);
 }
 
 /** U-bar impact hoop between two post positions on an axis-parallel line. */

@@ -85,6 +85,7 @@ import {
   RAMP_THICKNESS,
   RAMP_WIDTH,
   TRAILER_WHEEL_WIDTH,
+  carriesSwapBody,
   drawbarPitch,
   jockeyPivot,
   jockeyPose,
@@ -207,7 +208,7 @@ function setWheelLayers(wheels: readonly Mesh[], detailed: boolean): void {
 }
 
 /** Owns what a visual allocates so `dispose` releases it exactly once. */
-function resources(palette: ScenePalette, env?: VehicleEnvironment) {
+export function resources(palette: ScenePalette, env?: VehicleEnvironment) {
   const geometries = new Set<BufferGeometry>();
   const materials: Material[] = [];
   const textures: Texture[] = [];
@@ -1163,6 +1164,9 @@ export function proceduralTrailer(
   const drawbarMesh = res.mesh(merge(drawbarParts), chassisMaterial);
   for (const mesh of [dollyFrameMesh, drawbarMesh]) mesh.layers.set(PERSPECTIVE_LAYER);
   const bodyMesh = res.mesh(merge(bodyParts), bodyMaterial);
+  const swapBody = carriesSwapBody(spec);
+  // a swap body is a part of its own in the perspective views; the box stays its top-down token
+  if (swapBody) bodyMesh.layers.set(AIDS_LAYER);
   const frameMesh = res.mesh(merge([...rails, ...axleBeams]), chassisMaterial);
   const detailMesh = res.detail(trailerRig.geometry);
   const rimsMesh = res.detail(dollyRims);
@@ -1202,7 +1206,7 @@ export function proceduralTrailer(
   const night = nightPalette(palette);
   const nightChassis = res.material(night.chassis);
   trailer.add(
-    res.twin(bodyMesh, res.material(night.body), () => shown),
+    res.twin(bodyMesh, res.material(night.body), () => shown || swapBody),
     res.twin(frameMesh, nightChassis, () => shown),
   );
   // the token never draws in perspective: the dolly frame and drawbar meshes, or the shell, do
@@ -1265,7 +1269,7 @@ export function proceduralTrailer(
     slotShell(shell.dolly, []);
     slotShell(shell.drawbar, []);
     const material = res.detailMaterial();
-    // a bare chassis drops the swap body's marking; a low-loader's detail follows its deck
+    // a lafette's lamps and markings move to its frame; a low-loader's detail follows its deck
     // both start off, so a failure here leaves the groups as they were
     const rig = trailerDetail({ ...rigParams, wheelDetail });
     rig.geometry.dispose();

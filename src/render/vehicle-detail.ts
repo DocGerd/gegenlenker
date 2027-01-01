@@ -30,7 +30,7 @@ import {
   truckLamps,
   truckSideRun,
 } from './lamp-layout';
-import { lafetteRearContour, type LowLoaderDeck } from './trailer-dims';
+import { carriesSwapBody, lafetteRearContour, type LowLoaderDeck } from './trailer-dims';
 import { PLATE_TEXT, REALISM_HUES as HUE } from './realism-hues';
 import { box, merge, wheelGeometry } from './vehicle-geometry';
 import { detailedWheel, drumReach } from './wheel-detail';
@@ -478,8 +478,8 @@ export type TrailerDetailParams = {
 };
 
 /**
- * `shellGeometry` is the detail shown with the trailer shell, or null when it is `geometry`. A bare
- * chassis drops what sits on a swap body's own faces (the side marking and the top and side strips);
+ * `shellGeometry` is the detail shown with the trailer shell, or null when it is `geometry`. A swap
+ * body brings its own contour marking (`swap-body-visual.ts`), so its carrier has none of that here;
  * a low-loader's marking, rear contour and tail lamps follow its sloped rear and lamp carrier.
  */
 export function trailerDetail(p: TrailerDetailParams): {
@@ -525,7 +525,8 @@ export function trailerDetail(p: TrailerDetailParams): {
     guard[1] - guard[0],
   );
 
-  sideMarking(p.isBox ? onBox : flat, run, hw);
+  const swapBody = carriesSwapBody(p.spec);
+  if (!swapBody) sideMarking(p.isBox ? onBox : flat, run, hw);
   const rearContour = (sink: Sink, z: number): void => {
     sink.box(rear, [-(hw - STRIP), hw - STRIP], [z - STRIP / 2, z + STRIP / 2], HUE.contourRear);
   };
@@ -536,10 +537,10 @@ export function trailerDetail(p: TrailerDetailParams): {
     sideMarking(shellOnly, trailerSideRun(p.spec, 'shell'), hw);
     rearContour(c, deck.contourZ);
   } else {
-    rearContour(barContour === null ? c : replaced, run.zc);
+    if (!swapBody) rearContour(barContour === null ? c : replaced, run.zc);
     if (barContour !== null) rearContour(shellOnly, barContour);
   }
-  if (p.isBox) {
+  if (p.isBox && !swapBody) {
     const top = p.bodyTop - STRIP;
     onBox.box(
       rear,
