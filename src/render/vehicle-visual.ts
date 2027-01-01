@@ -14,7 +14,7 @@ import {
 } from 'three';
 import { MeshLambertNodeMaterial } from 'three/webgpu';
 import { DEFAULT_LIGHTING, type LightingMode, type ScenePalette } from '../contracts/render';
-import type { ControlVector } from '../contracts/sim';
+import type { ControlVector, SwapParams } from '../contracts/sim';
 import type { RigidTrailerSpec, TrailerSpec, TruckSpec } from '../contracts/vehicle';
 import { truckAnchors } from '../vehicles/anchors';
 import { type Blob, blobShadow } from './blob-shadow';
@@ -116,6 +116,7 @@ import {
   type VehicleNodeMaterial,
 } from './vehicle-pbr';
 import {
+  carrierSchematic,
   dollySchematic,
   rigidTrailerSchematic,
   trailerSchematic,
@@ -172,7 +173,7 @@ function strut(
 }
 
 /** Soft footprint over `[x0, x1]` by `[y0, y1]` in the body frame. */
-function bodyBlob(x0: number, x1: number, y0: number, y1: number, alpha: number): Blob {
+export function bodyBlob(x0: number, x1: number, y0: number, y1: number, alpha: number): Blob {
   return {
     x: (x0 + x1) / 2,
     y: (y0 + y1) / 2,
@@ -967,11 +968,17 @@ export function proceduralTruck(
   };
 }
 
+/**
+ * With `swap` the trailer is the bare carrier of a swap body, a part of its own in every view
+ * (`swap-body-visual.ts`): the sprung parts follow the chassis height, the wheels and axles stay. The
+ * shell carries its axle and springs in its frame's mesh, so there they ride along.
+ */
 export function proceduralTrailer(
   spec: TrailerSpec,
   palette: ScenePalette,
   shells?: Shells<AnyTrailerShell>,
   env?: VehicleEnvironment,
+  swap?: SwapParams,
 ): VehicleVisual {
   if (spec.joint === 'rigid') return proceduralRigidTrailer(spec, palette, shells, env);
   const frame = trailerFrame(spec);
@@ -1012,7 +1019,14 @@ export function proceduralTrailer(
       [-EYE_BLOCK.halfWidth, EYE_BLOCK.halfWidth],
       [a.eye.z - EYE_BLOCK.halfHeight, a.eye.z + EYE_BLOCK.halfHeight],
     );
-  const running = (): BufferGeometry[] => [
+  const axleBeam = (): BufferGeometry =>
+    box(
+      [a.frontAxle.x - AXLE_HALF_THICKNESS, a.frontAxle.x + AXLE_HALF_THICKNESS],
+      [-track / 2, track / 2],
+      axleZ,
+    );
+  // the post reaches into the beam by `sink`, so a raised chassis does not lift it off
+  const turntable = (sink = 0): BufferGeometry[] => [
     new CylinderGeometry(PLATE_RADIUS, PLATE_RADIUS, PLATE_THICKNESS, WHEEL_SEGMENTS).translate(
       0,
       plateMid,
@@ -1021,12 +1035,7 @@ export function proceduralTrailer(
     box(
       [a.frontAxle.x - POST_HALF_WIDTH, a.frontAxle.x + POST_HALF_WIDTH],
       [-POST_HALF_WIDTH, POST_HALF_WIDTH],
-      [axleZ[1], plateBottom],
-    ),
-    box(
-      [a.frontAxle.x - AXLE_HALF_THICKNESS, a.frontAxle.x + AXLE_HALF_THICKNESS],
-      [-track / 2, track / 2],
-      axleZ,
+      [axleZ[1] - sink, plateBottom],
     ),
   ];
   // the top-down token keeps the drawbar at rest; the perspective views draw it pitched
@@ -1036,9 +1045,14 @@ export function proceduralTrailer(
     rearArm(1),
     frontArm(1),
     eyeBlock(),
-    ...running(),
+    ...turntable(),
+    axleBeam(),
   ];
-  const dollyFrame = [rearArm(-1), rearArm(1), ...running()];
+  const dollyFrame = [
+    rearArm(-1),
+    rearArm(1),
+    ...(swap === undefined ? [...turntable(), axleBeam()] : turntable(axleZ[1] - axleZ[0])),
+  ];
   const drawbarParts = [frontArm(-1), frontArm(1), eyeBlock()];
   const dollyWheels = [-1, 1].map((side) =>
     wheelAt(radius, TRAILER_WHEEL_WIDTH, a.frontAxle.x, (side * track) / 2),
@@ -1107,7 +1121,7 @@ export function proceduralTrailer(
       a.frontAxle.x,
       track,
       trailerLamps(spec, 'procedural'),
-      on,
+      on || swap !== undefined,
     );
   const dollyRims = dollyRig(false);
   const rigParams = {
@@ -1125,6 +1139,7 @@ export function proceduralTrailer(
     rearAxleXs: a.rearAxles.map((axle) => axle.x),
     axleTop: axleZ[1],
     shellDeck: TRAILER_LOOKS[spec.id].kind === 'low-loader' ? lowLoaderDeck(spec) : null,
+    bareCarrier: swap !== undefined,
   };
   const trailerRig = trailerDetail({ ...rigParams, wheelDetail: false });
   // each attach bakes its own shell detail, for the wheels it shows
@@ -1167,7 +1182,10 @@ export function proceduralTrailer(
   const swapBody = carriesSwapBody(spec);
   // a swap body is a part of its own in the perspective views; the box stays its top-down token
   if (swapBody) bodyMesh.layers.set(AIDS_LAYER);
-  const frameMesh = res.mesh(merge([...rails, ...axleBeams]), chassisMaterial);
+  const frameMesh = res.mesh(
+    merge(swap === undefined ? [...rails, ...axleBeams] : rails),
+    chassisMaterial,
+  );
   const detailMesh = res.detail(trailerRig.geometry);
   const rimsMesh = res.detail(dollyRims);
   const wheelMeshes = [
@@ -1193,15 +1211,49 @@ export function proceduralTrailer(
     hinge,
   );
   const trailer = new Group();
+  const blobMesh = res.shadow(blobShadow(trailerBlobs, SHADOW_HEIGHT));
+  const plateMesh = res.plate(trailerRig.plate);
   trailer.add(
-    res.shadow(blobShadow(trailerBlobs, SHADOW_HEIGHT)),
+    blobMesh,
     trailerPlan.mesh,
     bodyMesh,
     frameMesh,
     wheelMeshes[1],
     detailMesh,
-    res.plate(trailerRig.plate),
+    plateMesh,
   );
+  const carrier =
+    swap === undefined
+      ? null
+      : {
+          swap,
+          plan: carrierSchematic(palette, {
+            rearX: a.rearX,
+            frontX: a.frontX,
+            width: swap.carrierWidth,
+          }),
+          beams: res.mesh(merge(axleBeams), chassisMaterial),
+          dollyBeam: res.mesh(axleBeam(), chassisMaterial),
+          rims: res.detail(
+            merge(
+              a.rearAxles.map((axle) => dollyDetail(radius, TRAILER_WHEEL_WIDTH, axle.x, track)),
+            ),
+          ),
+          dollyRims: res.detail(dollyDetail(radius, TRAILER_WHEEL_WIDTH, a.frontAxle.x, track)),
+          sprung: new Group(),
+          dollySprung: new Group(),
+        };
+  // what rides on the springs; a trailer that keeps its height has no groups of its own for it
+  const sprung = carrier?.sprung ?? trailer;
+  const dollySprung = carrier?.dollySprung ?? dolly;
+  if (carrier !== null) {
+    bodyMesh.visible = false;
+    carrier.dollyBeam.layers.set(PERSPECTIVE_LAYER);
+    sprung.add(frameMesh, detailMesh, plateMesh);
+    dollySprung.add(dollyFrameMesh, rimsMesh, hinge);
+    trailer.add(carrier.plan.mesh, carrier.beams, carrier.rims, sprung);
+    dolly.add(carrier.dollyBeam, carrier.dollyRims, dollySprung);
+  }
   let shown = false;
   const night = nightPalette(palette);
   const nightChassis = res.material(night.chassis);
@@ -1209,6 +1261,7 @@ export function proceduralTrailer(
     res.twin(bodyMesh, res.material(night.body), () => shown || swapBody),
     res.twin(frameMesh, nightChassis, () => shown),
   );
+  if (carrier !== null) trailer.add(res.twin(carrier.beams, nightChassis, () => shown));
   // the token never draws in perspective: the dolly frame and drawbar meshes, or the shell, do
   dolly.add(res.twin(dollyChassisMesh, nightChassis, () => true));
   setWeatherFrame(dolly, { axles: [a.frontAxle.x], wheelRadius: radius });
@@ -1223,7 +1276,7 @@ export function proceduralTrailer(
   ]);
   const trailerOdometer = createOdometer();
   const dollyOdometer = createOdometer();
-  res.attachLampLights([trailerLampLight(spec)], trailer);
+  res.attachLampLights([trailerLampLight(spec)], sprung);
   const trailerGlow = res.markerGlow(
     trailerLamps(spec, 'procedural').lamps.filter((l) => l.part === 'trailer'),
   );
@@ -1276,10 +1329,10 @@ export function proceduralTrailer(
     let onBody: Applied;
     try {
       onBody = applyShell(
-        trailer,
+        sprung,
         shell.trailer,
         {
-          toAids: [bodyMesh, frameMesh],
+          toAids: [bodyMesh, frameMesh, ...(carrier === null ? [] : [carrier.beams])],
           remove: [detailMesh],
           detail: rig.shellGeometry ?? rigDetail(wheelDetail),
           layer: PERSPECTIVE_LAYER,
@@ -1294,7 +1347,7 @@ export function proceduralTrailer(
       // the dolly chassis token is top-down only already: the shells replace its perspective copies
       parts.push(
         applyShell(
-          dolly,
+          dollySprung,
           shell.dolly,
           {
             toAids: [],
@@ -1338,6 +1391,8 @@ export function proceduralTrailer(
     trailerWheelSet.show(on);
     dollyWheelSet.show(on);
     setWheelLayers(wheelMeshes, on);
+    for (const mesh of carrier === null ? [] : [carrier.rims, carrier.dollyRims])
+      mesh.visible = !on;
     if (applied === null || loaded === null) return;
     // a rebake reports only a change of state
     const was = shown;
@@ -1364,7 +1419,15 @@ export function proceduralTrailer(
       trailerOdometer.advance(snapshot.step, snapshot.trailer);
       dollyWheelSet.roll(rollAngle(dollyOdometer.distance, radius));
       trailerWheelSet.roll(rollAngle(trailerOdometer.distance, radius));
-      hinge.rotation.z = drawbarPitch(frame, snapshot.hitch?.eyeHeight ?? a.eye.z);
+      let lift = 0;
+      if (carrier !== null) {
+        const { heights } = carrier.swap;
+        lift = heights[snapshot.swap?.height ?? 'ride'] - heights.ride;
+        sprung.position.y = dollySprung.position.y = lift;
+        carrier.plan.mesh.visible = snapshot.swap?.carried === false;
+        carrier.dollyBeam.visible = !shown;
+      }
+      hinge.rotation.z = drawbarPitch(frame, (snapshot.hitch?.eyeHeight ?? a.eye.z) - lift);
       // uncoupled, nothing feeds its lamps
       if (snapshot.hitch?.coupled === false) res.updateLamps({ ...snapshot, control: PARKED }, DAY);
       else res.updateLamps(snapshot, switches);
@@ -1388,6 +1451,7 @@ export function proceduralTrailer(
       res.dispose();
       dollyPlan.dispose();
       trailerPlan.dispose();
+      carrier?.plan.dispose();
     },
   };
 }

@@ -188,9 +188,9 @@ export function createSceneRenderer(backend?: BackendRequest): SceneRenderer {
       gradeCheck.attach(gpu);
     },
     truck: (spec, palette) => proceduralTruck(spec, palette, shells, vehicleEnvironment),
-    trailer: (spec, palette) =>
-      proceduralTrailer(spec, palette, shells.trailer, vehicleEnvironment),
-    swapBody: (spec, palette) => proceduralSwapBody(spec, palette, vehicleEnvironment),
+    trailer: (spec, palette, swap) =>
+      proceduralTrailer(spec, palette, shells.trailer, vehicleEnvironment, swap),
+    swapBody: (spec, palette, swap) => proceduralSwapBody(spec, palette, vehicleEnvironment, swap),
     environment: (layout, palette) =>
       proceduralEnvironment(
         layout,

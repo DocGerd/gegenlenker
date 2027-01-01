@@ -30,7 +30,13 @@ import {
   truckLamps,
   truckSideRun,
 } from './lamp-layout';
-import { carriesSwapBody, lafetteRearContour, type LowLoaderDeck } from './trailer-dims';
+import {
+  carriesSwapBody,
+  LAFETTE,
+  lafetteGuard,
+  lafetteRearContour,
+  type LowLoaderDeck,
+} from './trailer-dims';
 import { PLATE_TEXT, REALISM_HUES as HUE } from './realism-hues';
 import { box, merge, wheelGeometry } from './vehicle-geometry';
 import { detailedWheel, drumReach } from './wheel-detail';
@@ -60,6 +66,9 @@ const GEAR = {
   spring: { halfLength: 0.4, halfWidth: 0.04, height: 0.05 }, // trailer leaf spring on the beam
   hanger: { halfLength: 0.03 },
 } as const;
+
+/** Side of the square stays a bare carrier's side guards hang from. */
+const GUARD_STAY = 0.06;
 
 const m = (param: Param): number => param.value / 1000;
 
@@ -473,6 +482,11 @@ export type TrailerDetailParams = {
   readonly axleTop: number;
   /** The `wheelDetail` wheels, and spring hangers on the axle beams, in place of the discs. */
   readonly wheelDetail: boolean;
+  /**
+   * A swap-body carrier that also drives without its body: its side markers ride on guards of its own,
+   * not on the body, and its rims are left out, since they stay on the road while the chassis moves.
+   */
+  readonly bareCarrier?: boolean;
   /** The low-loader's deck: the shell's marking follows its sloped rear; both variants' rear contour sits on its lamp carrier. */
   readonly shellDeck: LowLoaderDeck | null;
 };
@@ -566,7 +580,11 @@ export function trailerDetail(p: TrailerDetailParams): {
 
   const withShell = p.isBox || deck !== null;
   if (withShell) {
-    lamps(replaced, trailerLamps(p.spec, 'procedural'), ['trailer'], false);
+    if (p.bareCarrier === true && p.spec.joint === 'turntable') {
+      lamps(replaced, trailerLamps(p.spec, 'shell'), ['trailer'], false);
+      if (barContour !== null) rearContour(replaced, barContour);
+      carrierGuards(replaced, p, lafetteGuard(p.spec).span);
+    } else lamps(replaced, trailerLamps(p.spec, 'procedural'), ['trailer'], false);
     // a rigid trailer has no shell to carry its own lamps
     if (p.spec.joint === 'turntable')
       lamps(shellOnly, trailerLamps(p.spec, 'shell'), ['trailer'], true);
@@ -587,7 +605,7 @@ export function trailerDetail(p: TrailerDetailParams): {
         p.rearX + RELIEF,
         p.underside,
       );
-      if (!p.wheelDetail) {
+      if (!p.wheelDetail && p.bareCarrier !== true) {
         wheel(
           c,
           p.radius,
@@ -611,6 +629,27 @@ export function trailerDetail(p: TrailerDetailParams): {
       facing: -1,
     },
   };
+}
+
+/** The bare carrier's stand-ins for its shell's rear lamp bar, side guards and the cross beams they hang from. */
+function carrierGuards(c: Sink, p: TrailerDetailParams, span: Range): void {
+  const { lampBar, guardBars, guardY } = LAFETTE;
+  const hw = p.halfWidth;
+  c.box([p.rearX, p.rearX + lampBar.depth], [-hw, hw], [p.underside, p.deck], HUE.chevronBlack);
+  const [inner, outer] = [hw - guardY[0], hw - guardY[1]];
+  const stay = inner - guardY[0];
+  for (const x of [span[0], span[1] - GUARD_STAY]) {
+    c.box([x, x + GUARD_STAY], [-inner, inner], [p.underside, p.deck], HUE.chevronBlack);
+    for (const side of [-1, 1])
+      c.box(
+        [x, x + GUARD_STAY],
+        lateral(side, stay, inner),
+        [guardBars[0][0], p.underside],
+        HUE.chevronBlack,
+      );
+  }
+  for (const side of [-1, 1])
+    for (const z of guardBars) c.box(span, lateral(side, inner, outer), z, HUE.liveryWhite);
 }
 
 /** The detailed wheels of a trailer, one axle per entry. */

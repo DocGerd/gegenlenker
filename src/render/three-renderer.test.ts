@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { layouts } from '../content/registry';
 import { resolveLayout } from '../content/resolve-layout';
 import { GraphicsStartError, type ScenePalette } from '../contracts/render';
+import type { SwapParams } from '../contracts/sim';
 import { trailerById, truckById } from '../vehicles/registry';
+import { swapParamsOf } from '../vehicles/swap-body';
 import type { GpuOffer } from './gpu-backend';
 import type { QualityFlags } from './quality';
 import type { Look } from './look';
@@ -260,6 +262,36 @@ describe('renderer rebuild', () => {
     for (const p of first) if (p !== aids) expect(p.dispose).toHaveBeenCalledOnce();
     renderer.dispose();
     expect(aids?.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('hands the swap body of the run to the trailer and its body, and keeps it', () => {
+    const swap = swapParamsOf('krone-azw-18') ?? undefined;
+    expect(swap).toBeDefined();
+    const part = () => ({
+      object: new Group(),
+      update: () => undefined,
+      setLook: () => undefined,
+      dispose: () => undefined,
+    });
+    const given: unknown[] = [];
+    const taking = (_spec: unknown, _palette: unknown, s?: SwapParams) => {
+      given.push(s);
+      return part();
+    };
+    const renderer = createThreeSceneRenderer({
+      truck: part,
+      trailer: taking,
+      swapBody: taking,
+      environment: part,
+      interior: () => ({ ...part(), frame: 'eye' as const, place: () => undefined }),
+      aids: part,
+    });
+    renderer.setScene(layout, truckById('man-le-18-280'), trailerById('krone-azw-18'), swap);
+    renderer.rebuildScene();
+    expect(given).toEqual([swap, swap, swap, swap]);
+    renderer.setScene(layout, truckById('man-le-18-280'), trailerById('krone-azw-18'));
+    expect(given.slice(4)).toEqual([undefined, undefined]);
+    renderer.dispose();
   });
 });
 
