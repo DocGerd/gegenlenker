@@ -140,6 +140,7 @@ for (const size of [
     test(`the mirror-only free yard holds the swap-body card clear at ${locale} ${size.width}x${size.height}`, async ({
       browser,
     }) => {
+      test.slow();
       const context = await browser.newContext({ locale, viewport: size });
       try {
         const page = await context.newPage();

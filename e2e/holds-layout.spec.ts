@@ -270,7 +270,7 @@ for (const { locale, messages } of locales) {
 
 // A trailer without a swap body leaves the free yard without a card: the view row stands beside the button.
 for (const { locale, messages } of locales) {
-  for (const size of sizes.filter((s) => [800, 620].includes(s.width) && s.height < 800)) {
+  for (const size of sizes.filter((s) => s.width <= 1024)) {
     test(`the free yard toolbar without a card stays clear at ${locale} ${size.width}x${size.height}`, async ({
       browser,
     }) => {
