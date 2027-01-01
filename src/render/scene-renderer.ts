@@ -6,6 +6,7 @@ import type {
   RenderStats,
 } from '../contracts/render';
 import type { ResolvedLayout } from '../contracts/layout';
+import type { SwapParams } from '../contracts/sim';
 import type { TrailerSpec, TruckSpec } from '../contracts/vehicle';
 
 /** The Einweiser's sight areas, drawn in the top-down view and on the ground of his first-person view; off for the driver. */
@@ -19,8 +20,16 @@ export interface SceneRenderer {
   init(canvas: HTMLCanvasElement): Promise<void>;
   /** `listener` runs when the GPU renderer is lost for good; returns the unsubscribe. */
   onLost(listener: () => void): () => void;
-  /** A null trailer: the truck solo. */
-  setScene(layout: ResolvedLayout, truck: TruckSpec, trailer: TrailerSpec | null): void;
+  /**
+   * A null trailer: the truck solo. `swap` in a run with a swap body (`StartState.swap`): the body and the
+   * trailer's frame then follow `snapshot.swap`; without it a swap-body trailer stays loaded.
+   */
+  setScene(
+    layout: ResolvedLayout,
+    truck: TruckSpec,
+    trailer: TrailerSpec | null,
+    swap?: SwapParams,
+  ): void;
   /** Builds the current scene again under the current quality, keeping the aids and their tracks; no-op without one. */
   rebuildScene(): void;
   /** `listener` runs when an asset attached, detached or failed on its own, so a still frame is stale; returns the unsubscribe. */

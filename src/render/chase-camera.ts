@@ -314,7 +314,10 @@ function uncoupledPivot(rig: ChaseRig, ground: UncoupledGround, frame: ChaseFram
   return at(Math.max(bothT, truckT));
 }
 
-export type ChaseCollider = Pick<Obstacle, 'obb' | 'height'>;
+export type ChaseCollider = Pick<Obstacle, 'obb' | 'height'> & {
+  /** The rig drives under it: it lifts the eye, but does not draw it in, which would jump as the pivot passes its front. */
+  readonly liftOnly?: true;
+};
 
 /** The layout's obstacles, its solid decor and the skyline's buildings: nothing drives into them, but the eye could reach them. */
 export function chaseColliders(
@@ -415,7 +418,8 @@ function firstEntry(
   dir: readonly [number, number, number],
 ): number {
   let nearest = Infinity;
-  for (const { obb, height } of rig.colliders) {
+  for (const { obb, height, liftOnly } of rig.colliders) {
+    if (liftOnly === true) continue;
     const cos = Math.cos(obb.heading);
     const sin = Math.sin(obb.heading);
     const ox = from[0] - obb.cx;

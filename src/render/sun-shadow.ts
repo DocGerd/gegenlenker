@@ -6,6 +6,8 @@ export const SUN_DISTANCE = 100;
 export const SHADOW_MAP_SIZE = 2048;
 /** Half the box's side per metre of focus radius. */
 const REACH = 1.5;
+/** The focus radius that also takes in a second caster, in rig radii: one size, so the texel grid holds still on the way there. */
+const WIDE = 2;
 /** Height (m) of the tallest caster other than the kit's pieces. */
 const OTHER_CASTER_HEIGHT = 12;
 /**
@@ -53,6 +55,17 @@ export function prepareShadow(
 /** Asks for the map to be drawn at the next render that lights with this light. */
 export function queueShadow(light: DirectionalLight | SpotLight): void {
   light.shadow.needsUpdate = light.castShadow;
+}
+
+/** `rig`, moved and widened to take in `other` too, unless the box reaches it already or it is too far off. */
+export function includeInFocus(rig: ShadowFocus, other: ShadowFocus): ShadowFocus {
+  const [dx, dy] = [other.x - rig.x, other.y - rig.y];
+  const distance = Math.hypot(dx, dy);
+  const needed = (rig.radius + distance + other.radius) / 2;
+  const radius = WIDE * rig.radius;
+  if (distance + other.radius <= REACH * rig.radius || needed > radius) return rig;
+  const shift = (needed - rig.radius) / distance;
+  return { x: rig.x + dx * shift, y: rig.y + dy * shift, radius };
 }
 
 /**
