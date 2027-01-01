@@ -73,7 +73,7 @@ function drive(
     const due = swap.next === todo[0] && (!swap.carried || pickUp || inBay);
     if (pickUp && swap.carried) forward = true;
     let control: ControlVector;
-    if (due && swap.next !== null && s.speed === 0) {
+    if (due && s.speed === 0) {
       control = ctl({ brake: true, task: swap.next });
       todo.shift();
     } else if (due) control = ctl({ brake: true });
