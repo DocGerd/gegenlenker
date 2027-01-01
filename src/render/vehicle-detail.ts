@@ -631,11 +631,12 @@ export function trailerDetail(p: TrailerDetailParams): {
   };
 }
 
-/** The bare carrier's stand-ins for its shell's rear lamp bar, side guards and the cross beams they hang from. */
+/** The bare carrier's stand-ins for its shell's lamp bars, side guards and the cross beams they hang from. */
 function carrierGuards(c: Sink, p: TrailerDetailParams, span: Range): void {
   const { lampBar, guardBars, guardY } = LAFETTE;
   const hw = p.halfWidth;
-  c.box([p.rearX, p.rearX + lampBar.depth], [-hw, hw], [p.underside, p.deck], HUE.chevronBlack);
+  for (const x of [p.rearX, p.frontX - lampBar.depth])
+    c.box([x, x + lampBar.depth], [-hw, hw], [p.underside, p.deck], HUE.chevronBlack);
   const [inner, outer] = [hw - guardY[0], hw - guardY[1]];
   const stay = inner - guardY[0];
   for (const x of [span[0], span[1] - GUARD_STAY]) {
