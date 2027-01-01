@@ -176,8 +176,9 @@ export function createSimulation(
   let control = NEUTRAL;
   let steer = 0;
   let speed = 0;
-  /** The way the controls asked to go as the body was raised off the stop, which no longer holds the rig: it waits for them to ask otherwise. */
+  /** The way the controls asked to go as the body was raised off the stop, which no longer holds the rig: it waits for them to ask otherwise, or for more lever than `raisedLever`. */
   let raisedSign = 0;
+  let raisedLever = 0;
   let blocked: BlockReason | null = null;
   let blockedSign = 0;
   let blockedContact: SimContact | null = null;
@@ -334,8 +335,12 @@ export function createSimulation(
     if (swap === null || swapRun === null) return;
     const after = takeSwapStep(swap.body, swapRun, task, jointsOf(q));
     if (after === swapRun) return;
+    // carrying, the raise only starts a set-down: nothing stood that held the rig
+    if (task === 'raise' && swapRun.standing !== null) {
+      raisedSign = Math.sign(targetSpeed(control));
+      raisedLever = control.lever;
+    }
     swapRun = after;
-    if (task === 'raise') raisedSign = Math.sign(targetSpeed(control));
     // a strike whose cause the step removed no longer holds the truck
     const strike = blocked === 'contact' ? blockedContact?.swapStrike : undefined;
     if (strike === 'notLowered' || (strike !== undefined && after.standing === null)) {
@@ -430,7 +435,8 @@ export function createSimulation(
       }
       steer = approach(steer, control.steer, params.steerRate * DT);
       const delta = steer * params.maxRoadWheelAngle;
-      if (Math.sign(targetSpeed(control)) !== raisedSign) raisedSign = 0;
+      if (Math.sign(targetSpeed(control)) !== raisedSign || control.lever > raisedLever)
+        raisedSign = 0;
       let held = raisedSign !== 0;
       if (!held && blocked !== null && Math.sign(targetSpeed(control)) === blockedSign) {
         // A step ramping up from standstill is small enough to creep into the margin the rejected

@@ -13,6 +13,7 @@ import { trailerById, truckById, trucks } from '../vehicles/registry';
 import { resolveCombination, resolveCoupling, resolveRig } from '../vehicles/resolve';
 import { swapParamsOf } from '../vehicles/swap-body';
 import { wrapAngle } from './angle';
+import { obbOverlap } from './collision';
 import { DOCK_SPEED } from './constants';
 import { bodyFootprints } from './geometry';
 import { predictCombination } from './predict';
@@ -381,6 +382,44 @@ describe('the order of work', () => {
     expect(run.step(ctl({ lever: 0.3 })).speed).toBeGreaterThan(0);
   });
 
+  it('keeps holding until the lever is raised above where it stood at the raise', () => {
+    const run = runOf(p, before(p), BODY);
+    run.take('lower');
+    run.drive(back(0.2), (at) => atStop(at) && at.speed === 0);
+    const on = ctl({ lever: 0.3 });
+    for (const task of PICK_UP.slice(1)) run.step({ ...on, task });
+    const after = (control: ControlVector): SimSnapshot => {
+      let s = run.step(control);
+      for (let i = 0; i < 60; i++) s = run.step(control);
+      return s;
+    };
+    for (const held of [{ lever: 0.2 }, { lever: 0.3 }, { steer: 1, lever: 0.3 }])
+      expect(after(ctl(held)).speed).toBe(0);
+    expect(after(ctl({ lever: 1 })).speed).toBeGreaterThan(0);
+  });
+
+  it('holds no rig that was blocked carrying the body as the set-down starts', () => {
+    const wall = { cx: 0, cy: 8, halfLength: 100, halfWidth: 5, heading: 0 };
+    const sim = createSimulation(
+      p,
+      { truck: { x: 0, y: 0, heading: 0 }, swap: { params: swap, body: null } },
+      (bodies) => {
+        const hit = bodies.find((b) => obbOverlap(b.obb, wall));
+        return hit === undefined
+          ? null
+          : { body: hit.body, obstacleId: 'wall', point: { x: hit.obb.cx, y: 3 } };
+      },
+    );
+    const on = ctl({ steer: 0.4, lever: 0.3 });
+    let s = sim.step(on);
+    for (let i = 0; i < CAP && s.blocked === null; i++) s = sim.step(on);
+    expect(s).toMatchObject({ blocked: 'contact', speed: 0 });
+    expect(swapOf(sim.step({ ...on, task: 'raise' })).next).toBe('legsDown');
+    for (let i = 0; i < 300; i++) s = sim.step({ ...on, steer: -1 });
+    expect(s.blocked).toBeNull();
+    expect(s.speed).toBeGreaterThan(0);
+  });
+
   it('offers ride height to a lowered trailer that leaves without the body', () => {
     const run = runOf(p, before(p), BODY);
     run.take('lower');
@@ -706,6 +745,19 @@ describe('replay', () => {
       run.drive(() => ({ lever: 0.6 }), pulled(run.sim.snapshot(), 3));
     });
     expect(tasks).toEqual(PICK_UP);
+  });
+
+  it('repeats a rig held after the raise and freed by the lever', () => {
+    const { live } = expectSameReplay(before(p), (run) => {
+      run.take('lower');
+      run.drive(back(0.2), (s) => atStop(s) && s.speed === 0);
+      const on = ctl({ lever: 0.3 });
+      for (const task of PICK_UP.slice(1)) run.step({ ...on, task });
+      for (let i = 0; i < 60; i++) run.step(on);
+      for (let i = 0; i < 60; i++) run.step({ ...on, lever: 1 });
+    });
+    expect(live.at(-61)?.speed).toBe(0);
+    expect(live.at(-1)?.speed).toBeGreaterThan(0);
   });
 
   it('repeats strikes, held blocks, faults and a set-down, steered with -0', () => {
