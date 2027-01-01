@@ -30,6 +30,7 @@ One term per concept in `src/i18n/en.ts` (US spelling) and `src/i18n/de.ts`. Kee
 | Step: air suspension changes the frame height    | lower / raise chassis                                                       | Fahrgestell absenken / anheben                                    |
 | Chassis height for driving                       | ride height                                                                 | Fahrstellung                                                      |
 | Channel under the body for the centring guide    | guide tunnel                                                                | Führungstunnel                                                    |
+| Front stop the trailer backs against             | stop                                                                        | Anschlag                                                          |
 | Drawbar-to-trailer angle                         | turntable angle                                                             | Drehschemelwinkel                                                 |
 | Angle reached its limit                          | limit stop                                                                  | Anschlag (am Anschlag)                                            |
 | Steer the other way to ease an angle             | countersteer                                                                | gegenlenken                                                       |
