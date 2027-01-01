@@ -46,7 +46,7 @@ export async function compileShader(
   mesh: Mesh,
 ): Promise<Compiled> {
   const { fragmentShader, vertexShader } = await gpu.debug.getShaderAsync(scene, camera, mesh);
-  return { vertex: vertexShader ?? null, fragment: fragmentShader ?? null };
+  return { vertex: vertexShader, fragment: fragmentShader };
 }
 
 export interface ShaderSpec {

@@ -222,7 +222,7 @@ export function createSceneRenderer(backend?: BackendRequest): SceneRenderer {
   };
   renderer.onLost(unmark);
   let quality = QUALITY_FLAGS[DEFAULT_GRAPHICS];
-  let lighting: LightingMode = DEFAULT_LIGHTING;
+  let lighting = DEFAULT_LIGHTING;
   const { warmUp: warmTarget, attached: attachedTarget, ...sceneRenderer } = renderer;
   warm.target = warmTarget;
   staleFrame = attachedTarget;

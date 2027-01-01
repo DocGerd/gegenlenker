@@ -16,7 +16,6 @@ import {
   type LegendBox,
   type Rect,
   type TopDownLayout,
-  type TopDownSplit,
   type ViewMode,
   type ViewRects,
 } from '../contracts/render';
@@ -733,7 +732,7 @@ function evaluate(v: Variant, w: number, h: number): void {
   }
 
   /* the split */
-  const split: TopDownSplit = topDownSplit(w, h, {
+  const split = topDownSplit(w, h, {
     layout: v.layout,
     legend: legend?.box ?? null,
     insets,

@@ -128,4 +128,4 @@ export function withRetry(
   };
 }
 
-export const httpFetcher: Fetcher = withRetry(once);
+export const httpFetcher = withRetry(once);

@@ -1,9 +1,4 @@
-import type {
-  RigidTrailerSpec,
-  RigidVehicleParams,
-  TruckSpec,
-  VehicleParams,
-} from '../contracts/vehicle';
+import type { RigidTrailerSpec, RigidVehicleParams, TruckSpec } from '../contracts/vehicle';
 import { hasTurntable } from '../contracts/vehicle';
 import { kroneAzw18 } from './krone-azw-18';
 import { resolveCombination } from './resolve';
@@ -46,7 +41,7 @@ export function rigidSpec(kind: RigidKind): RigidTrailerSpec {
 }
 
 export function rigidParams(truck: TruckSpec, kind: RigidKind): RigidVehicleParams {
-  const p: VehicleParams = resolveCombination(truck, rigidSpec(kind));
+  const p = resolveCombination(truck, rigidSpec(kind));
   if (hasTurntable(p)) throw new Error('a rigid spec resolves rigid');
   return p;
 }

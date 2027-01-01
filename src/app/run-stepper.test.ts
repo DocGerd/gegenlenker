@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveRun } from '../content/run';
 import type { ControlSource } from '../contracts/control';
-import type { InputLog } from '../contracts/exercise';
 import type { ControlVector, SimSnapshot } from '../contracts/sim';
 import { runStartStep } from '../scoring/replay-events';
 import type { RunTracker } from '../scoring/score';
@@ -84,10 +83,7 @@ describe('run clock', () => {
       scripted((step) => (step < 12 ? IDLE : { ...DRIVE, steer: step < 30 ? 0.3 : -0.2 })),
       false,
     );
-    const log: InputLog = recorder.finish(
-      { ...ids, lighting: 'day', mirrorsOnly: false },
-      last.step,
-    );
+    const log = recorder.finish({ ...ids, lighting: 'day', mirrorsOnly: false }, last.step);
     const replayed = replaySnapshots(log, createSimulation(params, start, contacts));
     expect(replayed.at(-1)).toEqual(last);
   });

@@ -119,7 +119,7 @@ type EventState = {
 function createEventRing() {
   const order = new Float64Array(EVENT_CAP);
   const kind = new Uint8Array(EVENT_CAP);
-  const tag: string[] = new Array<string>(EVENT_CAP).fill('');
+  const tag = new Array<string>(EVENT_CAP).fill('');
   const time = new Float64Array(EVENT_CAP);
   const sampleAt = new Float64Array(EVENT_CAP);
   const level = new Uint8Array(EVENT_CAP);

@@ -13,7 +13,7 @@ import {
   type Texture,
 } from 'three';
 import { MeshLambertNodeMaterial } from 'three/webgpu';
-import { DEFAULT_LIGHTING, type LightingMode, type ScenePalette } from '../contracts/render';
+import { DEFAULT_LIGHTING, type ScenePalette } from '../contracts/render';
 import type { ControlVector, SwapParams } from '../contracts/sim';
 import type { RigidTrailerSpec, TrailerSpec, TruckSpec } from '../contracts/vehicle';
 import { truckAnchors } from '../vehicles/anchors';
@@ -222,7 +222,7 @@ export function resources(palette: ScenePalette, env?: VehicleEnvironment) {
   let pbrRoot: Object3D | null = null;
   const pbrToken = {};
   let pbrWanted = false;
-  let pbrMode: LightingMode = DEFAULT_LIGHTING;
+  let pbrMode = DEFAULT_LIGHTING;
   let pbrWeathered = false;
   let pbrOn = false;
   let shadowMaterial: MeshBasicMaterial | null = null;

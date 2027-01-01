@@ -342,7 +342,7 @@ export function createThreeSceneRenderer(
   topDownCamera.rotation.x = -Math.PI / 2;
   topDownCamera.position.y = SKY_HEIGHT;
   let quality = QUALITY_FLAGS[DEFAULT_GRAPHICS];
-  let lighting: LightingMode = DEFAULT_LIGHTING;
+  let lighting = DEFAULT_LIGHTING;
   let sightFlags: SightFlags = { top: false, ground: false };
   const mirrors = MIRRORS.map((spec) => ({
     mirror: createMirror(spec, quality.mirrorMsaa),
