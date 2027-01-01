@@ -1,4 +1,10 @@
-import type { HitchStep, HitchTask, SimSnapshot, SwapTask } from '../contracts/sim';
+import {
+  SWAP_TASKS,
+  type HitchStep,
+  type HitchTask,
+  type SimSnapshot,
+  type SwapTask,
+} from '../contracts/sim';
 import { t } from '../i18n/i18n';
 import type { MessageKey } from '../i18n/en';
 
@@ -58,6 +64,14 @@ const STEP_LABEL: Readonly<Record<HitchStep | SwapTask, MessageKey>> = {
   legsDown: 'stepLegsDown',
 };
 
+/**
+ * The steps' names beside a swap-body run's button. All share one cell, so the card keeps its size whichever
+ * shows; hidden from assistive technology, which reads the same name from the button.
+ */
+export const SWAP_STEP_NAMES = `<span class="hud-step-names" aria-hidden="true">${SWAP_TASKS.map(
+  (task) => `<span data-step="${task}" data-i18n="${STEP_LABEL[task]}"></span>`,
+).join('')}</span>`;
+
 export type HitchButton = { update(s: SimSnapshot): void };
 
 /**
@@ -71,6 +85,7 @@ export function createHitchButton(
 ): HitchButton {
   const hitchEl = hud.querySelector<HTMLElement>('[data-hud="hitch"]');
   const uncouple = hud.querySelector<HTMLButtonElement>('[data-hud="uncouple"]');
+  const names = [...hud.querySelectorAll<HTMLElement>('[data-step]')];
   // a rigid drawbar's eye rides on the jockey wheel's crank
   const stepLabel: typeof STEP_LABEL = rigid
     ? { ...STEP_LABEL, height: 'stepHeightRigid' }
@@ -81,6 +96,7 @@ export function createHitchButton(
 
   let shownCoupled: boolean | null = null;
   let shownStep: HitchStep | SwapTask | null | undefined;
+  let shownName: HitchStep | SwapTask | null = null;
   return {
     update(s) {
       if (uncouple === null) return;
@@ -103,6 +119,11 @@ export function createHitchButton(
       // the sim takes a step from a standing truck only
       const offered = step !== null && s.speed === 0;
       if (uncouple.disabled === offered) uncouple.disabled = !offered;
+      const name = offered ? step : null;
+      if (name !== shownName) {
+        shownName = name;
+        for (const el of names) el.toggleAttribute('data-offered', el.dataset['step'] === name);
+      }
     },
   };
 }

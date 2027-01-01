@@ -471,7 +471,7 @@
   stroke-width: 1.5;
 }
 
-/* In the head, so a collapsed card still offers it and the card is no taller: the row keeps the title's height. */
+/* A coupling run's stands in the head, so a collapsed card still offers it and the card is no taller: the row keeps the title's height. */
 .hud-uncouple {
   pointer-events: auto;
   flex: none;
@@ -489,6 +489,35 @@
   color: var(--color-text-secondary);
   cursor: pointer;
   touch-action: manipulation;
+}
+
+/* A swap-body run's button and the name of the step it takes, in every state of the card. */
+.hud-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.hud-step .hud-uncouple {
+  margin: 0;
+}
+
+.hud-step-names {
+  display: grid;
+  align-items: center;
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-medium);
+  color: var(--color-text);
+}
+
+.hud-step-names > span {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.hud-step-names > [data-offered] {
+  visibility: visible;
 }
 
 .hud-uncouple[data-coupled] {
