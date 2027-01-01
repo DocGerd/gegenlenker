@@ -239,8 +239,8 @@ function edgePoints(width: number, height: number, side: 'left' | 'right') {
   return rows.flatMap((y) => columns.map((x) => [x, y] as const));
 }
 
-const yardShare = (pixels: (number[] | undefined)[], preset: Preset): number =>
-  pixels.filter(QUALITY_FLAGS[preset].sunShadow ? isShadedYard : isYard).length / pixels.length;
+const yardShare = (pixels: (number[] | undefined)[], yard = isYard): number =>
+  pixels.filter(yard).length / pixels.length;
 
 /**
  * Probe points of one mirror: sky above ground at its centre column, then the edge columns. The
@@ -313,6 +313,7 @@ for (const pair of MIRROR_PAIRS) {
           width: Math.max(...boxes.map((b) => b.x + b.width)) - left,
           height: Math.max(...boxes.map((b) => b.y + b.height)) - top,
         };
+        const yard = QUALITY_FLAGS[preset].sunShadow ? isShadedYard : isYard;
         const sample = async () => {
           const probes = boxes.map((box) => {
             const dx = Math.round(box.x - area.x);
@@ -347,8 +348,8 @@ for (const pair of MIRROR_PAIRS) {
                 centre.slice(0, -1).some(pair.sky) &&
                 !ground.some(pair.sky) &&
                 ground.some(isGround),
-              outerYard: yardShare(edges[outer], preset),
-              innerYard: yardShare(edges[inner], preset),
+              outerYard: yardShare(edges[outer], yard),
+              innerYard: yardShare(edges[inner], yard),
             };
           });
         };
