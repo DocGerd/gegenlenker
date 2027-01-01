@@ -24,9 +24,9 @@ describe('reflective material', () => {
     }
     expect(Object.hasOwn(LightingModel.prototype, 'indirect')).toBe(true);
     // a second occlusion of the diffuse light here would dim it twice
-    expect(String(PhysicalLightingModel.prototype.ambientOcclusion)).not.toContain(
-      'indirectDiffuse',
-    );
+    const occlude = String(Reflect.get(PhysicalLightingModel.prototype, 'ambientOcclusion'));
+    expect(occlude).toContain('indirectSpecular');
+    expect(occlude).not.toContain('indirectDiffuse');
     const context = new LightingContextNode(new LightsNode()).getContext() as unknown as Record<
       string,
       unknown
