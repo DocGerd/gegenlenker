@@ -376,7 +376,9 @@ export function startDrive(
     signalling,
     ...(controls === null ? {} : { pedalsBox: () => controls.pedalsBox() }),
     hitch: exercise?.parkedTrailer !== undefined,
-    ...(start.swap === undefined ? {} : { swap: 'exercise' as const }),
+    ...(start.swap === undefined
+      ? {}
+      : { swap: exercise === null ? ('yard' as const) : ('exercise' as const) }),
   });
   cleanups.push(() => hud.dispose());
 

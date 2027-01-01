@@ -514,11 +514,11 @@
 
 .hud-step-names > span {
   grid-area: 1 / 1;
-  visibility: hidden;
 }
 
-.hud-step-names > [data-offered] {
-  visibility: visible;
+/* Not `visible` on the offered one: that would show it through a hidden HUD. */
+.hud-step-names > :not([data-offered]) {
+  visibility: hidden;
 }
 
 .hud-uncouple[data-coupled] {
@@ -1116,6 +1116,11 @@
   bottom: calc(var(--hud-band) + var(--space-3));
   width: max-content;
   max-width: min(24rem, calc(100% - var(--hud-inset) - var(--hud-lever-clear)));
+}
+
+/* A free yard's swap-body card, which has no brief: at the lowest screen its longest step name reaches under the sight cone. */
+.hud[data-mirrors] .hud-goal:has(> .hud-goal-brief:empty) {
+  padding-block: var(--space-1);
 }
 
 /* The task row clips at the title's width rather than widening the folded card towards the key legend. */

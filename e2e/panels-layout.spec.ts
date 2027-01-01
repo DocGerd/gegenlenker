@@ -3,7 +3,15 @@ import { expect, test } from './fixtures';
 import { de } from '../src/i18n/de';
 import { en } from '../src/i18n/en';
 import { exerciseEntry, startEntry, startExercise, startYard, yardEntry } from './menu-flow';
-import { boxes, hudReady, locales, settled, startFrozenReverse } from './layout-helpers';
+import {
+  boxes,
+  hudReady,
+  locales,
+  overlaps,
+  settled,
+  startFreeYard,
+  startFrozenReverse,
+} from './layout-helpers';
 
 const starts = [
   { name: 'exercise', entry: exerciseEntry('straight-reverse') },
@@ -199,7 +207,8 @@ for (const { locale, messages } of locales) {
     try {
       const page = await context.newPage();
       await page.goto('./');
-      await startYard(page, messages, 'depot');
+      // without a swap body's card the view row stands beside the pause button, where it wraps
+      await startYard(page, messages, 'depot', { trailer: 'hueffermann-hpa-24-81-l' });
       await expect(page.locator('.ctl-wheel')).toBeVisible();
       await expect(page.locator('.hud-segment').last()).toBeVisible();
       await settled(page);
@@ -239,4 +248,47 @@ for (const { locale, messages } of locales) {
       await context.close();
     }
   });
+}
+
+// The default trailer carries a swap body, so a free yard has a card for its steps.
+for (const { locale, messages } of locales) {
+  for (const size of [
+    { width: 620, height: 774 },
+    { width: 800, height: 585 },
+    { width: 800, height: 820 },
+    { width: 1366, height: 768 },
+  ]) {
+    test(`the free yard's swap-body card stands clear at ${locale} ${size.width}x${size.height}`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({ locale, viewport: size });
+      try {
+        const page = await context.newPage();
+        await startFreeYard(page, messages);
+        const button = page.locator('.hud-goal [data-hud="uncouple"]');
+        await expect(button).toBeEnabled();
+        const name = page.locator('.hud-goal [data-step="lower"]');
+        await expect(name).toBeVisible();
+        const [card] = await boxes(page.locator('.hud-goal'));
+        if (card === undefined) throw new Error('no card');
+        for (const inside of [...(await boxes(button)), ...(await boxes(name))]) {
+          expect(inside.left, inside.name).toBeGreaterThanOrEqual(card.left);
+          expect(inside.right, inside.name).toBeLessThanOrEqual(card.right);
+          expect(inside.bottom, inside.name).toBeLessThanOrEqual(card.bottom);
+        }
+        const others = await boxes(
+          page.locator(
+            '.hud-action, .hud-toolbar .hud-toggle:visible, .hud-gauge:visible, .hud-mirror:not([hidden]), .hud-legend:visible, .ctl-wheel, .ctl-reset, .ctl-label, .ctl-gears, .ctl-lamp, .ctl-stop, .ctl-lever',
+          ),
+        );
+        for (const o of others)
+          expect(overlaps(card, o), `the card overlaps ${o.name}`).toBe(false);
+        expect(card.left).toBeGreaterThanOrEqual(0);
+        expect(card.top).toBeGreaterThanOrEqual(0);
+        expect(card.right).toBeLessThanOrEqual(size.width);
+      } finally {
+        await context.close();
+      }
+    });
+  }
 }

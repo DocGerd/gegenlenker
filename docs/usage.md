@@ -26,7 +26,7 @@ The menu's Controls screen, opened from the title or from Settings, lists the dr
 - Space: brake (zeroes the lever; hold to keep braking).
 - 1 / 2 / 3 / 4: gear P / R / N / D.
 - H / X: lights / hazard lights.
-- U: the coupling's or the swap body's next step (in their exercises, standing still).
+- U: the next step of the coupling (in its exercises) or of the swap body (in its exercises and the free yard), standing still.
 - Esc: pause, and close the pause sheet again. The sheet offers Continue and Restart; in an exercise also "Finish" and "Leave without scoring", in the free yard "Menu"; always Settings, which Esc or back leaves for the actions again. The Pause button in the drive opens it too.
 
 Keys typed into a form field or the pause sheet do not drive, and combinations with Ctrl, Alt or Meta are ignored.
@@ -77,7 +77,7 @@ Stop inside the marked bay within tolerance to reach the target; a vehicle still
 
 "Pick up a swap body" and "Set down a swap body" are driven with the Krone swap-body trailer, whatever trailer is chosen, and have no Einweiser variant. U or the button under the exercise card's title takes the next step at a standstill; its name stands beside the button. To pick the body up, lower the chassis, reverse under the body from its front end, straight and centered, until the stop, then raise the chassis, close the locks, fold the legs up, set ride height and pull into the marked bay. Too high, off-center, against a support leg or too fast at the stop, the trailer meets the body or its legs: a contact with its own message. To set it down, drive forward into the bay and stop straight, raise the chassis, fold the legs down, open the locks and lower it; then pull out straight until the trailer is clear and set ride height. Driving off (more than 1.5 m) with a step skipped counts it as a fault and ends the run. Position and angle are those of the swap body, which stays in the bay after the set-down.
 
-"Free yard" lists the Depot and the Logistics yard, which open the same setup and drive without a target or score. "Replay last run" replays the last drive you finished.
+"Free yard" lists the Depot and the Logistics yard, which open the same setup and drive without a target or score. With the Krone swap-body trailer the driver starts there with it empty and finds a swap body standing on its legs, to pick up, set down and pick up again as in the two swap-body exercises. "Replay last run" replays the last drive you finished.
 
 "Continue" tops the title once you have started a drive. It starts at once, with the stored truck, trailer, time of day and driving view, all named on the button. It picks the exercise you last drove while it is open, else the next exercise not done after it (wrapping), else the last one again; a free yard continues as that yard. The exercise and yard lists open on the same entry.
 
