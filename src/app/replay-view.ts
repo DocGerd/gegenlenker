@@ -151,7 +151,7 @@ export function startReplay(root: HTMLElement, log: InputLog, onExit: () => void
   setNightDrive(log.lighting === 'night');
   cleanups.push(() => setNightDrive(false));
   const { renderer } = view;
-  renderer.setScene(layout, truck, trailer);
+  renderer.setScene(layout, truck, trailer, start.swap?.params);
 
   let playing = true;
   let speed = DEFAULT_SPEED;

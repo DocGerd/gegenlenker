@@ -1,6 +1,7 @@
 import type {
   BodyFootprint,
   ContactQuery,
+  HitchStep,
   Obb,
   Pose2,
   SimContact,
@@ -25,7 +26,7 @@ import { contactPoint, obbOverlap } from './collision';
 import { bodyFootprints } from './geometry';
 import type { Joints } from './kinematics';
 
-/** From the front end of the body it set down (m), where the trailer's rear stands clear of it. Estimate. */
+/** From the front end of the body it set down (m), where the trailer's rear stands clear of it: the sim's last step and the score wait for it. Estimate. */
 export const CLEAR_DISTANCE = 1;
 /** Lowered this far (m) from the body without having set it down, the trailer has left it: further than lining up for another try goes. Estimate. */
 export const LEAVE_DISTANCE = 20;
@@ -207,12 +208,27 @@ function nextSwapStep(
   }
   if (run.height !== 'high') return 'raise';
   if (run.settingDown) {
-    if (!run.legsDown) return 'legsDown';
+    // raised too early, before the bay: levelled again, it may drive on
+    if (!run.legsDown) return run.pulled === 0 ? 'legsDown' : 'level';
     return run.locked ? 'unlock' : 'lower';
   }
   if (!run.locked) return 'lock';
   return run.legsDown ? 'legsUp' : 'level';
 }
+
+/** The body is carried with every step of the pick-up done: what the trailer sets off with. */
+export const pickedUp = (s: SwapState | undefined): boolean =>
+  s !== undefined && s.carried && s.locked && !s.legsDown && s.height === 'ride';
+
+/**
+ * The step the trainee is offered, and U takes: the one the coupling or the body waits for. In a run that ends
+ * with the body carried (`pickUpOnly`) none follows the pick-up, where `next` already starts a set-down.
+ */
+export const offeredStep = (
+  { hitch, swap }: Pick<SimSnapshot, 'hitch' | 'swap'>,
+  pickUpOnly = false,
+): HitchStep | SwapTask | null =>
+  pickUpOnly && pickedUp(swap) ? null : (swap?.next ?? hitch?.next ?? null);
 
 /** `run` with `task` done where the order of work waits for it. Picked up, the body sits on the trailer as that stands. */
 export function takeSwapStep(swap: SwapParams, run: SwapRun, task: SwapTask, j: Joints): SwapRun {

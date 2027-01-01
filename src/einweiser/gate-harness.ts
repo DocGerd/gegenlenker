@@ -2213,8 +2213,11 @@ const PAIR_TUNING: Readonly<Record<string, Tune>> = {
   'reverse-bay:steering:man-le-18-280:krone-azw-18': { lane: 38, radius: 11 },
 };
 
-/** Exercises that start without a parked trailer: the gate drives them solo and, like the coupling ones, with each trailer. */
-const SOLO_EXERCISES = EXERCISE_IDS.filter((id) => exerciseById(id).parkedTrailer === undefined);
+/** Exercises that start without a parked trailer: the gate drives them solo and, like the coupling ones, with each trailer. The Einweiser guides none with a swap body. */
+const SOLO_EXERCISES = EXERCISE_IDS.filter((id) => {
+  const { parkedTrailer, swapBody } = exerciseById(id);
+  return parkedTrailer === undefined && swapBody === undefined;
+});
 const PAIR_EXERCISES = EXERCISE_IDS.filter(
   (id) => SOLO_EXERCISES.includes(id) || COUPLINGS[id] !== undefined,
 );

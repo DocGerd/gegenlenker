@@ -26,7 +26,7 @@ The menu's Controls screen, opened from the title or from Settings, lists the dr
 - Space: brake (zeroes the lever; hold to keep braking).
 - 1 / 2 / 3 / 4: gear P / R / N / D.
 - H / X: lights / hazard lights.
-- U: the coupling's next step (in the coupling exercises, standing still).
+- U: the next step of the coupling (in its exercises) or of the swap body (in its exercises and the free yard), standing still.
 - Esc: pause, and close the pause sheet again. The sheet offers Continue and Restart; in an exercise also "Finish" and "Leave without scoring", in the free yard "Menu"; always Settings, which Esc or back leaves for the actions again. The Pause button in the drive opens it too.
 
 Keys typed into a form field or the pause sheet do not drive, and combinations with Ctrl, Alt or Meta are ignored.
@@ -64,6 +64,8 @@ The menu opens on a title screen with Exercises, Free yard, Settings, Controls, 
 - Couple, drawbar off-center
 - Couple, trailer at an angle
 - Couple step by step
+- Pick up a swap body
+- Set down a swap body
 - Dock at a ramp
 - Slalom forward and back
 
@@ -73,7 +75,9 @@ Stop inside the marked bay within tolerance to reach the target; a vehicle still
 
 "Couple and uncouple" starts the truck solo in front of a parked trailer, with the drawbar in line. Reverse onto the drawbar eye: an eye that enters the coupling's funnel within its catch (`coupling` in [vehicle data](vehicle-data.md)) is guided onto the pin, swinging the drawbar, and the coupling closes by itself and stops the truck; an eye that misses the mouth, beside it or at too sharp an angle, is a contact, and one too high or too low for the mouth, or a closed coupling, stops the truck with its own message. Standing coupled, U or the coupling button beside the exercise card's title (it acts only at a standstill, and names its step) checks the indicator pin, then connects the lines (air, electrics and EBS, and releases the trailer's parking brake); towing off without either (pulling more than 1.5 m forward; a shorter pull tests the coupling) counts it as a fault in the result. Pull the trailer forward into the marked bay, stop, uncouple with U or the button (lines off, then the coupling opened), and drive away from the trailer; uncoupled at an angle, the truck may stand over the drawbar and drive off it. The run ends at the next stop with the trailer within tolerance. The button is highlighted while the truck is coupled, and the result adds the coupling speed against its limit and the skipped steps. "Couple, drawbar off-center" parks the trailer square with its drawbar swung to one side, and "Couple, trailer at an angle" parks the whole trailer at an angle; the truck starts square to the lane, so it has to line the jaw up with the eye and the drawbar's heading (within the catch angle) before it backs onto it. "Couple step by step" is the in-line coupling with every step: it starts with the coupling closed and the drawbar eye 150 mm below the jaw, so open the coupling and set the eye height (the drawbar's height adjuster reaches 300 mm up or down) before backing on, and a skipped check or connect ends the run as soon as the truck tows off. All four always take a trailer, even with "No trailer" chosen. Only the first has an Einweiser variant, "Guide onto the drawbar eye": he guides the truck back onto the eye, the last stretch with Closing distance (Herkommen's creep couples too hard), then the coupled trailer into the bay; there is no uncoupling, and his run ends on a stop there after a recognized Halt with the trailer coupled. His sight cue says "Coupled" as the jaw closes.
 
-"Free yard" lists the Depot and the Logistics yard, which open the same setup and drive without a target or score. "Replay last run" replays the last drive you finished.
+"Pick up a swap body" and "Set down a swap body" are driven with the Krone swap-body trailer, whatever trailer is chosen, and have no Einweiser variant. U or the button beside the exercise card's title (below it where both do not fit, or where the brief folds away) takes the next step at a standstill; its name stands beside the button. While the body stands near, the Follow view zooms out to show it as well, as far as the panels leave room. To pick the body up, lower the chassis, reverse under the body from its front end, straight and centered, until the stop, then raise the chassis, close the locks, fold the legs up, set ride height and pull into the marked bay. Too high, off-center, against a support leg or too fast at the stop, the trailer meets the body or its legs: a contact with its own message. To set it down, drive forward into the bay and stop straight, raise the chassis, fold the legs down, open the locks and lower it (raised too early, drive on a little and set ride height again); then pull out straight until the trailer is clear and set ride height. Driving off (more than 1.5 m) with a step skipped counts it as a fault and ends the run. Position and angle are those of the swap body, which stays in the bay after the set-down.
+
+"Free yard" lists the Depot and the Logistics yard, which open the same setup and drive without a target or score. With the Krone swap-body trailer the driver starts there with it empty and finds a swap body standing on its legs, to pick up, set down and pick up again as in the two swap-body exercises. "Replay last run" replays the last drive you finished.
 
 "Continue" tops the title once you have started a drive. It starts at once, with the stored truck, trailer, time of day and driving view, all named on the button. It picks the exercise you last drove while it is open, else the next exercise not done after it (wrapping), else the last one again; a free yard continues as that yard. The exercise and yard lists open on the same entry.
 
@@ -81,7 +85,7 @@ Stop inside the marked bay within tolerance to reach the target; a vehicle still
 
 On the setup screen of an exercise or yard:
 
-- Truck, Trailer: the vehicle pair. "No trailer" drives the truck solo in every exercise but "Couple and uncouple", and in every yard: the target takes the truck's rear end, the ghost shows the truck, and neither the angle display nor limit stops are shown. An exercise is done solo and with a trailer separately; the lists and Continue follow the current choice. The choice holds for both roles: solo, the Einweiser guides the truck alone and its rear end is the rear his signs refer to. Some dimensions are estimates, see [vehicle data](vehicle-data.md).
+- Truck, Trailer: the vehicle pair. "No trailer" drives the truck solo in every exercise but the coupling and swap-body ones, and in every yard: the target takes the truck's rear end, the ghost shows the truck, and neither the angle display nor limit stops are shown. An exercise is done solo and with a trailer separately; the lists and Continue follow the current choice. The choice holds for both roles: solo, the Einweiser guides the truck alone and its rear end is the rear his signs refer to. Some dimensions are estimates, see [vehicle data](vehicle-data.md).
 - Time of day: Day or Night. Night turns the lights on at the start.
 - Driving view: "With top view" or "Mirrors only".
 - Signals (Einweiser only): "Tail direction" gives Links/Rechts fahren, where the tail should go; "Steering" gives the wheel instead, a little or to full lock toward his own side (Q / E, 7 / 8), or straight (X).

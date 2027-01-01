@@ -210,8 +210,9 @@ describe('hall props', () => {
 });
 
 describe('kit props', () => {
-  it('stand in until the kit draws them: one flagged piece set per prop, nothing else flagged', () => {
-    for (const { resolved } of cases) {
+  it.each(cases)(
+    'stand in until the kit draws them in $name: one flagged piece set per prop, nothing else flagged',
+    ({ resolved }) => {
       const kitProps = resolved.props.filter((p) => p.asset === 'kit');
       expect(kitProps.length).toBeGreaterThan(0);
       const flagged = yardProps(resolved).filter((p) => p.kitStandIn === true);
@@ -221,8 +222,8 @@ describe('kit props', () => {
       });
       expect(flagged.length).toBeGreaterThanOrEqual(kitProps.length);
       expect(bare.some((p) => p.kitStandIn === true)).toBe(false);
-    }
-  });
+    },
+  );
 });
 
 describe('lamp fixtures', () => {

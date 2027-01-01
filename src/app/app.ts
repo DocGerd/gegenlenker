@@ -185,7 +185,7 @@ export function startApp(root: HTMLElement): void {
     context: ResultContext,
     log: InputLog,
   ): void => {
-    // as its setup would start it: an exercise that couples takes a trailer even solo
+    // as its setup would start it: an exercise that couples or has a swap body takes a trailer even solo
     const following = r.reached && entry.kind === 'exercise' ? nextExercise(entry) : null;
     const close = showResult(screen, r, context, {
       next:

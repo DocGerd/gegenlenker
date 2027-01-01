@@ -15,8 +15,10 @@ import { dataFingerprint, type RunData } from '../sim/fingerprint';
 import type { RunIds } from '../sim/replay';
 import { trailerById, truckById } from '../vehicles/registry';
 import { resolveCoupling, resolveRig } from '../vehicles/resolve';
+import { swapParamsOf } from '../vehicles/swap-body';
 import { exerciseById, layouts } from './registry';
 import { resolveLayout } from './resolve-layout';
+import { yardSwap } from './yard-swap';
 
 export type ResolvedRun = {
   readonly truck: TruckSpec;
@@ -44,6 +46,17 @@ export function startBend(trailer: TrailerSpec, bend: StartArticulation): StartA
 
 export const parkedAs = (trailer: TrailerSpec, parked: ParkedTrailer): ParkedTrailer =>
   trailer.joint === 'rigid' ? { ...parked, turntable: 0 } : parked;
+
+/** The swap body an exercise starts with, standing or carried. */
+function swapStart(
+  { swapBody }: ExerciseDefinition,
+  trailer: TrailerSpec | null,
+): StartState['swap'] {
+  if (swapBody === undefined) return undefined;
+  const params = trailer === null ? null : swapParamsOf(trailer.id);
+  if (params === null) throw new Error('a swap-body run has a trailer that carries one');
+  return { params, body: swapBody.task === 'pickUp' ? swapBody.body : null };
+}
 
 /** The single place that turns a run's ids into what drive, replay and storage simulate and hash. */
 export function resolveRun(ids: RunIds): ResolvedRun {
@@ -78,6 +91,11 @@ export function resolveRun(ids: RunIds): ResolvedRun {
             },
     };
   }
+  const swap =
+    exercise === null
+      ? yardSwap(layouts[ids.layoutId], trailer, ids.role)
+      : swapStart(exercise, trailer);
+  if (swap !== undefined) start = { ...start, swap };
   // Driver runs hash exactly the driver thresholds, so their stored runs keep their fingerprints.
   let scoring: RunData['scoring'] =
     ids.role === 'einweiser'
@@ -99,6 +117,7 @@ export function resolveRun(ids: RunIds): ResolvedRun {
       exercise,
       scoring,
       ...(jaw === undefined ? {} : { jaw }),
+      ...(swap === undefined ? {} : { swap }),
     }),
   };
 }

@@ -12,6 +12,8 @@ export const EXERCISE_IDS = [
   'coupling-offcentre',
   'coupling-angled',
   'coupling-procedure',
+  'swap-pickup',
+  'swap-setdown',
   'dock-ramp',
   'slalom',
 ] as const;

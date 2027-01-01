@@ -158,6 +158,23 @@ for (const run of RUNS) {
     },
   );
 
+  // High only, for its detail: the body on its legs and the bare trailer are two draws where the loaded trailer is one
+  if (preset === 'high') {
+    test(
+      `a standing swap body stays within the draw-call budget at ${label} in the chase view`,
+      slowAt(preset),
+      async ({ context }) => {
+        test.setTimeout(timeoutWithSettles(preset, 1));
+        const page = await context.newPage();
+        await startAtFullSize(page, run, exerciseEntry('swap-pickup'));
+        await page.keyboard.press('o');
+        await expect(page.locator('[data-view="chase"]')).toHaveAttribute('aria-pressed', 'true');
+        const calls = await drawnCalls(page, run, 'standing swap body');
+        expect(calls, `draw calls over ${DRAW_CALL_BUDGET}`).toBeLessThanOrEqual(DRAW_CALL_BUDGET);
+      },
+    );
+  }
+
   // High only: the free camera sees the most from the greatest height, and the lower presets draw less of it
   if (preset === 'high') {
     test(

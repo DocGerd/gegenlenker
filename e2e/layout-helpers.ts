@@ -10,7 +10,7 @@ import { computeViewports, NO_INSETS, type Insets } from '../src/render/viewport
 import { de } from '../src/i18n/de';
 import { en } from '../src/i18n/en';
 import { type ExerciseId } from '../src/contracts/exercise';
-import { startExercise, startYard, type Messages } from './menu-flow';
+import { startExercise, startYard, type Messages, type RunOptions } from './menu-flow';
 import { FRAME_MS, SETTINGS_KEY } from './pinned-shoot';
 
 export type Size = { width: number; height: number };
@@ -341,11 +341,15 @@ export const settled = (page: Page) =>
           }),
       );
 
-export async function startFreeYard(page: Page, messages: Messages): Promise<void> {
+export async function startFreeYard(
+  page: Page,
+  messages: Messages,
+  options?: Partial<RunOptions>,
+): Promise<void> {
   await freezeClock(page);
   await page.goto('./');
-  await startYard(page, messages, 'depot');
-  // No exercise, so no counters or brief: the toolbar and the controls are what stands.
+  await startYard(page, messages, 'depot', options);
+  // No exercise, so no counters or brief: the toolbar, the controls and a swap body's card stand.
   await expect(page.locator('.hud-gauge')).toHaveCount(2);
   await expect(page.locator('.hud-toolbar .hud-toggle').first()).toBeVisible();
   await expect(page.locator('.ctl-stop')).toBeVisible();

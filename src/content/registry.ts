@@ -10,6 +10,8 @@ import { reverseBay } from './exercises/reverse-bay';
 import { reverseCorner } from './exercises/reverse-corner';
 import { slalom } from './exercises/slalom';
 import { straightReverse } from './exercises/straight-reverse';
+import { swapPickup } from './exercises/swap-pickup';
+import { swapSetdown } from './exercises/swap-setdown';
 import { depot } from './layouts/depot';
 import { logistics } from './layouts/logistics';
 
@@ -23,6 +25,8 @@ const byId: Readonly<Record<ExerciseId, ExerciseDefinition>> = {
   'coupling-offcentre': couplingOffcentre,
   'coupling-angled': couplingAngled,
   'coupling-procedure': couplingProcedure,
+  'swap-pickup': swapPickup,
+  'swap-setdown': swapSetdown,
   'dock-ramp': dockRamp,
   slalom,
 };

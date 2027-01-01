@@ -5,6 +5,7 @@ import {
   type SimSnapshot,
   type SwapTask,
 } from '../contracts/sim';
+import { offeredStep } from '../sim/swap';
 import { t } from '../i18n/i18n';
 import type { MessageKey } from '../i18n/en';
 
@@ -81,7 +82,11 @@ export type HitchButton = { update(s: SimSnapshot): void };
 export function createHitchButton(
   hud: HTMLElement,
   rigid: boolean,
-  { emit, signal }: { emit: (a: HitchAction) => void; signal: AbortSignal },
+  {
+    emit,
+    signal,
+    pickUpOnly = false,
+  }: { emit: (a: HitchAction) => void; signal: AbortSignal; pickUpOnly?: boolean },
 ): HitchButton {
   const hitchEl = hud.querySelector<HTMLElement>('[data-hud="hitch"]');
   const uncouple = hud.querySelector<HTMLButtonElement>('[data-hud="uncouple"]');
@@ -106,7 +111,7 @@ export function createHitchButton(
         hitchEl.textContent = t(coupled ? 'coupled' : 'notCoupled');
         uncouple.toggleAttribute('data-coupled', coupled);
       }
-      const step = s.swap?.next ?? s.hitch?.next ?? null;
+      const step = offeredStep(s, pickUpOnly);
       if (step !== shownStep) {
         shownStep = step;
         const swaps = s.swap !== undefined;

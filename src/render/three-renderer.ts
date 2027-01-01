@@ -44,7 +44,7 @@ import { createCockpitCamera, placeCockpitCamera } from './cockpit-camera';
 import { createEinweiserArms, placeViewModelCamera, type EinweiserArms } from './einweiser-arms';
 import { createEinweiserCamera, placeEinweiserCamera } from './einweiser-camera';
 import { createSightCones, type SightCones } from './sight-cones';
-import { followFraming, leadTarget, yardFraming } from './follow-framing';
+import { followFraming, leadTarget, yardFraming, type Circle } from './follow-framing';
 import { createFrameTimer } from './governor';
 import { createFrame, type Frame } from './frame-target';
 import { describeAdapter } from './gpu-backend';
@@ -226,6 +226,15 @@ function standingBody(
     liftOnly: true,
   };
 }
+
+const bodyCircle = (body: ChaseCollider | null): Circle | null =>
+  body === null
+    ? null
+    : {
+        x: body.obb.cx,
+        y: body.obb.cy,
+        radius: Math.hypot(body.obb.halfLength, body.obb.halfWidth),
+      };
 
 const isDefault = (view: TopDownView): boolean =>
   view.zoom === DEFAULT_TOP_DOWN_VIEW.zoom &&
@@ -500,6 +509,7 @@ export function createThreeSceneRenderer(
         vehicle: vehicleCentre(frame.snapshot, b.anchors.frontX),
         lead,
         radius: b.radius,
+        body: bodyCircle(standingBody(b.swap, frame.snapshot.swap)),
         pane: rect,
         clear: frame.topDownClear ?? rect,
         baseHalf: FOLLOW_HALF_HEIGHT,
@@ -535,17 +545,8 @@ export function createThreeSceneRenderer(
     b.swapBody?.update(snapshot);
     shadowPasses = 0;
     const rig = { ...vehicleCentre(snapshot, b.anchors.frontX), radius: b.radius };
-    const body = standingBody(b.swap, snapshot.swap);
-    b.environment.update(
-      frame,
-      body === null
-        ? rig
-        : includeInFocus(rig, {
-            x: body.obb.cx,
-            y: body.obb.cy,
-            radius: Math.hypot(body.obb.halfLength, body.obb.halfWidth),
-          }),
-    );
+    const body = bodyCircle(standingBody(b.swap, snapshot.swap));
+    b.environment.update(frame, body === null ? rig : includeInFocus(rig, body));
     b.aids.update(frame);
     b.arms.update(views.cockpit === null ? undefined : frame.einweiser);
     b.sight.update(frame);
