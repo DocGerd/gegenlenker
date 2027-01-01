@@ -292,7 +292,7 @@ describe('the order of work', () => {
     expect(s.contacts).toBe(0);
   });
 
-  it('takes the body it just set down up again only from outside, still lowered', () => {
+  it('takes the body it just set down up again from outside, still lowered', () => {
     const run = runOf(p, before(p), null);
     run.take(...SET_DOWN);
     run.drive(
