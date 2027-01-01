@@ -1,7 +1,7 @@
 import type { EinweiserResult, SignallingMode, SignId } from './einweiser';
 import type { LayoutId, Marking, Obstacle } from './layout';
 import type { LightingMode } from './render';
-import type { CouplingFaults, InputChange, ParkedTrailer, Pose2, Vec2 } from './sim';
+import type { CouplingFaults, InputChange, ParkedTrailer, Pose2, SwapFaults, Vec2 } from './sim';
 import type { TrailerId, TruckId } from './vehicle';
 /** Curriculum order, easiest first; the menu lists them in this order (`content.test.ts` pins it). */
 export const EXERCISE_IDS = [
@@ -44,6 +44,9 @@ export type ExerciseDefinition = {
    * it, and a driver's run reaches the target only with no step skipped. Needs `parkedTrailer`.
    */
   readonly procedure?: { readonly eyeLow: number };
+  /** Picks up the swap body standing with its rear-end centre at `body`, or sets down the one carried. */
+  readonly swapBody?:
+    { readonly task: 'pickUp'; readonly body: Pose2 } | { readonly task: 'setDown' };
   readonly target: TargetZone;
   readonly tolerances: Tolerances;
   readonly waypoint: Vec2 | null;
@@ -84,6 +87,8 @@ export type RunResult = {
     readonly left: boolean;
     readonly faults: CouplingFaults;
   };
+  /** Present exactly for an exercise with a `swapBody`: whether its task was completed, and the steps skipped. */
+  readonly swap?: { readonly done: boolean; readonly faults: SwapFaults };
 };
 export type BestResults = Readonly<Record<string, RunResult>>;
 export const ROLES = ['driver', 'einweiser'] as const;

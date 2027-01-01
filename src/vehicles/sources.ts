@@ -8,6 +8,9 @@ export const SOURCES = {
     'https://hulpverleningsdiensten.nl/wp-content/uploads/2022/07/A-EMPL-THW-2022-06-23-THW-92-468-MzGW-EMPL-01.pdf',
   K: 'https://www.krone-trailer.com/fileadmin/media/downloads/DE/Wechselsysteme/Datenblaetter/Box_Carrier/AZW_18_eL3B9_DE.pdf',
   H: 'https://www.thw-hamburg-nord.de/kfz/90793.htm',
+  DPD: 'https://www.dpd.com/wp-content/uploads/sites/59/2023/07/Definition-Standard-Wechselbrucke_DE.pdf',
+  JOST: 'https://erny.ch/wp-content/uploads/2021/04/JOST_Containertechnik.pdf',
+  WIHAG: 'https://www.wihag.de/en/products/chassis-components/support-legs',
   R55: 'https://www.boe.es/doue/2006/181/L00053-00110.pdf',
   RF4040:
     'https://www.ringfeder-rf.com/globalassets/inriver/resources/ringfeder-coupling-4040-g150-a---info-drawing-14996314.pdf',

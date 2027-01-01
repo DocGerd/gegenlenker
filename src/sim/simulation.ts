@@ -1,15 +1,17 @@
-import type {
-  BlockReason,
-  BodyFootprint,
-  BodyId,
-  ContactQuery,
-  ControlVector,
-  HitchTask,
-  SimContact,
-  Simulation,
-  SimSnapshot,
-  StartState,
-  Vec2,
+import {
+  HITCH_TASKS,
+  type BlockReason,
+  type BodyFootprint,
+  type BodyId,
+  type ContactQuery,
+  type ControlVector,
+  type HitchTask,
+  type SimContact,
+  type Simulation,
+  type SimSnapshot,
+  type StartState,
+  type SwapTask,
+  type Vec2,
 } from '../contracts/sim';
 import { hasTrailer, hasTurntable, type RigParams, type VehicleParams } from '../contracts/vehicle';
 import { wrapAngle } from './angle';
@@ -49,6 +51,9 @@ function approach(current: number, target: number, maxDelta: number): number {
       : current + Math.sign(target - current) * maxDelta;
   return next === 0 ? 0 : next; // no −0 in snapshots
 }
+
+const isHitchTask = (task: HitchTask | SwapTask): task is HitchTask =>
+  (HITCH_TASKS as readonly string[]).includes(task);
 
 const isBraking = (control: ControlVector): boolean => control.brake || control.gear === 'P';
 
@@ -363,7 +368,7 @@ export function createSimulation(
         // a pivot stop belongs to the coupled rig
         if (blocked !== null && blocked !== 'contact') blocked = null;
       }
-      if (control.task !== undefined && speed === 0) act(control.task);
+      if (control.task !== undefined && isHitchTask(control.task) && speed === 0) act(control.task);
       steer = approach(steer, control.steer, params.steerRate * DT);
       const delta = steer * params.maxRoadWheelAngle;
       let held = false;

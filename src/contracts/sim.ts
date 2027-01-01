@@ -10,6 +10,48 @@ export type HitchStep = HitchTask | 'uncouple';
 export const COUPLING_FAULTS = ['unchecked', 'unconnected'] as const;
 export type CouplingFault = (typeof COUPLING_FAULTS)[number];
 export type CouplingFaults = Readonly<Record<CouplingFault, number>>;
+/** The steps of picking up and setting down a swap body. */
+export const SWAP_TASKS = [
+  'lower',
+  'raise',
+  'lock',
+  'unlock',
+  'legsUp',
+  'legsDown',
+  'level',
+] as const;
+export type SwapTask = (typeof SWAP_TASKS)[number];
+/** Pulled off with the locks open, the legs down or not at ride height. */
+export const SWAP_FAULTS = ['unlocked', 'legsDown', 'notLevel'] as const;
+export type SwapFault = (typeof SWAP_FAULTS)[number];
+export type SwapFaults = Readonly<Record<SwapFault, number>>;
+export type SwapStrike = 'notLowered' | 'offCentre' | 'leg' | 'hardStop';
+export type ChassisHeight = 'low' | 'ride' | 'high';
+/** A swap body and the trailer that carries it: metres, radians. */
+export type SwapParams = {
+  readonly length: number;
+  readonly width: number;
+  /** The unladen trailer, against the legs. */
+  readonly carrierWidth: number;
+  /** Clear between the left and right legs; the legs stand outside `width`. */
+  readonly legGap: number;
+  /** From either body end to the centres of its legs. */
+  readonly legInset: number;
+  /** The side of a leg's square section. */
+  readonly legSize: number;
+  /** The underside above the road, standing on the legs. */
+  readonly standHeight: number;
+  /** The trailer's frame above the road. */
+  readonly heights: Readonly<Record<ChassisHeight, number>>;
+  /** Either side of the body's axis, how far off the trailer's rear may enter. */
+  readonly capture: number;
+  /** The most the headings may differ as it enters. */
+  readonly captureAngle: number;
+  /** From the body's front end, the length over which `capture` narrows to `play`. */
+  readonly funnel: number;
+  /** Either side, the room the centring guide has in the guide tunnel. */
+  readonly play: number;
+};
 /** steer: target wheel position, −1 full right … 1 full left; lever: 0 … 1 of the speed cap. */
 export type ControlVector = {
   readonly steer: number;
@@ -18,8 +60,8 @@ export type ControlVector = {
   readonly gear: Gear;
   /** Takes the lines off and opens the coupling on this step: a stopped truck leaves the trailer it coupled to. Absent otherwise. */
   readonly uncouple?: true;
-  /** Does this walk-round step on this step, at a standstill. Absent otherwise. */
-  readonly task?: HitchTask;
+  /** Does this walk-round or swap-body step on this step, at a standstill. Absent otherwise. */
+  readonly task?: HitchTask | SwapTask;
 };
 export type BodyId = 'truck' | 'drawbar' | 'trailer';
 export type BlockReason = 'coupling' | 'turntable' | 'contact';
@@ -40,6 +82,8 @@ export type SimContact = {
   readonly point: Vec2;
   /** The eye struck the coupling. */
   readonly strike?: Strike;
+  /** The trailer or truck struck the swap body. */
+  readonly swapStrike?: SwapStrike;
   /** The bodies touch only soft obstacles (`Obstacle.soft`): every one of them, `obstacleId` first. */
   readonly soft?: readonly string[];
   /** `obstacleId` is a dock (`Obstacle.dock`) that `body` meets with its rear end, and the bodies touch nothing harder. */
@@ -92,6 +136,29 @@ export type StartState = {
     readonly jaw: JawCatch;
     readonly jawOpen?: boolean;
   };
+  /** The run has a swap body: standing with its rear-end centre at `body`, or carried where null. */
+  readonly swap?: { readonly params: SwapParams; readonly body: Pose2 | null };
+};
+/** Present exactly in a run that starts with `StartState.swap`. */
+export type SwapState = {
+  /** The body's rear-end centre and heading. */
+  readonly body: Pose2;
+  readonly carried: boolean;
+  /** The trailer is under the standing body. */
+  readonly under: boolean;
+  /** The trailer is against the front stop. */
+  readonly seated: boolean;
+  readonly height: ChassisHeight;
+  readonly locked: boolean;
+  readonly legsDown: boolean;
+  /** Metres from the body's front end to the trailer's rear; 0 while carried or under. */
+  readonly clear: number;
+  /** What was struck, while that blocks the truck. */
+  readonly strike: SwapStrike | null;
+  /** The step the sequence waits for; null while there is none. */
+  readonly next: SwapTask | null;
+  /** The skipped steps the run drove off with. */
+  readonly faults: SwapFaults;
 };
 /** Present exactly in a run that starts with a parked trailer. */
 export type HitchState = {
@@ -146,6 +213,7 @@ export type SimSnapshot = {
   readonly jackknifes: number;
   readonly directionChanges: number;
   readonly hitch?: HitchState;
+  readonly swap?: SwapState;
 };
 export type Simulation = {
   step(control: ControlVector): SimSnapshot;

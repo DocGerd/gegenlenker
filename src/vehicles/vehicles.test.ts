@@ -6,6 +6,7 @@ import { trailerById, trailers, truckById, trucks } from './registry';
 import { maxRoadWheelAngle, resolveCombination, resolveCoupling } from './resolve';
 import { RIGID_KINDS, rigidSpec } from './rigid-fixture';
 import { estimate } from './sources';
+import { swapBodies, swapParamsOf } from './swap-body';
 import { validatePair, validateTrailer, validateTruck } from './validate';
 
 const man = truckById('man-le-18-280');
@@ -27,7 +28,7 @@ function params(node: unknown): Param[] {
 
 describe('vehicle data', () => {
   it('gives every parameter a finite value and a source', () => {
-    for (const spec of [...trucks, ...trailers]) {
+    for (const spec of [...trucks, ...trailers, ...swapBodies]) {
       const all = params(spec);
       expect(all.length).toBeGreaterThan(0);
       for (const p of all) {
@@ -195,6 +196,37 @@ describe('validation', () => {
     expect(validatePair(man, tightTrailer)).toEqual([
       'man-le-18-280 + krone-azw-18: rear clearance 350 mm is below 500 mm',
     ]);
+  });
+});
+
+describe('swap body', () => {
+  const swap = swapParamsOf('krone-azw-18');
+  if (swap === null) throw new Error('the Krone carries a swap body');
+
+  it('is carried by the Krone alone', () => {
+    for (const id of TRAILER_IDS) expect(swapParamsOf(id) === null).toBe(id !== 'krone-azw-18');
+  });
+
+  it("fills the Krone's box", () => {
+    const box = krone.frontOverhang.value + krone.wheelbase.value + krone.rearOverhang.value;
+    expect(swap.length).toBeCloseTo(box / 1000, 12);
+  });
+
+  it('stands on legs within its length that the carrier passes between', () => {
+    expect(swap.legInset - swap.legSize / 2).toBeGreaterThan(0);
+    expect(swap.legInset + swap.legSize / 2).toBeLessThan(swap.length / 2);
+    expect(swap.carrierWidth).toBeLessThan(swap.legGap);
+  });
+
+  it('stands between the lowered and the raised chassis', () => {
+    expect(swap.heights.low).toBeLessThan(swap.standHeight);
+    expect(swap.standHeight).toBeLessThan(swap.heights.high);
+  });
+
+  it('guides the carrier onto its axis before the front legs', () => {
+    expect(swap.play).toBeGreaterThan(0);
+    expect(swap.play).toBeLessThan(swap.capture);
+    expect(swap.funnel).toBeLessThanOrEqual(swap.legInset - swap.legSize / 2);
   });
 });
 
