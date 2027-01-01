@@ -35,7 +35,8 @@ export const de: Record<MessageKey, string> = {
   briefDockRamp: 'Rechtwinklig an die Rampe setzen und in der markierten Bucht anhalten.',
   briefSlalom:
     'Den Slalom vorwärts bis zum markierten Kreis fahren, dann zurücksetzen und in der markierten Bucht anhalten.',
-  briefSwapPickup: 'Unter die Wechselbrücke fahren, aufnehmen und in die Bucht vorziehen.',
+  briefSwapPickup:
+    'Rückwärts unter die Wechselbrücke fahren, aufnehmen und in die Bucht vorziehen.',
   briefSwapSetdown: 'In die Bucht fahren, Wechselbrücke absetzen und herausfahren.',
   guideBriefDepot: 'Frei im Betriebshof einweisen, ohne Ziel.',
   guideBriefLogistics: 'Frei im Logistikhof einweisen, ohne Ziel.',
@@ -193,7 +194,7 @@ export const de: Record<MessageKey, string> = {
   blockedNotLowered: 'Fahrgestell nicht abgesenkt – vor\u00ADziehen und absenken',
   blockedOffCentre: 'Nicht mittig – vorziehen und neu ansetzen',
   blockedLeg: 'Stützbein berührt – in Gegenrichtung fahren',
-  blockedHardStop: 'Zu schnell an den Anschlag',
+  blockedHardStop: 'Zu schnell an den Anschlag – vorziehen',
   labelCockpit: 'Cockpit',
   labelView: 'Ansicht',
   viewFollow: 'Folgen',
