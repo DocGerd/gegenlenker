@@ -148,12 +148,23 @@ describe('the swap body of a swap run', () => {
       visual.dispose();
       return token;
     });
-    const { body } = mode === 'night' ? nightPalette(palette) : palette;
-    expect(low?.some((t) => t.colour === body)).toBe(true);
+    const { body, parked } = mode === 'night' ? nightPalette(palette) : palette;
+    const colours = low?.map((t) => t.colour);
+    expect(colours).toContain(parked);
+    expect(colours).not.toContain(body);
     for (const token of others) expect(token).toEqual(low);
   });
 
-  it('shows the legs while they are down and the guide while it stands', () => {
+  it.each(['day', 'night'] as const)('wears the body token again once carried by %s', (mode) => {
+    const visual = bodyVisual('low', mode);
+    visual.update(at(STANDING));
+    visual.update(at({}));
+    const { body } = mode === 'night' ? nightPalette(palette) : palette;
+    expect(tokenOf(visual).map((t) => t.colour)).toEqual([body]);
+    visual.dispose();
+  });
+
+  it('shows the legs while they are down and the guide until the trailer is at the stop', () => {
     const visual = bodyVisual();
     const count = (over: Partial<SwapState>): number => {
       visual.update(at(over));
@@ -162,7 +173,8 @@ describe('the swap body of a swap run', () => {
     const folded = count({});
     const down = count({ legsDown: true });
     expect(down).toBeGreaterThan(folded);
-    expect(count(STANDING)).toBeGreaterThan(down);
+    expect(count({ ...STANDING, under: true })).toBeGreaterThan(down);
+    expect(count({ ...STANDING, under: true, seated: true })).toBe(down);
     expect(count({})).toBe(folded);
     visual.dispose();
   });

@@ -223,6 +223,7 @@ function standingBody(
       heading,
     },
     height: swap.standHeight + SWAP_BODY_HEIGHT,
+    liftOnly: true,
   };
 }
 
