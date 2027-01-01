@@ -101,7 +101,7 @@ export function goalTasks(exercise: ExerciseDefinition, role: Role = 'driver'): 
 }
 
 /**
- * Display data behind `GoalState`: the trailer rear's distance to the target in metres, which criterion
+ * Display data behind `GoalState`: the distance to the target in metres (`targetError`), which criterion
  * holds, and whether each of `goalTasks` holds. The stop holds only with all the others, so all hold
  * exactly when the run reaches the target.
  */
@@ -111,6 +111,8 @@ export type GoalCue = {
   positionOk: boolean;
   angleOk: boolean;
   tasks: readonly { readonly task: GoalTask; readonly done: boolean }[];
+  /** The truck stands, whatever else is open: a step to take at a standstill can be named. */
+  stopped?: boolean;
 };
 
 export type RunTracker = {
@@ -222,6 +224,7 @@ export function createRunTracker(exercise: ExerciseDefinition, role: Role = 'dri
         task,
         done: held[i] === true && (i < held.length - 1 || rest),
       })),
+      stopped: Math.abs(s.speed) < STOPPED_SPEED,
     };
   };
   return {

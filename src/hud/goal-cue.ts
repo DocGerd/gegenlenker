@@ -7,9 +7,12 @@ import { setHidden } from './dom';
 const INSIDE_NEXT: Partial<Record<GoalTask, MessageKey>> = {
   uncouple: 'goalInsideUncouple',
   driveAway: 'goalInsideDriveAway',
-  // every step is taken at a standstill, so setting down starts with the stop
-  swapSetdown: 'goalInside',
   clear: 'goalInsideDriveAway',
+};
+/** Tasks done at a standstill only: a moving truck is asked to stop first. */
+const INSIDE_STANDING: Partial<Record<GoalTask, MessageKey>> = {
+  swapSetdown: 'taskSwapSetdown',
+  level: 'stepLevel',
 };
 
 /**
@@ -18,8 +21,14 @@ const INSIDE_NEXT: Partial<Record<GoalTask, MessageKey>> = {
  */
 export function goalCueTexts(cue: GoalCue): { state: string; distance: string } {
   if (cue.state === 'inside') {
-    const next = cue.tasks.find(({ task, done }) => !done && INSIDE_NEXT[task] !== undefined);
-    return { state: t((next && INSIDE_NEXT[next.task]) ?? 'goalInside'), distance: '' };
+    const next = cue.tasks.find(
+      ({ task, done }) => !done && (INSIDE_NEXT[task] ?? INSIDE_STANDING[task]) !== undefined,
+    )?.task;
+    const key =
+      next === undefined
+        ? undefined
+        : (INSIDE_NEXT[next] ?? (cue.stopped === true ? INSIDE_STANDING[next] : undefined));
+    return { state: t(key ?? 'goalInside'), distance: '' };
   }
   if (cue.positionOk) return { state: t('goalPositionOk'), distance: '' };
   return {

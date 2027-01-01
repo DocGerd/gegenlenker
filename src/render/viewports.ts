@@ -100,6 +100,8 @@ export const MESSAGE_KEYS = {
     'goalAngleOk',
     'goalAngleOff',
     'goalPositionOk',
+    'taskSwapSetdown',
+    'stepLevel',
   ],
   /** The Einweiser's sight cue (`sightCueBox`), not part of the stack. */
   sight: [

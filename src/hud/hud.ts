@@ -130,8 +130,8 @@ export type HudOptions = PivotOptions & {
   /** A coupling run: the goal card's head holds the uncouple button, which shows whether the truck is coupled. */
   hitch?: boolean;
   /**
-   * A driver's run with a swap body: the card's head holds the button for its next step. The free yard has
-   * no exercise to fill the card, so there it shows its title and the button alone.
+   * A driver's run with a swap body: the card holds the button for its next step and the step's name. The
+   * free yard has no exercise to fill the card, so there it shows its title and that row alone.
    */
   swap?: 'exercise' | 'yard';
   /**
