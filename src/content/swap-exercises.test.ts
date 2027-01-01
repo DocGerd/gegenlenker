@@ -70,10 +70,13 @@ function drive(
       ? forwardOnto(s, laneY, params.maxRoadWheelAngle)
       : reverseOnto(s, laneY, params.maxRoadWheelAngle);
     const inBay = s.trailerRear.x + (s.speed * s.speed) / (2 * BRAKE_DECEL) >= bayX;
-    const due = swap.next !== null && swap.next === todo[0] && (!swap.carried || pickUp || inBay);
+    const due = swap.next === todo[0] && (!swap.carried || pickUp || inBay);
     if (pickUp && swap.carried) forward = true;
     let control: ControlVector;
-    if (due) control = ctl({ brake: true, ...(s.speed === 0 ? { task: todo.shift() } : {}) });
+    if (due && swap.next !== null && s.speed === 0) {
+      control = ctl({ brake: true, task: swap.next });
+      todo.shift();
+    } else if (due) control = ctl({ brake: true });
     else if (!forward) control = ctl({ gear: 'R', lever: 0.3, steer });
     else if (pickUp && inBay) control = ctl({ brake: true });
     else control = ctl({ lever: 0.6, steer });
