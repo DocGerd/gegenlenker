@@ -22,6 +22,15 @@ One term per concept in `src/i18n/en.ts` (US spelling) and `src/i18n/de.ts`. Kee
 | Pin showing the bolt locked; step: look at it    | indicator pin; check indicator pin                                          | Kontrollstift; Kontrollstift prüfen                               |
 | Step: air, electrics, EBS, parking brake         | connect lines, release parking brake                                        | Leitungen anschließen, Feststellbremse lösen                      |
 | Result rows: a step skipped before towing off    | indicator pin not checked / lines not connected                             | Kontrollstift nicht geprüft / Leitungen nicht angeschlossen       |
+| Demountable body on its own legs                 | swap body                                                                   | Wechselbrücke                                                     |
+| Exercise: take the swap body on, set it down     | pick up / set down a swap body                                              | Aufbrücken / Abbrücken                                            |
+| Step tasks of those exercises                    | pick up / set down / pull clear                                             | Aufnehmen / Absetzen / Herausfahren                               |
+| What a standing swap body rests on               | support leg; fold legs up / down                                            | Stützbein; Stützbeine einklappen / ausklappen                     |
+| What holds the swap body on the trailer          | lock; close / open locks                                                    | Verriegelung; Verriegelungen schließen / öffnen                   |
+| Step: air suspension changes the frame height    | lower / raise chassis                                                       | Fahrgestell absenken / anheben                                    |
+| Chassis height for driving                       | ride height                                                                 | Fahrstellung                                                      |
+| Channel under the body for the centring guide    | guide tunnel                                                                | Führungstunnel                                                    |
+| Front stop the trailer backs against             | stop                                                                        | Anschlag                                                          |
 | Drawbar-to-trailer angle                         | turntable angle                                                             | Drehschemelwinkel                                                 |
 | Angle reached its limit                          | limit stop                                                                  | Anschlag (am Anschlag)                                            |
 | Steer the other way to ease an angle             | countersteer                                                                | gegenlenken                                                       |

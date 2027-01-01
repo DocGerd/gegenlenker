@@ -9,6 +9,9 @@ Every numeric vehicle dimension in `src/vehicles/*.ts` is either sourced from ma
 - https://www.codeready.org/trucks/man-trucks/man-le-18-280-off-road-truck
 - https://www.krone-trailer.com/fileadmin/media/downloads/DE/Wechselsysteme/Datenblaetter/Box_Carrier/AZW_18_eL3B9_DE.pdf
 - https://www.thw-hamburg-nord.de/kfz/90793.htm
+- https://www.dpd.com/wp-content/uploads/sites/59/2023/07/Definition-Standard-Wechselbrucke_DE.pdf
+- https://erny.ch/wp-content/uploads/2021/04/JOST_Containertechnik.pdf
+- https://www.wihag.de/en/products/chassis-components/support-legs
 - https://storage.mtender.gov.md/get/bb1e0d48-1f75-4a63-936c-a6af847942d0-1769697605097
 - https://www.eurotransport.de/fahrzeuge/lkw/einsatzfahrzeuge-thw-setzt-auf-man/
 - https://hulpverleningsdiensten.nl/wp-content/uploads/2022/07/A-EMPL-THW-2022-06-23-THW-92-468-MzGW-EMPL-01.pdf
@@ -325,6 +328,12 @@ The dimensions below are estimates, not manufacturer data, and the vehicle behav
 | Kaeser M42 Drucklufterzeuger | mudflap.gap | 80 mm | typical for the vehicle class, no source found |
 | Kaeser M42 Drucklufterzeuger | mudflap.clearance | 120 mm | below the canopy frame over small trailer tyres (render model); no source found |
 | Kaeser M42 Drucklufterzeuger | mudflap.height | 320 mm | below the canopy frame over small trailer tyres (render model); no source found |
+| Krone AZW 18 swap body | standHeight | 1270 mm | sources disagree: 1,270 (SOURCES.DPD), 1,320 (DIN EN 284 A2 legs in SOURCES.JOST and SOURCES.WIHAG), 1,220 to 1,320 (SOURCES.K); taken within the range of the carrier datasheet |
+| Krone AZW 18 swap body | carrierWidth | 2440 mm | scaled from the front view of the datasheet drawing (SOURCES.K) against its 2,259 and 2,040 dimensions, without the parts that reach further out |
+| Krone AZW 18 swap body | tunnelWidth | 600 mm | DIN EN 284 guide tunnel as commonly quoted; no source read |
+| Krone AZW 18 swap body | capture | 150 mm | gameplay window, far looser than the hardware |
+| Krone AZW 18 swap body | captureAngle | 8 ° | gameplay window, far looser than the hardware |
+| Krone AZW 18 swap body | funnel | 900 mm | gameplay: narrows the window and ends just before the front legs |
 <!-- estimates:end -->
 <!-- prettier-ignore-end -->
 
