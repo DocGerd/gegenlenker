@@ -46,8 +46,8 @@
     "verify:layout": "vitest run --config vitest.verify.config.ts"
   },
   "dependencies": {
-    "@fontsource/geist": "^6.0.0",
-    "@fontsource/geist-mono": "^6.0.0",
+    "@fontsource/geist": "^6.0.1",
+    "@fontsource/geist-mono": "^6.0.1",
     "three": "^0.188.0",
     "workbox-window": "^7.4.1"
   },
