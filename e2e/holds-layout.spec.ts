@@ -117,7 +117,7 @@ async function expectCountersInPane(page: Page): Promise<void> {
 
 /**
  * Straight reverse at every size; every other exercise, whose cards differ, where the pane leaves the least
- * room; the coupling card, which holds the uncouple button, also at the sizes beside it.
+ * room; the cards with a step button also at the sizes beside it.
  */
 const holdCases: readonly (Size & { id: ExerciseId })[] = sizes.flatMap((size) => {
   const at = `${size.width}x${size.height}`;
@@ -125,7 +125,7 @@ const holdCases: readonly (Size & { id: ExerciseId })[] = sizes.flatMap((size) =
     at === '800x585'
       ? EXERCISE_IDS.filter((id) => id !== 'straight-reverse')
       : ['800x820', '620x774'].includes(at)
-        ? (['coupling'] as const)
+        ? (['coupling', 'swap-pickup'] as const)
         : [];
   return [{ ...size, id: 'straight-reverse' as const }, ...others.map((id) => ({ ...size, id }))];
 });

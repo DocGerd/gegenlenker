@@ -491,16 +491,47 @@
   touch-action: manipulation;
 }
 
-/* A swap-body run's button and the name of the step it takes, in every state of the card. */
+/* A swap-body run's button and the name of the step it takes, in every state of the card: beside the title, below it where both do not fit. */
 .hud-step {
+  flex: none;
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  max-width: 100%;
 }
 
-/* Reaches past its row, which leaves the counters room below the card on the lowest screens. */
+.hud-goal-head:has(.hud-step) {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0 var(--space-3);
+}
+
+/* Where the brief folds, its toggle keeps the title's row to itself. */
+.hud-goal[data-folds] .hud-goal-head:has(.hud-step) {
+  column-gap: var(--space-2);
+}
+
+.hud-goal[data-folds] .hud-goal-title:has(~ .hud-step) {
+  flex: 1 1 0;
+}
+
+.hud-goal[data-folds] .hud-step {
+  flex: 1 0 100%;
+}
+
+/* On a short screen the card takes the least height: the pane below it holds no more on the lowest. */
+.hud-topdown[data-short] .hud-goal:has(.hud-step) {
+  padding-block: var(--space-1);
+}
+
+/* The 24 px targets overhang their rows: the card without a top-down pane has to stay below the sight cone. */
+.hud-step .hud-uncouple,
+.hud-goal-head:has(.hud-step) .hud-goal-toggle {
+  margin-block: -2px;
+}
+
 .hud-step .hud-uncouple {
-  margin: -2px 0;
+  margin-inline: 0;
 }
 
 .hud-step-names {

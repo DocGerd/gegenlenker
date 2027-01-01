@@ -11,7 +11,7 @@ import type { TrailerId, TruckId } from '../contracts/vehicle';
 import { wrapAngle } from '../sim/angle';
 import { NO_FAULTS, skippedAny } from '../sim/checklist';
 import { DT } from '../sim/constants';
-import { CLEAR_DISTANCE, NO_SWAP_FAULTS } from '../sim/swap';
+import { CLEAR_DISTANCE, NO_SWAP_FAULTS, pickedUp } from '../sim/swap';
 
 export const WAYPOINT_RADIUS = 3; // m, truck rear axle to waypoint
 
@@ -135,10 +135,8 @@ export function leftTrailer(s: SimSnapshot): boolean {
 /** The body is carried with every step done, or stands with the trailer clear of it and back at ride height. */
 function swapDone(s: SimSnapshot, task: 'pickUp' | 'setDown'): boolean {
   const swap = s.swap;
-  if (swap === undefined || swap.height !== 'ride') return false;
-  return task === 'pickUp'
-    ? swap.carried && swap.locked && !swap.legsDown
-    : !swap.carried && swap.clear >= CLEAR_DISTANCE;
+  if (task === 'pickUp') return pickedUp(swap);
+  return swap?.carried === false && swap.height === 'ride' && swap.clear >= CLEAR_DISTANCE;
 }
 
 /**

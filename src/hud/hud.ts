@@ -134,6 +134,8 @@ export type HudOptions = PivotOptions & {
    * free yard has no exercise to fill the card, so there it shows its title and that row alone.
    */
   swap?: 'exercise' | 'yard';
+  /** The run ends with the swap body carried (`offeredStep`). */
+  pickUpOnly?: boolean;
   /**
    * Whose key legend it lists, the driver's when absent. The Einweiser's band holds the sign bar, and
    * the sight cue takes the cockpit label's place; he has no gear or speed readout, no gauges and no
@@ -542,7 +544,11 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   restartButton.title = t('restart');
   restartButton.setAttribute('aria-label', t('restart'));
   restartButton.addEventListener('click', () => emit({ type: 'restart' }), { signal });
-  const hitch = createHitchButton(hud, 'rigid' in opts, { emit, signal });
+  const hitch = createHitchButton(hud, 'rigid' in opts, {
+    emit,
+    signal,
+    pickUpOnly: opts.pickUpOnly === true,
+  });
 
   const split = query(hud, 'split', HTMLElement);
   const splitReset = query(hud, 'splitReset', HTMLButtonElement);

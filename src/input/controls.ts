@@ -2,6 +2,7 @@ import type { ControlSource } from '../contracts/control';
 import type { LampSwitches } from '../contracts/render';
 import type { Gear, HitchStep, SimSnapshot, SwapTask } from '../contracts/sim';
 import { applyMessages, t } from '../i18n/i18n';
+import { offeredStep } from '../sim/swap';
 import { leverPercent, leverValueText, steerPercent, steerValueText } from './control-text';
 import { createKeyboard } from './keyboard';
 import './controls.css';
@@ -153,7 +154,13 @@ const query = <T extends Element>(
 
 export function createControls(
   root: HTMLElement,
-  opts: { lockToLockTurns: number; steerRate: number; lights?: boolean },
+  opts: {
+    lockToLockTurns: number;
+    steerRate: number;
+    lights?: boolean;
+    /** The run ends with the swap body carried (`offeredStep`). */
+    pickUpOnly?: boolean;
+  },
 ): Controls {
   const state = createInputState(opts.lights ?? false);
   const abort = new AbortController();
@@ -422,7 +429,7 @@ export function createControls(
       syncBrake();
       keyboard.tick(dt);
       stepReset(state, opts.steerRate, dt);
-      next = snapshot.swap?.next ?? snapshot.hitch?.next ?? null;
+      next = offeredStep(snapshot, opts.pickUpOnly);
       render(snapshot.steer);
     },
     pedalsBox() {

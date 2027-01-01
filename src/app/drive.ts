@@ -303,6 +303,7 @@ export function startDrive(
     fov: settings.fov,
   };
 
+  const pickUpOnly = exercise?.swapBody?.task === 'pickUp';
   // The Einweiser has no wheel, lever or driver keys.
   const controls =
     einweiser === null
@@ -310,6 +311,7 @@ export function startDrive(
           lockToLockTurns: truck.steering.lockToLockTurns.value,
           steerRate: params.steerRate,
           lights: lighting === 'night',
+          pickUpOnly,
         })
       : null;
   if (controls !== null) live.push(() => controls.dispose());
@@ -379,6 +381,7 @@ export function startDrive(
     ...(start.swap === undefined
       ? {}
       : { swap: exercise === null ? ('yard' as const) : ('exercise' as const) }),
+    pickUpOnly,
   });
   cleanups.push(() => hud.dispose());
 
