@@ -44,6 +44,7 @@ import {
   standingContacts,
   startSwap,
   swapMoved,
+  swapStopped,
   swapState,
   takeSwapStep,
   type SwapRun,
@@ -455,6 +456,7 @@ export function createSimulation(
           blockedContact = rejected.contact ?? null;
           blockedSign = Math.sign(speed);
           speed = 0;
+          if (swapRun !== null) swapRun = swapStopped(swapRun);
         } else {
           const closing = joined === null ? 0 : closingRate(moved, speed, delta);
           if (parked !== null && joined === null && next.th1 !== parked.heading)

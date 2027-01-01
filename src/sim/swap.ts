@@ -27,6 +27,8 @@ import type { Joints } from './kinematics';
 
 /** From the front end of the body it set down (m), where the trailer's rear stands clear of it: the sim's last step and the score wait for it. Estimate. */
 export const CLEAR_DISTANCE = 1;
+/** Lowered this far (m) from the body without having set it down, the trailer has left it: further than lining up for another try goes. Estimate. */
+export const LEAVE_DISTANCE = 20;
 /** The trailer is against the front stop this near it (m): a little over the step at full speed that a hard stop takes back. */
 const AT_STOP = 0.03;
 const SWAP_BODY_ID = 'swap-body';
@@ -37,11 +39,14 @@ export const NO_SWAP_FAULTS: SwapFaults = { unlocked: 0, legsDown: 0, notLevel: 
 export type SwapRun = Pick<SwapState, 'under' | 'height' | 'locked' | 'legsDown' | 'faults'> & {
   /** Where the body stands on its legs (its rear-end centre); null while the trailer carries it. */
   readonly standing: Pose2 | null;
-  /** From the first step of setting down until the trailer is level or under a body again: both ways pass through the same states. */
+  /** From the first step of setting down until the trailer is level or has raised the body again: both ways pass through the same states. */
   readonly settingDown: boolean;
   /** How far the rig has moved since it was raised, m, negative reversing. */
   readonly pulled: number;
-  /** It has moved `TOW_OFF_DISTANCE` since it was raised: its faults are counted. */
+  /**
+   * Carried: it has moved `TOW_OFF_DISTANCE` since it was raised, so its faults are counted. Standing: it has left
+   * the stop since it set the body down, or was stopped trying to, so at the stop it may raise the body again.
+   */
   readonly drivenOff: boolean;
 };
 
@@ -70,11 +75,31 @@ export function bodyOffset(
 export const tunnelRoom = (swap: SwapParams, depth: number): number =>
   swap.capture - (swap.capture - swap.play) * Math.min(1, Math.max(0, depth / swap.funnel));
 
-/**
- * The trailer heading that keeps its rear in the guide tunnel, its turntable standing at `dolly`: a wall the
- * rear would pass yaws the trailer about the turntable until the rear lies on it.
- */
-export function guidedUnder(
+/** The boxes of the body standing with its rear-end centre at `body`, and of its legs. */
+export function standingBody(swap: SwapParams, body: Pose2): { box: Obb; legs: readonly Obb[] } {
+  const { heading } = body;
+  const at = (ahead: number, left: number, length: number, width: number): Obb => {
+    const { x, y } = along(along(body, ahead, heading), left, heading + Math.PI / 2);
+    return { cx: x, cy: y, halfLength: length / 2, halfWidth: width / 2, heading };
+  };
+  const beside = (swap.legGap + swap.legSize) / 2;
+  return {
+    box: at(swap.length / 2, 0, swap.length, swap.width),
+    legs: [swap.length - swap.legInset, swap.legInset].flatMap((ahead) =>
+      [beside, -beside].map((left) => at(ahead, left, swap.legSize, swap.legSize)),
+    ),
+  };
+}
+
+/** The bare carrier of a trailer with its rear at `end`. */
+function carrierBox(p: TurntableVehicleParams, swap: SwapParams, end: Vec2, heading: number): Obb {
+  const halfLength = (p.trailerFrontOverhang + fromTurntable(p)) / 2;
+  const { x, y } = along(end, halfLength, heading);
+  return { cx: x, cy: y, halfLength, halfWidth: swap.carrierWidth / 2, heading };
+}
+
+/** `heading`, or where the rear would pass a wall of the tunnel, the one that puts it on that wall. */
+function inTunnel(
   p: TurntableVehicleParams,
   swap: SwapParams,
   body: Pose2,
@@ -103,20 +128,35 @@ export function guidedUnder(
   return wrapAngle(body.heading + (depthAt(onWall) <= swap.funnel ? onWall : onPlay));
 }
 
-/** The boxes of the body standing with its rear-end centre at `body`, and of its legs. */
-export function standingBody(swap: SwapParams, body: Pose2): { box: Obb; legs: readonly Obb[] } {
-  const { heading } = body;
-  const at = (ahead: number, left: number, length: number, width: number): Obb => {
-    const { x, y } = along(along(body, ahead, heading), left, heading + Math.PI / 2);
-    return { cx: x, cy: y, halfLength: length / 2, halfWidth: width / 2, heading };
-  };
-  const beside = (swap.legGap + swap.legSize) / 2;
-  return {
-    box: at(swap.length / 2, 0, swap.length, swap.width),
-    legs: [swap.length - swap.legInset, swap.legInset].flatMap((ahead) =>
-      [beside, -beside].map((left) => at(ahead, left, swap.legSize, swap.legSize)),
-    ),
-  };
+/**
+ * The trailer heading that keeps its rear in the guide tunnel, its turntable standing at `dolly`: a wall the
+ * rear would pass yaws the trailer about the turntable until the rear lies on it. A leg the trailer would meet
+ * moves the rear to the other wall, within the play: whether the trailer fits then depends on where its
+ * turntable stands alone, so a rig stopped by a leg can go back the way it came.
+ */
+export function guidedUnder(
+  p: TurntableVehicleParams,
+  swap: SwapParams,
+  body: Pose2,
+  dolly: Vec2,
+  heading: number,
+): number {
+  const held = inTunnel(p, swap, body, dolly, heading);
+  const reach = fromTurntable(p);
+  const rear = (h: number): Vec2 => along(dolly, -reach, h);
+  if (bodyOffset(swap, body, rear(held)).depth < swap.funnel) return held;
+  const { legs } = standingBody(swap, body);
+  const fits = (h: number): boolean =>
+    !legs.some((leg) => obbOverlap(carrierBox(p, swap, rear(h), h), leg));
+  if (fits(held)) return held;
+  const { lateral } = bodyOffset(swap, body, dolly);
+  return (
+    [swap.play, -swap.play]
+      .map((wall) => (lateral - wall) / reach)
+      .filter((sine) => Math.abs(sine) <= 1)
+      .map((sine) => wrapAngle(body.heading + Math.asin(sine)))
+      .find(fits) ?? held
+  );
 }
 
 const trailerPose = (j: Pick<Joints, 'trailer' | 'trailerRear'>): Pose2 => ({
@@ -152,15 +192,18 @@ function place(
     : { seated: false, clear: Math.hypot(depth, lateral) };
 }
 
-/** The step the order of work waits for; null where the next thing to do is to drive. */
+/**
+ * The step the order of work waits for; null where the next thing to do is to drive. A rig that stands bent
+ * under the body it set down meets a leg pulling out, so back at the stop it may raise the body again.
+ */
 function nextSwapStep(
   run: SwapRun,
   { seated, clear }: { seated: boolean; clear: number },
 ): SwapTask | null {
   if (run.standing !== null) {
-    if (run.settingDown) return clear >= CLEAR_DISTANCE ? 'level' : null;
     if (run.height !== 'low') return 'lower';
-    return seated ? 'raise' : null;
+    if (seated) return run.drivenOff ? 'raise' : null;
+    return clear >= (run.settingDown ? CLEAR_DISTANCE : LEAVE_DISTANCE) ? 'level' : null;
   }
   if (run.height !== 'high') return 'raise';
   if (run.settingDown) {
@@ -178,7 +221,7 @@ export function takeSwapStep(swap: SwapParams, run: SwapRun, task: SwapTask, j: 
   switch (task) {
     case 'lower':
       return carried
-        ? { ...run, standing: trailerPose(j), under: true, height: 'low' }
+        ? { ...run, standing: trailerPose(j), under: true, height: 'low', drivenOff: false }
         : { ...run, height: 'low' };
     case 'raise':
       return {
@@ -212,8 +255,8 @@ export function swapMoved(
   if (run.standing !== null) {
     const { box } = standingBody(swap, run.standing);
     const under = bodyFootprints(p, j).some((b) => b.body === 'trailer' && obbOverlap(b.obb, box));
-    if (under === run.under) return run;
-    return { ...run, under, settingDown: run.settingDown && !under };
+    const drivenOff = run.drivenOff || !place(swap, { ...run, under }, j.trailerRear).seated;
+    return { ...run, under, drivenOff };
   }
   if (run.drivenOff) return run;
   const pulled = run.pulled + travel;
@@ -230,6 +273,10 @@ export function swapMoved(
     },
   };
 }
+
+/** The rig was stopped: under the body it has just set down, that is a try to drive off. */
+export const swapStopped = (run: SwapRun): SwapRun =>
+  run.standing === null || run.drivenOff ? run : { ...run, drivenOff: true };
 
 export function swapState(
   swap: SwapParams,
@@ -289,7 +336,7 @@ export function standingContacts(
     return swapStrike === undefined ? contact : { ...contact, swapStrike };
   };
   const meetsTrailer = (b: BodyFootprint): SimContact | null => {
-    const { cx, cy, halfLength, halfWidth, heading } = b.obb;
+    const { cx, cy, halfLength, heading } = b.obb;
     const rear = along({ x: cx, y: cy }, -halfLength, heading);
     const at = bodyOffset(swap, standing, rear);
     const angle = wrapAngle(heading - standing.heading);
@@ -304,15 +351,7 @@ export function standingContacts(
     const dolly = along(rear, lever, heading);
     const guided = guidedUnder(p, swap, standing, dolly, heading);
     const end = along(dolly, -lever, guided);
-    const middle = along(end, halfLength, guided);
-    const carrier: Obb = {
-      cx: middle.x,
-      cy: middle.y,
-      halfLength,
-      halfWidth: Math.min(halfWidth, swap.carrierWidth / 2),
-      heading: guided,
-    };
-    const leg = meets({ body: b.body, obb: carrier }, legs, 'leg');
+    const leg = meets({ body: b.body, obb: carrierBox(p, swap, end, guided) }, legs, 'leg');
     if (leg !== null || bodyOffset(swap, standing, end).depth <= swap.length) return leg;
     return {
       body: b.body,

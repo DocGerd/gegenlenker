@@ -14,10 +14,19 @@ import { resolveCombination, resolveCoupling, resolveRig } from '../vehicles/res
 import { swapParamsOf } from '../vehicles/swap-body';
 import { wrapAngle } from './angle';
 import { DOCK_SPEED } from './constants';
+import { bodyFootprints } from './geometry';
 import { predictCombination } from './predict';
 import { createInputRecorder, parseInputLog, replaySnapshots, serializeInputLog } from './replay';
 import { createSimulation } from './simulation';
-import { bodyOffset, CLEAR_DISTANCE, swapRig, tunnelRoom } from './swap';
+import {
+  bodyOffset,
+  CLEAR_DISTANCE,
+  guidedUnder,
+  LEAVE_DISTANCE,
+  standingContacts,
+  swapRig,
+  tunnelRoom,
+} from './swap';
 
 const DEG = Math.PI / 180;
 const CAP = 30_000;
@@ -135,6 +144,8 @@ function forwardAlong(q: TurntableVehicleParams, line: Pose2): (s: SimSnapshot) 
 
 type Run = {
   readonly sim: Simulation;
+  /** One step, which `each` sees. */
+  step(control: ControlVector): SimSnapshot;
   /** Steps with `control` until `done`, or until the truck is blocked. */
   drive(
     control: (s: SimSnapshot) => Partial<ControlVector>,
@@ -166,6 +177,7 @@ function runOf(
   };
   return {
     sim,
+    step,
     halt,
     drive(control, done) {
       let s = sim.snapshot();
@@ -293,6 +305,52 @@ describe('the order of work', () => {
     expect(swapOf(run.take('raise')).next).toBe('lock');
   });
 
+  it('still waits for the trailer to be levelled after a correction under the body', () => {
+    const run = runOf(p, before(p), null);
+    run.take(...SET_DOWN);
+    const on = () => ({ lever: 0.3 });
+    run.drive(on, (s) => swapOf(s).clear > 0.2);
+    run.halt();
+    run.drive(back(0.2), (s) => swapOf(s).under);
+    run.halt();
+    run.drive(on, (s) => swapOf(s).clear >= CLEAR_DISTANCE);
+    expect(swapOf(run.take('level')).height).toBe('ride');
+  });
+
+  it.each([
+    [20, 'trailer', true],
+    [60, 'drawbar', false],
+  ])('raises a body again that it set down bent by %d°', (bend, struck, moves) => {
+    const run = runOf(p, before(p), null, undefined, bend * DEG);
+    const down = run.take(...SET_DOWN);
+    expect(swapOf(down)).toMatchObject({ seated: true, next: null });
+    const s = run.drive(
+      () => ({ lever: 0.3 }),
+      (at) => !swapOf(at).under,
+    );
+    expect(s).toMatchObject({ contact: { body: struck }, swap: { strike: 'leg' } });
+    expect(s.truck.x > down.truck.x).toBe(moves);
+    if (moves) {
+      expect(swapOf(s).next).toBeNull();
+      run.drive(back(0.2), atStop);
+    }
+    const again = run.take('raise', 'lock', 'legsUp', 'level');
+    expect(again.blocked).toBeNull();
+    expect(run.drive(() => ({ lever: 0.3 }), pulled(again, 2)).blocked).toBeNull();
+  });
+
+  it('offers ride height to a lowered trailer that leaves without the body', () => {
+    const run = runOf(p, before(p), BODY);
+    run.take('lower');
+    const gone = run.drive(
+      () => ({ lever: 1 }),
+      (s) => swapOf(s).next !== null,
+    );
+    expect(swapOf(gone).clear).toBeGreaterThanOrEqual(LEAVE_DISTANCE);
+    expect(swapOf(gone).clear).toBeLessThan(LEAVE_DISTANCE + 0.1);
+    expect(swapOf(run.take('level'))).toMatchObject({ height: 'ride', next: 'lower' });
+  });
+
   it('takes only the step it waits for, at a standstill, and a held one once', () => {
     const { sim } = runOf(p, before(p), BODY);
     for (const task of ['raise', 'lock', 'unlock', 'legsUp', 'legsDown', 'level'] as const)
@@ -352,6 +410,40 @@ describe('going under the body', () => {
       expect(Math.abs(rear(run.sim.snapshot(), BODY).lateral)).toBeLessThan(swap.play + 1e-9);
     }
     expect(wall).toBeGreaterThan(100);
+  });
+
+  it('lets a leg move the rear across the tunnel where the trailer fits there', () => {
+    const reach = p.trailerWheelbase + p.trailerRearOverhang;
+    const under = { under: true, height: 'low' } as const;
+    const contacts = standingContacts(p, swap, BODY, under, () => null);
+    let moved = 0;
+    for (const side of [1, -1]) {
+      for (let yaw = 0; yaw < 15 * DEG; yaw += 0.01 * DEG) {
+        const heading = side * yaw;
+        const dolly = {
+          x: BODY.x + swap.length - 1.4 + reach * Math.cos(heading),
+          y: BODY.y + side * swap.play * 0.99 + reach * Math.sin(heading),
+        };
+        const guided = guidedUnder(p, swap, BODY, dolly, heading);
+        if (guided === heading) continue;
+        moved += 1;
+        const end = {
+          x: dolly.x - reach * Math.cos(guided),
+          y: dolly.y - reach * Math.sin(guided),
+        };
+        expect(bodyOffset(swap, BODY, end).lateral).toBeCloseTo(-side * swap.play, 9);
+        const middle = reach - (reach + p.trailerFrontOverhang) / 2;
+        const obb = {
+          cx: dolly.x - middle * Math.cos(guided),
+          cy: dolly.y - middle * Math.sin(guided),
+          halfLength: (reach + p.trailerFrontOverhang) / 2,
+          halfWidth: p.trailerWidth / 2,
+          heading: guided,
+        };
+        expect(contacts([{ body: 'trailer', obb }])).toBeNull();
+      }
+    }
+    expect(moved).toBeGreaterThan(20);
   });
 
   it('has the rear on the axis before it reaches the legs', () => {
@@ -439,6 +531,24 @@ describe('strikes', () => {
       expect(front).toBeCloseTo(30 + (strike === null ? 0 : swap.legInset - swap.legSize / 2), 1);
     }
   });
+
+  it('stops a trailer beside the body at its legs, which stand out', () => {
+    const beside = (gap: number) => {
+      const truck = { ...before(p), x: 30, y: BODY.y + (swap.width + p.trailerWidth) / 2 + gap };
+      const s = createSimulation(p, { truck }, () => null).snapshot();
+      const at = { ...s.trailerRear, heading: 0 };
+      const contacts = standingContacts(
+        p,
+        swap,
+        { ...at, y: BODY.y },
+        { under: false, height: 'ride' },
+        () => null,
+      );
+      return contacts(bodyFootprints(p, s).filter((b) => b.body === 'trailer'));
+    };
+    expect(beside(0.05)).toMatchObject({ body: 'trailer', swapStrike: 'leg' });
+    expect(beside(0.2)).toBeNull();
+  });
 });
 
 describe('driving off with steps skipped', () => {
@@ -515,18 +625,16 @@ describe('prediction beside a swap body', () => {
   });
 });
 
-it('replays a pick-up identically from its stored log', () => {
+/** Drives `script` from `truck`, then expects its stored log to replay to the same snapshots. */
+function expectSameReplay(truck: Pose2, script: (run: Run) => void) {
   const live: SimSnapshot[] = [];
   const recorder = createInputRecorder();
-  const truck = { x: 38, y: 20.5, heading: 0 };
-  const run = runOf(p, truck, BODY, (s, control) => {
-    recorder.record(live.length, control);
-    live.push(s);
-  });
-  run.take('lower');
-  run.drive(back(0.3, reverseAlong(p, BODY)), atStop);
-  run.take('raise', 'lock', 'legsUp', 'level');
-  run.drive(() => ({ lever: 0.6 }), pulled(run.sim.snapshot(), 3));
+  script(
+    runOf(p, truck, BODY, (s, control) => {
+      recorder.record(live.length, control);
+      live.push(s);
+    }),
+  );
   const meta = {
     layoutId: 'depot',
     exerciseId: null,
@@ -542,9 +650,46 @@ it('replays a pick-up identically from its stored log', () => {
     fingerprint,
   );
   if (log === null) throw new Error('log expected to load');
-  expect(log.changes.flatMap((c) => c.control.task ?? [])).toEqual(PICK_UP);
   const again = createSimulation(p, { truck, swap: { params: swap, body: BODY } }, depot);
   expect(replaySnapshots(log, again)).toEqual(live);
+  return { live, tasks: log.changes.flatMap((c) => c.control.task ?? []) };
+}
+
+describe('replay', () => {
+  it('repeats a pick-up identically from its stored log', () => {
+    const { tasks } = expectSameReplay({ x: 38, y: 20.5, heading: 0 }, (run) => {
+      run.take('lower');
+      run.drive(back(0.3, reverseAlong(p, BODY)), atStop);
+      run.take('raise', 'lock', 'legsUp', 'level');
+      run.drive(() => ({ lever: 0.6 }), pulled(run.sim.snapshot(), 3));
+    });
+    expect(tasks).toEqual(PICK_UP);
+  });
+
+  it('repeats strikes, held blocks, faults and a set-down, steered with -0', () => {
+    const { live } = expectSameReplay(before(p), (run) => {
+      const reverse = () => ({ gear: 'R', lever: 1, steer: -0 }) as const;
+      const hold = () => {
+        for (let i = 0; i < 20; i++) run.step(ctl(reverse()));
+      };
+      run.drive(reverse, atStop);
+      hold();
+      run.take('lower');
+      run.drive(reverse, (s) => atStop(s) && s.speed === 0);
+      hold();
+      run.take('raise', 'lock');
+      run.drive(() => ({ lever: 0.5, steer: 1 }), pulled(run.sim.snapshot(), 3));
+      run.take('legsUp', 'level', ...SET_DOWN);
+      run.drive(
+        () => ({ lever: 0.3, steer: 1 }),
+        (s) => !swapOf(s).under,
+      );
+    });
+    expect(new Set(live.map((s) => swapOf(s).strike))).toEqual(
+      new Set([null, 'notLowered', 'hardStop', 'leg']),
+    );
+    expect(live.at(-1)?.swap?.faults).toEqual({ unlocked: 0, legsDown: 1, notLevel: 1 });
+  });
 });
 
 it('refuses a swap body on a rig that cannot carry one, or beside a parked trailer', () => {
