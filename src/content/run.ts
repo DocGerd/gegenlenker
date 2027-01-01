@@ -91,7 +91,10 @@ export function resolveRun(ids: RunIds): ResolvedRun {
             },
     };
   }
-  const swap = exercise === null ? yardSwap(trailer, ids.role) : swapStart(exercise, trailer);
+  const swap =
+    exercise === null
+      ? yardSwap(layouts[ids.layoutId], trailer, ids.role)
+      : swapStart(exercise, trailer);
   if (swap !== undefined) start = { ...start, swap };
   // Driver runs hash exactly the driver thresholds, so their stored runs keep their fingerprints.
   let scoring: RunData['scoring'] =

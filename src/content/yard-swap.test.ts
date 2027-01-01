@@ -13,7 +13,7 @@ import { LEAVE_DISTANCE, standingBody } from '../sim/swap';
 import { swapParamsOf } from '../vehicles/swap-body';
 import { layouts } from './registry';
 import { resolveRun, type ResolvedRun } from './run';
-import { YARD_SWAP_BODY } from './yard-swap';
+import { yardSwapBody } from './yard-swap';
 
 const KRONE: TrailerId = 'krone-azw-18';
 
@@ -34,11 +34,13 @@ const withoutBody = (run: ResolvedRun): string =>
   });
 
 describe.each(LAYOUT_IDS)('the swap body in the %s yard', (layoutId) => {
+  const body = yardSwapBody(layouts[layoutId]);
+
   it('stands for the driver with a trailer that carries it, and changes no other run', () => {
     for (const trailerId of [null, ...TRAILER_IDS]) {
       const carries = trailerId !== null && swapParamsOf(trailerId) !== null;
       const run = yardRun(layoutId, 'man-le-18-280', trailerId);
-      expect(run.start.swap?.body, `${trailerId}`).toEqual(carries ? YARD_SWAP_BODY : undefined);
+      expect(run.start.swap?.body, `${trailerId}`).toEqual(carries ? body : undefined);
       // without a body the run hashes what it did before there was one
       expect(run.fingerprint === withoutBody(run), `${trailerId}`).toBe(!carries);
       expect(yardRun(layoutId, 'man-le-18-280', trailerId, 'einweiser').start.swap).toBeUndefined();
@@ -71,7 +73,7 @@ describe.each(LAYOUT_IDS)('the swap body in the %s yard', (layoutId) => {
   it('stands clear of the obstacles and the painted lines', () => {
     const swap = swapParamsOf(KRONE);
     if (swap === null) throw new Error('the Krone carries a swap body');
-    const { box, legs } = standingBody(swap, YARD_SWAP_BODY);
+    const { box, legs } = standingBody(swap, body);
     const { obstacles, markings } = yardRun(layoutId).layout;
     const lines = markings.map(({ from, to, width }): Obb => ({
       cx: (from.x + to.x) / 2,
@@ -95,7 +97,7 @@ describe.each(LAYOUT_IDS)('the swap body in the %s yard', (layoutId) => {
     const start = createSimulation(run.params, run.start, run.contacts).snapshot();
     const swap = run.start.swap?.params;
     if (swap === undefined) throw new Error('a swap body stands');
-    const { box } = standingBody(swap, YARD_SWAP_BODY);
+    const { box } = standingBody(swap, body);
     for (const { obb } of bodyFootprints(run.params, start)) {
       expect(obbOverlap(box, obb)).toBe(false);
     }
@@ -127,6 +129,9 @@ function steerOnto(s: SimSnapshot, gear: 'D' | 'R', laneY: number, maxRoad: numb
     2.5 * s.couplingAngle;
   return clamp(Math.atan(road) / maxRoad, 1);
 }
+
+/** How far ahead of the body's rear the trailer's rear is pulled before it reverses, m. */
+const APPROACH = 48;
 
 /** Picks the body up, sets it down further along the lane, and picks it up again from there. */
 function cycle(layoutId: LayoutId, truckId: TruckId) {
@@ -160,9 +165,9 @@ function cycle(layoutId: LayoutId, truckId: TruckId) {
     expect(s.swap?.carried).toBe(true);
   };
 
-  const lane = YARD_SWAP_BODY.y;
-  // far enough east for the rig to come round onto the lane before it turns back
-  drive('D', lane, () => s.truck.x >= 85);
+  const { x: rearX, y: lane } = yardSwapBody(layouts[layoutId]);
+  // room enough to come round onto the lane: from a body standing further aside this is too short
+  drive('D', lane, () => s.trailerRear.x >= rearX + APPROACH);
   pickUp(lane);
   drive('D', lane, () => s.trailerRear.x >= 30);
   take('raise', 'legsDown', 'unlock', 'lower');
@@ -177,7 +182,7 @@ function cycle(layoutId: LayoutId, truckId: TruckId) {
 describe.each(LAYOUT_IDS)('a scripted run in the %s yard', (layoutId) => {
   it.each(TRUCK_IDS)('picks the body up, sets it down elsewhere and again with %s', (truckId) => {
     const run = cycle(layoutId, truckId);
-    expect(run.left.x - YARD_SWAP_BODY.x).toBeGreaterThan(20);
+    expect(run.left.x - yardSwapBody(layouts[layoutId]).x).toBeGreaterThan(20);
     expect(run).toMatchObject({
       contacts: 0,
       jackknifes: 0,
