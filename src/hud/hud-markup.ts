@@ -111,7 +111,7 @@ const stepButton = (icon: string): string =>
   `<button type="button" class="hud-uncouple" data-hud="uncouple" aria-keyshortcuts="U" disabled>${icon}</button>`;
 /** In the goal card's head: a coupling run's button, which also says whether the truck is coupled. */
 const COUPLING_STEP = `<span class="hud-hitch" data-hud="hitch" role="status"></span>${stepButton(HITCH_ICON)}`;
-/** Below the goal card's head: a swap-body run's button and the name of the step it takes. */
+/** Beside the goal card's title, or below it where the card is narrow: a swap-body run's button and the name of the step it takes. */
 const SWAP_STEP = `<div class="hud-step">${stepButton(SWAP_ICON)}${SWAP_STEP_NAMES}</div>`;
 
 /** One slot per sign of the mode, in its keys' order. */
@@ -158,7 +158,7 @@ export const MARKUP = (
   <div class="hud-mirror" data-hud="front" hidden></div>
   <div class="hud-mirror" data-hud="close" hidden></div>
   <div class="hud-topdown" data-hud="topDown">
-    <div class="hud-goal" data-hud="goal" data-chrome hidden><div class="hud-goal-head"><div class="hud-goal-title" data-hud="goalTitle"></div>${steps === 'hitch' && driver ? COUPLING_STEP : ''}<button type="button" class="hud-goal-toggle" data-hud="briefToggle" aria-expanded="true" aria-controls="goal-brief" hidden>${CHEVRON_ICON}</button></div>${steps === 'swap' && driver ? SWAP_STEP : ''}<div class="hud-goal-brief" id="goal-brief" data-hud="goalBrief"></div><ul class="hud-goal-tasks" data-hud="goalTasks"></ul></div>
+    <div class="hud-goal" data-hud="goal" data-chrome hidden><div class="hud-goal-head"><div class="hud-goal-title" data-hud="goalTitle"></div>${steps === 'hitch' && driver ? COUPLING_STEP : ''}<button type="button" class="hud-goal-toggle" data-hud="briefToggle" aria-expanded="true" aria-controls="goal-brief" hidden>${CHEVRON_ICON}</button>${steps === 'swap' && driver ? SWAP_STEP : ''}</div><div class="hud-goal-brief" id="goal-brief" data-hud="goalBrief"></div><ul class="hud-goal-tasks" data-hud="goalTasks"></ul></div>
     <div class="hud-toolbar" data-hud="toolbar">
       <div class="hud-group" data-hud="views" data-chrome>
         <div class="hud-segmented" role="group" aria-label="${t('labelView')}">${viewSegments()}</div><button type="button" class="hud-toggle hud-icon" data-hud="resetView" disabled>${RESET_VIEW_ICON}</button>${panelButtons(gauged)}</div>

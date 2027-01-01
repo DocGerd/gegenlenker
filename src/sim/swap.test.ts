@@ -23,6 +23,7 @@ import {
   CLEAR_DISTANCE,
   guidedUnder,
   LEAVE_DISTANCE,
+  offeredStep,
   standingContacts,
   swapRig,
   tunnelRoom,
@@ -292,6 +293,16 @@ describe('the order of work', () => {
     expect(s.contacts).toBe(0);
   });
 
+  it('offers no set-down after the pick-up a run ends with', () => {
+    const run = raised();
+    const offered = (pickUpOnly: boolean) => offeredStep(run.sim.snapshot(), pickUpOnly);
+    for (const step of ['lock', 'legsUp', 'level'] as const) {
+      expect(offered(true)).toBe(step);
+      run.take(step);
+    }
+    expect([offered(true), offered(false)]).toEqual([null, 'raise']);
+  });
+
   it('takes the body it just set down up again from outside, still lowered', () => {
     const run = runOf(p, before(p), null);
     run.take(...SET_DOWN);
@@ -337,6 +348,37 @@ describe('the order of work', () => {
     const again = run.take('raise', 'lock', 'legsUp', 'level');
     expect(again.blocked).toBeNull();
     expect(run.drive(() => ({ lever: 0.3 }), pulled(again, 2)).blocked).toBeNull();
+  });
+
+  it('lets a trailer raised too early be levelled again once it drives on', () => {
+    const run = runOf(p, before(p), null);
+    const from = run.take('raise');
+    expect(swapOf(from).next).toBe('legsDown');
+    run.drive(() => ({ lever: 0.3 }), pulled(from, 1));
+    const level = run.take('level');
+    const s = run.drive(() => ({ lever: 0.3 }), pulled(level, 3));
+    expect(swapOf(s)).toMatchObject({
+      next: 'raise',
+      faults: { unlocked: 0, legsDown: 0, notLevel: 0 },
+    });
+  });
+
+  it('holds the rig after raising at the stop until the controls ask for something else', () => {
+    const run = runOf(p, before(p), BODY);
+    run.take('lower');
+    const on = ctl(back(0.3)(run.sim.snapshot()));
+    const { trailerRear } = run.drive(
+      () => on,
+      (at) => atStop(at) && at.speed === 0,
+    );
+    let s = run.step({ ...on, task: 'raise' });
+    for (const task of ['lock', 'legsUp', 'level'] as const) {
+      for (let i = 0; i < 120; i++) s = run.step(on);
+      expect([s.speed, swapOf(s).next]).toEqual([0, task]);
+      run.step({ ...on, task });
+    }
+    expect(s.trailerRear.x).toBeCloseTo(trailerRear.x, 1);
+    expect(run.step(ctl({ lever: 0.3 })).speed).toBeGreaterThan(0);
   });
 
   it('offers ride height to a lowered trailer that leaves without the body', () => {

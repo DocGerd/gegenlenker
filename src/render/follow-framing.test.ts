@@ -103,6 +103,46 @@ describe('followFraming', () => {
   it('keeps the default scale where the vehicle already fits', () => {
     expect(followFraming({ ...input, clear: pane, lead: { x: 0, y: 0 } }).half).toBe(20);
   });
+
+  describe('beside a standing swap body', () => {
+    const roomy = { ...input, clear: { x: 620, y: 150, width: 390, height: 400 } };
+    const lead = { x: -1, y: 0 };
+    const at = (distance: number) => ({ x: vehicle.x - distance, y: vehicle.y, radius: 4 });
+    const alone = followFraming({ ...roomy, lead });
+
+    it('keeps both inside the clear rect at the distance the pick-up starts from', () => {
+      const body = at(28);
+      const f = followFraming({ ...roomy, lead, body });
+      for (const c of [{ ...vehicle, radius }, body]) {
+        for (const [dx, dy] of [
+          [-1, 0],
+          [1, 0],
+          [0, -1],
+          [0, 1],
+        ] as const) {
+          const edge = { x: c.x + dx * c.radius, y: c.y + dy * c.radius };
+          expect(inside(toScreen(edge, f), roomy.clear)).toBe(true);
+        }
+      }
+    });
+
+    it('eases back to the vehicle alone as it drives away', () => {
+      const halves = [29, 31, 33, 35].map(
+        (d) => followFraming({ ...roomy, lead, body: at(d) }).half,
+      );
+      expect(halves).toEqual([...halves].sort((a, b) => b - a));
+      expect(followFraming({ ...roomy, lead, body: at(36.5) })).toEqual(alone);
+    });
+
+    it('never crowds the vehicle out of a clear rect too small for both', () => {
+      const small = { ...input, clear: { x: 620, y: 300, width: 130, height: 130 }, lead };
+      const f = followFraming({ ...small, body: at(28) });
+      for (const side of [-1, 1]) {
+        const end = { x: vehicle.x + side * radius, y: vehicle.y };
+        expect(inside(toScreen(end, f), small.clear)).toBe(true);
+      }
+    });
+  });
 });
 
 describe('leadTarget', () => {
