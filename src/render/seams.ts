@@ -129,6 +129,8 @@ export type RendererParts = {
   readonly gpuDevice?: () => Promise<GpuOffer>;
   readonly truck: (spec: TruckSpec, palette: ScenePalette) => VehicleVisual;
   readonly trailer: (spec: TrailerSpec, palette: ScenePalette) => VehicleVisual;
+  /** The swap body the trailer bears, null where it bears none. */
+  readonly swapBody?: (spec: TrailerSpec, palette: ScenePalette) => VehicleVisual | null;
   readonly environment: (layout: ResolvedLayout, palette: ScenePalette) => Environment;
   readonly interior: (truck: TruckSpec, palette: ScenePalette) => CockpitInterior;
   readonly aids: (

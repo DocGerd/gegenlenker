@@ -98,6 +98,10 @@ export function trailerFrame(spec: TurntableTrailerSpec) {
 
 export type TrailerFrame = ReturnType<typeof trailerFrame>;
 
+/** Whether the trailer's body is a swap body, a part of its own in the perspective views (`swap-body-visual.ts`). */
+export const carriesSwapBody = (spec: TrailerSpec): spec is TurntableTrailerSpec =>
+  spec.joint === 'turntable' && spec.body === 'box';
+
 /** A rigid trailer's A-frame arms reach this far back under the body front. */
 export const A_FRAME_OVERLAP = 0.2;
 

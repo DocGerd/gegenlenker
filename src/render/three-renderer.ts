@@ -109,6 +109,7 @@ type Built = {
   readonly scene: Scene;
   readonly truck: VehicleVisual;
   readonly trailer: VehicleVisual | null;
+  readonly swapBody: VehicleVisual | null;
   readonly environment: Environment;
   readonly aids: AidsLayer;
   readonly interior: CockpitInterior;
@@ -404,6 +405,7 @@ export function createThreeSceneRenderer(
     };
     const truckVisual = parts.truck(truck, palette);
     const trailerVisual = trailer === null ? null : parts.trailer(trailer, palette);
+    const swapBody = trailer === null ? null : (parts.swapBody?.(trailer, palette) ?? null);
     const environment = parts.environment(nextLayout, palette);
     const aids = kept ?? parts.aids(truck, trailer, nextLayout, palette);
     const interior = parts.interior(truck, palette);
@@ -417,6 +419,7 @@ export function createThreeSceneRenderer(
       environment,
       truckVisual,
       ...(trailerVisual === null ? [] : [trailerVisual]),
+      ...(swapBody === null ? [] : [swapBody]),
       placed(aids, { keepOnRebuild: true }),
       arms,
       sight,
@@ -431,6 +434,7 @@ export function createThreeSceneRenderer(
       scene,
       truck: truckVisual,
       trailer: trailerVisual,
+      swapBody,
       environment,
       aids,
       interior,
@@ -502,6 +506,7 @@ export function createThreeSceneRenderer(
     const { snapshot, views } = frame;
     b.truck.update(snapshot, frame.lamps);
     b.trailer?.update(snapshot, frame.lamps);
+    b.swapBody?.update(snapshot);
     shadowPasses = 0;
     b.environment.update(frame, {
       ...vehicleCentre(snapshot, b.anchors.frontX),
