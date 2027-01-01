@@ -162,6 +162,7 @@ describe('scoring', () => {
         { task: 'angle', done: true },
         { task: 'stop', done: false },
       ],
+      stopped: true,
     });
     const crooked = snap({ trailerRear: { x: 0, y: 0 }, trailer: { x: 0, y: 0, heading: 1 } });
     expect(tracker.goalCue(crooked)).toMatchObject({ positionOk: true, angleOk: false });

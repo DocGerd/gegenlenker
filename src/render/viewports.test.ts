@@ -600,6 +600,14 @@ const MESSAGE_WORD_PX: Readonly<Record<string, number>> = {
   Kupplung: 64,
   geschlossen: 85,
   '·': 3,
+  // the steps a standing truck is asked for
+  Absetzen: 65,
+  Fahrstellung: 84,
+  einstellen: 66,
+  Set: 23,
+  down: 37,
+  ride: 27,
+  height: 42,
   // the sight cue's
   Sight: 35,
   sight: 34,
@@ -984,7 +992,10 @@ describe('computeViewports front mirror', () => {
     expect([...MESSAGE_KEYS.toast].sort()).toEqual(
       keysOf(/^(blocked|contactAhead|limitAhead|selectGear)/),
     );
-    expect([...MESSAGE_KEYS.cue].sort()).toEqual(keysOf(/^goal(Inside|Distance|Angle|Position)/));
+    // the last two: the steps the cue names to a standing truck (`goalCueTexts`)
+    expect([...MESSAGE_KEYS.cue].sort()).toEqual(
+      keysOf(/^(goal(Inside|Distance|Angle|Position)|taskSwapSetdown$|stepLevel$)/),
+    );
     expect([...MESSAGE_KEYS.sight].sort()).toEqual(keysOf(/^sight/));
   });
 
