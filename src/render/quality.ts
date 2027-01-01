@@ -19,6 +19,8 @@ export type QualityFlags = {
   readonly vehicleGlb: boolean;
   /** The Blender bolt coupling at the truck's rear, its bolt and lever following the jaw; Low stays off until the tablet check has measured it. */
   readonly couplingGlb: boolean;
+  /** Ribs, corner castings and door bars on the swap body a carrier bears; off draws it plain. */
+  readonly swapBodyDetail: boolean;
   /** Rounded tyres with a tread, dished rims, brake drums and axles in the perspective views, in place of flat discs. */
   readonly wheelDetail: boolean;
   readonly chaseView: boolean;
@@ -72,6 +74,7 @@ const BALANCED: QualityFlags = {
   cabGlb: true,
   vehicleGlb: true,
   couplingGlb: true,
+  swapBodyDetail: true,
   wheelDetail: true,
   chaseView: true,
   frontMirror: true,
@@ -110,6 +113,7 @@ export const QUALITY_FLAGS: Readonly<Record<GraphicsPreset, QualityFlags>> = {
     cabGlb: false,
     vehicleGlb: false,
     couplingGlb: false,
+    swapBodyDetail: false,
     wheelDetail: false,
     chaseView: false,
     frontMirror: true,

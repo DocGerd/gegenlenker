@@ -37,6 +37,7 @@ import { skylineGradeSample } from './skyline';
 import type { GovernorTrace } from './governor';
 import { perfRequested } from './perf-overlay';
 import { createThreeSceneRenderer } from './three-renderer';
+import { proceduralSwapBody } from './swap-body-visual';
 import { createVehicleEnvironment } from './vehicle-pbr';
 import { KIT_SHADOW_SAMPLES, startYardKit } from './yard-kit';
 import { proceduralTrailer, proceduralTruck } from './vehicle-visual';
@@ -189,6 +190,7 @@ export function createSceneRenderer(backend?: BackendRequest): SceneRenderer {
     truck: (spec, palette) => proceduralTruck(spec, palette, shells, vehicleEnvironment),
     trailer: (spec, palette) =>
       proceduralTrailer(spec, palette, shells.trailer, vehicleEnvironment),
+    swapBody: (spec, palette) => proceduralSwapBody(spec, palette, vehicleEnvironment),
     environment: (layout, palette) =>
       proceduralEnvironment(
         layout,

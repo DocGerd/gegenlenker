@@ -6,6 +6,7 @@ import type { Pose2, SimSnapshot } from '../src/contracts/sim';
 import { hasTurntable, TRAILER_IDS, TRUCK_IDS, type VehicleParams } from '../src/contracts/vehicle';
 import { NO_PREDICTION } from '../src/sim/predict';
 import { mountPerfOverlay } from '../src/render/perf-overlay';
+import { proceduralSwapBody } from '../src/render/swap-body-visual';
 import { createThreeSceneRenderer } from '../src/render/three-renderer';
 import { proceduralTrailer, proceduralTruck } from '../src/render/vehicle-visual';
 import { computeViewports } from '../src/render/viewports';
@@ -93,6 +94,7 @@ const renderer = createThreeSceneRenderer({
   ...placeholderParts,
   truck: proceduralTruck,
   trailer: proceduralTrailer,
+  swapBody: proceduralSwapBody,
 });
 await renderer.init(canvas);
 renderer.setScene(placeholderLayout, truck, trailer);
