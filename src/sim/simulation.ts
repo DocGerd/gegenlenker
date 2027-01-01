@@ -39,6 +39,15 @@ import {
   type Joints,
   type KinematicState,
 } from './kinematics';
+import {
+  guidedUnder,
+  standingContacts,
+  startSwap,
+  swapMoved,
+  swapState,
+  takeSwapStep,
+  type SwapRun,
+} from './swap';
 
 const NEUTRAL: ControlVector = { steer: 0, lever: 0, brake: false, gear: 'P' };
 
@@ -105,6 +114,16 @@ export function createSimulation(
     hasTrailer(params) && start.parked !== undefined
       ? { params, truck: truckOnly(params), ...start.parked }
       : null;
+  if (start.swap !== undefined && (!hasTurntable(params) || hitch !== null))
+    throw new Error('a swap body needs a turntable trailer, coupled from the start');
+  const swap =
+    hasTurntable(params) && start.swap !== undefined ? { params, body: start.swap.params } : null;
+  let swapRun: SwapRun | null = start.swap === undefined ? null : startSwap(start.swap);
+  /** `contacts`, with the swap body among them while it stands. */
+  const around: ContactQuery = (bodies) =>
+    swap === null || swapRun === null || swapRun.standing === null
+      ? contacts(bodies)
+      : standingContacts(swap.params, swap.body, swapRun.standing, swapRun, contacts)(bodies);
   type Parked = {
     readonly dolly: Vec2;
     /** The drawbar heading `contacts` stands at. */
@@ -200,7 +219,7 @@ export function createSimulation(
         const angle = pivot === 'coupling' ? couplingAngle(next) : turntableAngle(next);
         return { rejected: { reason: pivot, key: `${pivot}:${Math.sign(angle)}` }, soft: [] };
       }
-      yard = contacts(bodyFootprints(params, joints(params, next)));
+      yard = around(bodyFootprints(params, joints(params, next)));
       hit = stops(yard, solo ? 'truck' : 'trailer', v);
       soft = yard?.soft ?? [];
     } else {
@@ -218,7 +237,8 @@ export function createSimulation(
       return yard?.dock === true
         ? { rejected: null, soft: [], docked: true }
         : { rejected: null, soft };
-    const key = `contact:${hit.body}:${hit.obstacleId}`;
+    const kind = hit.swapStrike === undefined ? '' : `:${hit.swapStrike}`;
+    const key = `contact:${hit.body}:${hit.obstacleId}${kind}`;
     return { rejected: { reason: 'contact', key, contact: hit }, soft: [] };
   };
 
@@ -244,8 +264,16 @@ export function createSimulation(
       : null;
   };
 
-  /** Uncoupled, `next` with the drawbar yawed so the eye stays inside the funnel (`guided`); null where it jams. */
+  /**
+   * Uncoupled, `next` with the drawbar yawed so the eye stays inside the funnel (`guided`); null where it jams.
+   * Under a swap body, with the trailer yawed so its rear stays in the guide tunnel (`guidedUnder`).
+   */
   const guide = (next: KinematicState): KinematicState | null => {
+    if (swap !== null && swapRun !== null && swapRun.standing !== null && swapRun.under) {
+      const { dolly } = jointsOf(next);
+      const th2 = guidedUnder(swap.params, swap.body, swapRun.standing, dolly, next.th2);
+      return th2 === next.th2 ? next : { ...next, th2 };
+    }
     if (hitch === null || parked === null) return next;
     const pin = { ...jointsOf(next).coupling, heading: next.th0 };
     const th1 = guided(hitch.params, hitch.jaw, pin, parked.dolly, next.th1);
@@ -298,6 +326,20 @@ export function createSimulation(
     }
   };
 
+  /** A swap-body step at a standstill, where the order of work waits for it. */
+  const actSwap = (task: SwapTask): void => {
+    if (swap === null || swapRun === null) return;
+    const after = takeSwapStep(swap.body, swapRun, task, jointsOf(q));
+    if (after === swapRun) return;
+    swapRun = after;
+    // a strike whose cause the step removed no longer holds the truck
+    const strike = blocked === 'contact' ? blockedContact?.swapStrike : undefined;
+    if (strike === 'notLowered' || (strike !== undefined && after.standing === null)) {
+      blocked = null;
+      blockedContact = null;
+    }
+  };
+
   const snapshot = (): SimSnapshot => {
     const at = jointsOf(q);
     return {
@@ -343,6 +385,16 @@ export function createSimulation(
               faults: checklist.faults,
             },
           }),
+      ...(swap === null || swapRun === null
+        ? {}
+        : {
+            swap: swapState(
+              swap.body,
+              swapRun,
+              at,
+              (blocked === 'contact' ? blockedContact?.swapStrike : undefined) ?? null,
+            ),
+          }),
     };
   };
 
@@ -368,7 +420,10 @@ export function createSimulation(
         // a pivot stop belongs to the coupled rig
         if (blocked !== null && blocked !== 'contact') blocked = null;
       }
-      if (control.task !== undefined && isHitchTask(control.task) && speed === 0) act(control.task);
+      if (control.task !== undefined && speed === 0) {
+        if (isHitchTask(control.task)) act(control.task);
+        else actSwap(control.task);
+      }
       steer = approach(steer, control.steer, params.steerRate * DT);
       const delta = steer * params.maxRoadWheelAngle;
       let held = false;
@@ -411,6 +466,8 @@ export function createSimulation(
             struck.add(id);
           }
           if (hitch !== null && parked === null) checklist = towOff(checklist, speed * DT);
+          if (swap !== null && swapRun !== null)
+            swapRun = swapMoved(swap.params, swap.body, swapRun, jointsOf(q), speed * DT);
           travelledSinceRejection += Math.abs(speed) * DT;
           if (travelledSinceRejection >= EVENT_CLEAR_DISTANCE) incident.clear();
           const sign = Math.sign(speed);

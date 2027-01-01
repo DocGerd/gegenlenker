@@ -7,6 +7,7 @@ import { LIGHTING_MODES } from '../contracts/render';
 import { TRAILER_IDS, TRUCK_IDS } from '../contracts/vehicle';
 import {
   HITCH_TASKS,
+  SWAP_TASKS,
   type ContactQuery,
   type ControlVector,
   type SimSnapshot,
@@ -303,7 +304,7 @@ describe('replay', () => {
       version,
       changes: [{ step: 0, control: { ...ctl({ brake: true }), task } }],
     });
-    for (const task of HITCH_TASKS) {
+    for (const task of [...HITCH_TASKS, ...SWAP_TASKS]) {
       expect(parse(stepped(task))?.changes[0]?.control.task).toBe(task);
       expect(parse(stepped(task, 4))).toBeNull();
     }
@@ -413,7 +414,7 @@ describe('replay (property)', () => {
       brake: fc.boolean(),
       gear: fc.constantFrom('P', 'R', 'N', 'D'),
       uncouple: fc.constant(true as const),
-      task: fc.constantFrom(...HITCH_TASKS),
+      task: fc.constantFrom(...HITCH_TASKS, ...SWAP_TASKS),
     },
     { requiredKeys: ['steer', 'lever', 'brake', 'gear'] },
   );
