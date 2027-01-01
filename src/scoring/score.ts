@@ -6,16 +6,12 @@ import type {
   Tolerances,
 } from '../contracts/exercise';
 import type { LightingMode } from '../contracts/render';
-import {
-  SWAP_FAULTS,
-  type ControlVector,
-  type SimSnapshot,
-  type SwapFaults,
-} from '../contracts/sim';
+import { SWAP_FAULTS, type ControlVector, type SimSnapshot } from '../contracts/sim';
 import type { TrailerId, TruckId } from '../contracts/vehicle';
 import { wrapAngle } from '../sim/angle';
 import { NO_FAULTS, skippedAny } from '../sim/checklist';
 import { DT } from '../sim/constants';
+import { CLEAR_DISTANCE, NO_SWAP_FAULTS } from '../sim/swap';
 
 export const WAYPOINT_RADIUS = 3; // m, truck rear axle to waypoint
 
@@ -30,12 +26,6 @@ export const COUPLING_SPEED = 0.3;
 export const DRIVE_AWAY = 3;
 /** Hashed into the fingerprint of a run that couples only, after `SCORING_THRESHOLDS`. */
 export const COUPLING_THRESHOLDS = { COUPLING_SPEED, DRIVE_AWAY } as const;
-
-/** The trailer's distance (m) from the body it set down at which it has pulled clear. */
-export const SWAP_CLEAR = 1;
-/** For the fingerprint of a swap-body run only, after `SCORING_THRESHOLDS`. */
-export const SWAP_THRESHOLDS = { SWAP_CLEAR } as const;
-const NO_SWAP_FAULTS: SwapFaults = { unlocked: 0, legsDown: 0, notLevel: 0 };
 
 /** Judged on the swap body where the run has one, which stays behind once set down; else on the trailer. */
 export function targetError(s: SimSnapshot, zone: TargetZone): { position: number; angle: number } {
@@ -146,7 +136,7 @@ function swapDone(s: SimSnapshot, task: 'pickUp' | 'setDown'): boolean {
   if (swap === undefined || swap.height !== 'ride') return false;
   return task === 'pickUp'
     ? swap.carried && swap.locked && !swap.legsDown
-    : !swap.carried && swap.clear >= SWAP_CLEAR;
+    : !swap.carried && swap.clear >= CLEAR_DISTANCE;
 }
 
 /**
@@ -211,7 +201,7 @@ export function createRunTracker(exercise: ExerciseDefinition, role: Role = 'dri
         case 'swapSetdown':
           return s.swap?.carried === false;
         case 'clear':
-          return s.swap?.carried === false && s.swap.clear >= SWAP_CLEAR;
+          return s.swap?.carried === false && s.swap.clear >= CLEAR_DISTANCE;
         case 'level':
           // ride height before the set-down is no step done
           return s.swap?.carried === false && s.swap.height === 'ride';

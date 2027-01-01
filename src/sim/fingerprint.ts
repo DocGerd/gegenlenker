@@ -3,6 +3,7 @@ import type { Obstacle } from '../contracts/layout';
 import type { JawCatch, Pose2, StartState } from '../contracts/sim';
 import type { RigParams } from '../contracts/vehicle';
 import { SIM_CONSTANTS } from './constants';
+import { CLEAR_DISTANCE } from './swap';
 
 // Bump when simulation, collision or scoring behaviour changes, so stored runs and replays of old
 // behaviour are dropped. Not for which result is kept as the best (`recordBest`): a run's outcome is unchanged.
@@ -71,7 +72,7 @@ export function dataFingerprint({
     SIM_CONSTANTS,
     scoring,
     ...(jaw === undefined ? [] : [{ COUPLING_REVISION, ...jaw }]),
-    ...(swap === undefined ? [] : [{ SWAP_REVISION, ...swap }]),
+    ...(swap === undefined ? [] : [{ SWAP_REVISION, CLEAR_DISTANCE, ...swap }]),
   ]);
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {

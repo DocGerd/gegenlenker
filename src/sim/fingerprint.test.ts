@@ -46,6 +46,15 @@ describe('data fingerprint', () => {
     );
   });
 
+  // A swap-body run also changes with its data and SWAP_REVISION, which no other run hashes.
+  it('is pinned for the swap-body runs', () => {
+    const swap = { ...ids, layoutId: 'depot' } as const;
+    expect([
+      resolveRun({ ...swap, exerciseId: 'swap-pickup' }).fingerprint,
+      resolveRun({ ...swap, exerciseId: 'swap-setdown' }).fingerprint,
+    ]).toEqual(['b78f2beb', 'd03caf56']);
+  });
+
   // The low-loader's turntable runs, with a bent start and a swung parked trailer.
   it('is pinned for the Hüffermann trailer', () => {
     const huff = { ...ids, trailerId: 'hueffermann-hpa-24-81-l' } as const;

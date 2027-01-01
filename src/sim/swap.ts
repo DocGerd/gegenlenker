@@ -25,7 +25,7 @@ import { contactPoint, obbOverlap } from './collision';
 import { bodyFootprints } from './geometry';
 import type { Joints } from './kinematics';
 
-/** From the front end of the body it set down (m), where the trailer's rear stands clear of it. Estimate. */
+/** From the front end of the body it set down (m), where the trailer's rear stands clear of it: the sim's last step and the score wait for it. Estimate. */
 export const CLEAR_DISTANCE = 1;
 /** The trailer is against the front stop this near it (m): a little over the step at full speed that a hard stop takes back. */
 const AT_STOP = 0.03;

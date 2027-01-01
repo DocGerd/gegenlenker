@@ -5,8 +5,8 @@ import { claimStatusDisplay, offlineStatus, onOfflineStatus } from '../../../pwa
 import { buildLabel } from '../../build-info';
 import { CHANNEL } from '../../channel';
 import { replayContext } from '../../exercise-text';
-import { currentSettings } from '../../settings';
-import { couples, entryHeading } from '../catalogue';
+import { currentSettings, type Towing } from '../../settings';
+import { entryHeading, towingOf } from '../catalogue';
 import { continueEntry } from '../continue';
 import {
   holds,
@@ -49,8 +49,8 @@ function replayLabel(log: InputLog): string {
 }
 
 /** The chosen value's name as the setup screen shows it to `role`, without the field name. */
-function valueLabel(id: OptionId, role: Role = 'driver', coupled = false): string {
-  const { field, value } = entryOption(currentSettings(), id, role, coupled);
+function valueLabel(id: OptionId, role: Role = 'driver', towing: Towing = 'any'): string {
+  const { field, value } = entryOption(currentSettings(), id, role, towing);
   const choice = field.choices.find((c) => c.value === value);
   return choice === undefined ? '' : labelOf(choice);
 }
@@ -62,7 +62,7 @@ function continueLines({ state }: TitleContext): readonly string[] {
   const role = entry.role === 'einweiser' && entry.kind === 'yard' ? [t('roleEinweiser')] : [];
   return [
     entryHeading(entry),
-    `${valueLabel('truck')} · ${valueLabel('trailer', entry.role, couples(entry))}`,
+    `${valueLabel('truck')} · ${valueLabel('trailer', entry.role, towingOf(entry))}`,
     [...role, valueLabel('lighting'), valueLabel('driveView', entry.role)].join(' · '),
   ];
 }

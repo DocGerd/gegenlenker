@@ -15,7 +15,7 @@ import {
 import { setLanguage, t, type Lang } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/en';
 import { trailers, trucks } from '../../vehicles/registry';
-import { runTrailer, updateSettings, type Settings } from '../settings';
+import { runTrailer, towable, updateSettings, type Settings, type Towing } from '../settings';
 import { applyTheme } from '../theme';
 
 export type OptionId =
@@ -224,18 +224,24 @@ const PAUSE_FIELDS: Readonly<Record<Role, readonly OptionId[]>> = {
 /** What a running drive can take: shown in the pause sheet, in this order. */
 export const pauseFields = (role: Role): readonly OptionId[] => PAUSE_FIELDS[role];
 
-/** The Trailer row of an exercise that couples: the trailer it couples to, never none. */
-const COUPLED_TRAILER_FIELD: OptionField = { ...OPTION_FIELDS.trailer, choices: TRAILER_CHOICES };
+/** The Trailer row of an entry that needs one: the trailers it takes, never none. */
+const neededTrailerField = (towing: Towing): OptionField => {
+  const offered: readonly string[] = towable(towing);
+  return {
+    ...OPTION_FIELDS.trailer,
+    choices: TRAILER_CHOICES.filter(({ value }) => offered.includes(value)),
+  };
+};
 
-/** The field and its value as the setup shows them to `role`; `coupled`: an exercise that couples (`couples`). */
+/** The field and its value as the setup of an entry with `towing` (`towingOf`) shows them to `role`. */
 export function entryOption(
   settings: Settings,
   id: OptionId,
   role: Role,
-  coupled: boolean,
+  towing: Towing,
 ): { readonly field: OptionField; readonly value: string } {
-  return coupled && id === 'trailer'
-    ? { field: COUPLED_TRAILER_FIELD, value: settings.trailerId }
+  return towing !== 'any' && id === 'trailer'
+    ? { field: neededTrailerField(towing), value: runTrailer(settings, towing) ?? NO_TRAILER }
     : { field: roleField(id, role), value: optionValue(settings, id) };
 }
 
@@ -244,7 +250,7 @@ export function optionValue(settings: Settings, id: OptionId): string {
     case 'truck':
       return settings.truckId;
     case 'trailer':
-      return runTrailer(settings) ?? NO_TRAILER;
+      return runTrailer(settings, 'any') ?? NO_TRAILER;
     case 'lighting':
       return settings.lighting;
     case 'driveView':

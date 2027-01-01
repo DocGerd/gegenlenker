@@ -9,16 +9,16 @@ import type { MessageKey } from '../../../i18n/en';
 import { formatNumber, formatSeconds, t } from '../../../i18n/i18n';
 import { bestKey } from '../../../scoring/best';
 import type { RunConfig } from '../../drive';
-import { currentSettings, runTrailer } from '../../settings';
+import { currentSettings, runTrailer, type Towing } from '../../settings';
 import { bestResults } from '../../storage';
 import {
-  couples,
   entryHeading,
   entryKey,
   entryOf,
   offeredRoles,
   runConfigOf,
   SETUP_STEPS,
+  towingOf,
   type EntryRef,
 } from '../catalogue';
 import { choiceRow } from '../choice-row';
@@ -83,9 +83,7 @@ function paintBests(block: HTMLElement, exercise: ExerciseDefinition): void {
   const best = bestResults();
   const settings = currentSettings();
   const { truckId, lighting, mirrorsOnly } = settings;
-  const trailerId = couples({ kind: 'exercise', id: exercise.id })
-    ? settings.trailerId
-    : runTrailer(settings);
+  const trailerId = runTrailer(settings, towingOf({ kind: 'exercise', id: exercise.id }));
   const lines = [false, true]
     .map(
       (assisted) => best[bestKey(exercise.id, truckId, trailerId, assisted, lighting, mirrorsOnly)],
@@ -96,12 +94,9 @@ function paintBests(block: HTMLElement, exercise: ExerciseDefinition): void {
 }
 
 /** Which of the chosen vehicles' turning data is estimated, flagged under the vehicle rows; empty when all is sourced. */
-function paintEstimates(block: HTMLElement, coupled: boolean): void {
+function paintEstimates(block: HTMLElement, towing: Towing): void {
   const settings = currentSettings();
-  const flags = estimateFlags(
-    settings.truckId,
-    coupled ? settings.trailerId : runTrailer(settings),
-  );
+  const flags = estimateFlags(settings.truckId, runTrailer(settings, towing));
   const lines = flags.map(({ vehicle, params }) => {
     const line = element('p', 'menu-estimate');
     line.append(
@@ -139,14 +134,14 @@ export function setupScreen(ctx: SetupContext): {
   const stepId = entry.steps[ctx.step];
   if (stepId === undefined) throw new Error(`${entryKey(ctx.entry)} has no setup step ${ctx.step}`);
   const fields = SETUP_STEPS[stepId];
-  const coupled = couples(ctx.entry);
+  const towing = towingOf(ctx.entry);
   const estimates = element('div', 'menu-estimates');
   estimates.dataset['menu'] = 'estimates';
   const optionRow = (id: OptionId): HTMLFieldSetElement => {
-    const { field, value } = entryOption(currentSettings(), id, role, coupled);
+    const { field, value } = entryOption(currentSettings(), id, role, towing);
     return choiceRow(field, value, (picked) => {
       if (!applyOption(id, picked)) return;
-      paintEstimates(estimates, coupled);
+      paintEstimates(estimates, towing);
       if (exercise !== null && role === 'driver') paintBests(bests, exercise);
     });
   };
@@ -181,7 +176,7 @@ export function setupScreen(ctx: SetupContext): {
       }),
     );
   }
-  paintEstimates(estimates, coupled);
+  paintEstimates(estimates, towing);
   options.append(...rows, estimates, element('p', 'menu-note', t('estimateNote')));
 
   const last = ctx.step + 1 >= entry.steps.length;

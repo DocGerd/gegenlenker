@@ -8,9 +8,9 @@ import { ignoreHeldBrakeKeys } from '../held-keys';
 import { currentSettings } from '../settings';
 import { bestResults } from '../storage';
 import {
-  couples,
   offeredEntry,
   runConfigOf,
+  towingOf,
   type EntryKind,
   type EntryRef,
   type Role,
@@ -81,9 +81,9 @@ export function showMenu(root: HTMLElement, deps: MenuDeps, initial: NavState = 
     const settings = currentSettings();
     const last = lastEntryOf(settings.lastEntry, deps.replay?.log ?? null);
     return {
-      // an exercise that couples is driven with a trailer, solo or not
+      // an exercise that needs a trailer is driven with one, solo or not
       done: EXERCISE_IDS.filter((id) =>
-        exerciseDone(best, id, settings.solo && !couples({ kind: 'exercise', id })),
+        exerciseDone(best, id, settings.solo && towingOf({ kind: 'exercise', id }) === 'any'),
       ),
       replayable: deps.replay !== null,
       hasNews: false,
