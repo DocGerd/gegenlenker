@@ -4,7 +4,6 @@ import {
   DirectionalLight,
   HemisphereLight,
   Layers,
-  LightProbe,
   type Light,
   SphericalHarmonics3,
   Vector3,
@@ -37,6 +36,7 @@ import {
   SHADOW_ONLY_LAYER,
   TOP_DOWN_LAYERS,
 } from './seams';
+import { SkyLight } from './sky-light';
 import { isShadowCamera } from './sun-shadow';
 
 // the scene tokens are theme-independent
@@ -69,7 +69,7 @@ function normals(): Vector3[] {
   return out;
 }
 
-it('bakes with the SH basis three evaluates the light probe with', () => {
+it('bakes with the SH basis three evaluates the sky light with', () => {
   const basis: number[] = [];
   for (const d of [new Vector3(1, 2, 3), new Vector3(-0.3, 0.1, 0.9), new Vector3(0, -1, 0)]) {
     d.normalize();
@@ -112,9 +112,9 @@ describe('light rig', () => {
     const all = rig.object.children;
     const [legacySun, sun] = all.filter((l) => l instanceof DirectionalLight);
     const ambient = all.find((l) => l instanceof HemisphereLight);
-    const probe = all.find((l) => l instanceof LightProbe);
-    if (!legacySun || !sun || !ambient || !probe) throw new Error('missing lights');
-    return { legacy: [legacySun, ambient], hdri: [sun, probe], sun, probe };
+    const skyLight = all.find((l) => l instanceof SkyLight);
+    if (!legacySun || !sun || !ambient || !skyLight) throw new Error('missing lights');
+    return { legacy: [legacySun, ambient], hdri: [sun, skyLight], sun, skyLight };
   };
   const only = (layer: number) => (l: Light) => l.layers.mask === 1 << layer;
 
@@ -148,45 +148,45 @@ describe('light rig', () => {
 
   it('dims the HDRI rig only', () => {
     const rig = createLightRig(scene);
-    const { legacy, sun, probe } = lights(rig);
+    const { legacy, sun, skyLight } = lights(rig);
     const before = legacy.map((l) => l.intensity);
     rig.setLevels({ sun: 0.25, ambient: 0.5, tint: null });
     expect(sun.intensity).toBeCloseTo(perspectiveLight(scene).sunIntensity * 0.25, 6);
-    expect(probe.intensity).toBe(0.5);
+    expect(skyLight.intensity).toBe(0.5);
     expect(legacy.map((l) => l.intensity)).toEqual(before);
   });
 
   it('scales the legacy lights only, and a share of 1 gives the day intensities back', () => {
     const rig = createLightRig(scene);
-    const { legacy, sun, probe } = lights(rig);
-    const [day, hdri] = [legacy.map((l) => l.intensity), [sun.intensity, probe.intensity]];
+    const { legacy, sun, skyLight } = lights(rig);
+    const [day, hdri] = [legacy.map((l) => l.intensity), [sun.intensity, skyLight.intensity]];
     rig.setTopDownLight(0.5);
     expect(legacy.map((l) => l.intensity)).toEqual(day.map((i) => i * 0.5));
-    expect([sun.intensity, probe.intensity]).toEqual(hdri);
+    expect([sun.intensity, skyLight.intensity]).toEqual(hdri);
     rig.setTopDownLight(1);
     expect(legacy.map((l) => l.intensity)).toEqual(day);
   });
 
-  it('lights the night from a uniform tinted probe and gives the day sky back unchanged', () => {
+  it('lights the night from a uniform tinted sky light and gives the day sky back unchanged', () => {
     const rig = createLightRig(scene);
-    const { sun, probe } = lights(rig);
-    const day = probe.sh.coefficients.map((c) => c.toArray());
+    const { sun, skyLight } = lights(rig);
+    const day = skyLight.sh.coefficients.map((c) => c.toArray());
     const dayIntensity = sun.intensity;
     rig.setSplit(true);
     rig.setLevels({ sun: 0, ambient: NIGHT_AMBIENT, tint: NIGHT_TINT });
     expect(sun.intensity).toBe(0);
     expect(sun.visible).toBe(true);
-    const up = probe.sh.getIrradianceAt(new Vector3(0, 1, 0), new Vector3());
-    const side = probe.sh.getIrradianceAt(new Vector3(1, 0, 0), new Vector3());
+    const up = skyLight.sh.getIrradianceAt(new Vector3(0, 1, 0), new Vector3());
+    const side = skyLight.sh.getIrradianceAt(new Vector3(1, 0, 0), new Vector3());
     NIGHT_TINT.forEach((t, i) => {
       expect(up.getComponent(i)).toBeCloseTo(Math.PI * t, 5);
       expect(side.getComponent(i)).toBeCloseTo(Math.PI * t, 5);
     });
-    expect(probe.intensity).toBe(NIGHT_AMBIENT);
+    expect(skyLight.intensity).toBe(NIGHT_AMBIENT);
     rig.setLevels({ sun: 1, ambient: 1, tint: null });
-    expect(probe.sh.coefficients.map((c) => c.toArray())).toEqual(day);
+    expect(skyLight.sh.coefficients.map((c) => c.toArray())).toEqual(day);
     expect(sun.intensity).toBe(dayIntensity);
-    expect(probe.intensity).toBe(1);
+    expect(skyLight.intensity).toBe(1);
   });
 
   describe('sun shadow', () => {

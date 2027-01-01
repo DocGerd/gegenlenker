@@ -48,7 +48,7 @@
   "dependencies": {
     "@fontsource/geist": "^6.0.0",
     "@fontsource/geist-mono": "^6.0.0",
-    "three": "^0.187.0",
+    "three": "^0.188.0",
     "workbox-window": "^7.4.1"
   },
   "devDependencies": {
@@ -58,7 +58,7 @@
     "@gltf-transform/functions": "^4.5.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
-    "@types/three": "^0.187.0",
+    "@types/three": "^0.188.0",
     "eslint": "^10.17.0",
     "fast-check": "^5.0.1",
     "ktx-parse": "2.0.0",

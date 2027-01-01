@@ -23,14 +23,7 @@ import {
   vec3,
   vertexColor,
 } from 'three/tsl';
-import {
-  MeshStandardNodeMaterial,
-  type Node,
-  type NodeBuilder,
-  PhysicalLightingModel,
-  PMREMGenerator,
-  type WebGPURenderer,
-} from 'three/webgpu';
+import { type Node, PMREMGenerator, type WebGPURenderer } from 'three/webgpu';
 import type { LightingMode, ScenePalette } from '../contracts/render';
 import { createSceneSky, domeGround } from './scene-sky';
 import { GRADE_SHADER_MARKER, gradeDisabled, setGraded } from './grade';
@@ -49,6 +42,7 @@ import {
   withSlot,
 } from './lamp-lens';
 import { REALISM_HUES } from './realism-hues';
+import { ReflectiveNodeMaterial } from './reflective-material';
 import { enableLayers, gpuLost, TOP_DOWN_LAYERS } from './seams';
 import { GRIME_MARKER, weatheringNodes } from './vehicle-weathering';
 
@@ -81,46 +75,12 @@ export const METAL_HUE = REALISM_HUES.whiteAluminium;
 /** Named in the generated shader, so a shader error can be traced to this material. */
 export const VEHICLE_SHADER_MARKER = 'vehicleGlass';
 
-type LightingContext = {
-  readonly iblIrradiance: Node<'vec3'>;
-  readonly reflectedLight: {
-    readonly directSpecular: Node<'vec3'>;
-    readonly indirectSpecular: Node<'vec3'>;
-  };
-};
-
-/**
- * No diffuse light from the sky map: the hemisphere light already is the ambient term, so the
- * diffuse shading stays the Lambert look and the map only adds reflections. Both specular terms
- * are scaled by `share`. Relies on three internals; vehicle-pbr.test.ts pins them.
- */
-export class VehicleLightingModel extends PhysicalLightingModel {
-  readonly share: Node<'float'>;
-
-  constructor(share: Node<'float'>) {
-    super();
-    this.share = share;
-  }
-
-  override start(builder: NodeBuilder): void {
-    super.start(builder);
-    const { reflectedLight } = builder.context as LightingContext;
-    reflectedLight.directSpecular.mulAssign(this.share);
-    reflectedLight.indirectSpecular.mulAssign(this.share);
-  }
-
-  override indirectSpecular(builder: NodeBuilder): void {
-    (builder.context as LightingContext).iblIrradiance.assign(vec3(0));
-    super.indirectSpecular(builder);
-  }
-}
-
 /**
  * Roles: glass (`GLASS_SLOT`) and aluminium (by vertex colour) get their own roughness, metalness
  * and specular share. Everything but glass weathers (`vehicle-weathering.ts`) by `weathering`, a
  * uniform, so the `vehicleWeathering` flag shares one program.
  */
-export class VehicleNodeMaterial extends MeshStandardNodeMaterial {
+export class VehicleNodeMaterial extends ReflectiveNodeMaterial {
   static override get type(): string {
     return 'VehicleNodeMaterial';
   }
@@ -155,10 +115,6 @@ export class VehicleNodeMaterial extends MeshStandardNodeMaterial {
   /** Road grime and surface variation, the `vehicleWeathering` flag. */
   setWeathering(on: boolean): void {
     this.weathering.value = on ? 1 : 0;
-  }
-
-  override setupLightingModel(): VehicleLightingModel {
-    return new VehicleLightingModel(this.specularShare);
   }
 }
 
