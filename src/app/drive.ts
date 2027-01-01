@@ -262,7 +262,7 @@ export function startDrive(
   const { renderer } = view;
   // The pause sheet can change it during the drive.
   let graphics = view.graphics;
-  renderer.setScene(layout, truck, trailer);
+  renderer.setScene(layout, truck, trailer, start.swap?.params);
   // Set by anything visual besides a sim step; a frame with neither is not redrawn.
   let dirty = true;
   // An asset that lands while the run is paused must still show.
