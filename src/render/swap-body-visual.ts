@@ -146,7 +146,10 @@ export function swapBodyGeometry(
 const across = (side: number, from: number, to: number): readonly [number, number] =>
   side > 0 ? [from, to] : [-to, -from];
 
-/** The body's top-down token, by day and at night, and its contact shadow while it stands. */
+/**
+ * The body's top-down token, by day and at night, and its contact shadow while it stands. Standing it is an
+ * obstacle, so the token then takes the hue of the parked trailers, which contrasts with the yard.
+ */
 function standingParts(
   res: ReturnType<typeof resources>,
   palette: ScenePalette,
@@ -154,12 +157,14 @@ function standingParts(
   swap: SwapParams,
 ) {
   const hw = size.width / 2;
-  const token = res.mesh(
-    box([0, size.length], [-hw, hw], [0, size.height]),
-    res.material(palette.body),
-  );
+  const night = nightPalette(palette);
+  const hues = {
+    carried: { token: res.material(palette.body), twin: res.material(night.body) },
+    parked: { token: res.material(palette.parked), twin: res.material(night.parked) },
+  };
+  const token = res.mesh(box([0, size.length], [-hw, hw], [0, size.height]), hues.carried.token);
   token.layers.set(AIDS_LAYER);
-  const twin = res.twin(token, res.material(nightPalette(palette).body), () => true);
+  const twin = res.twin(token, hues.carried.twin, () => true);
   const plan = swapBodySchematic(palette, {
     length: size.length,
     legGap: swap.legGap,
@@ -181,7 +186,17 @@ function standingParts(
       SHADOW_HEIGHT,
     ),
   );
-  return { token, twin, plan, shadow };
+  return {
+    token,
+    twin,
+    plan,
+    shadow,
+    setCarried(carried: boolean): void {
+      const hue = carried ? hues.carried : hues.parked;
+      token.material = hue.token;
+      twin.material = hue.twin;
+    },
+  };
 }
 
 /** The swap body on `spec`'s carrier, or null for a trailer that carries none; with `swap` it follows `snapshot.swap`. */
@@ -238,7 +253,9 @@ export function proceduralSwapBody(
         : swap.standHeight;
       const { token, twin, plan, shadow } = standing;
       for (const m of [mesh, token, twin]) m.position.y = floor;
-      shadow.visible = plan.guide.visible = !carried;
+      standing.setCarried(carried);
+      shadow.visible = !carried;
+      plan.guide.visible = !carried && state?.seated !== true;
       plan.legs.visible = legsDown = state?.legsDown ?? false;
       mesh.geometry = geometry();
       res.syncBlobs();

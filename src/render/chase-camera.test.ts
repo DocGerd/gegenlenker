@@ -7,6 +7,7 @@ import { KIT_FOOTPRINTS } from '../content/kit';
 import { resolveLayout } from '../content/resolve-layout';
 import { BOUNDS } from '../content/street';
 import {
+  CHASE_AZIMUTH,
   CHASE_PITCH,
   CHASE_TILT,
   CHASE_ZOOM,
@@ -279,6 +280,28 @@ describe('chase camera', () => {
       DEFAULT_TOP_DOWN_VIEW,
     ).position;
     expect(aside.distanceTo(clear)).toBeLessThan(1e-9);
+  });
+
+  it('neither jumps nor enters a body the rig backs under, seen from behind', () => {
+    const { rig } = posed(0, 0, { x: 0, y: 0, heading: 0 }, 0, 0);
+    const halfLength = 3.7;
+    const height = 4;
+    const STEP = 0.1;
+    for (const frame of FRAMES) {
+      for (const panX of [Math.PI * 0.6, Math.PI - CHASE_AZIMUTH.default]) {
+        let last: Vector3 | null = null;
+        for (let ahead = 30; ahead >= 0; ahead -= STEP) {
+          const cx = rig.centre.x - 0.3 - ahead - halfLength;
+          const obb = { cx, cy: rig.centre.y, halfLength, halfWidth: 1.3, heading: 0 };
+          const body = { obb, height, liftOnly: true } as const;
+          const view = { zoom: 1, panX, panY: 0 };
+          const { position } = place({ ...rig, colliders: [body] }, frame, view);
+          expect(inside(obb, position.x, -position.z) && position.y < height).toBe(false);
+          if (last !== null) expect(position.distanceTo(last)).toBeLessThan(0.1);
+          last = position.clone();
+        }
+      }
+    }
   });
 
   describe('arm', () => {
