@@ -524,6 +524,12 @@
   padding-block: var(--space-1);
 }
 
+/* A free yard's card has no brief or tasks: one row of it stands lower than the button beside it, which the view row would run under. */
+.hud-topdown .hud-goal:has(> .hud-goal-brief:empty) {
+  min-height: var(--size-target);
+  align-content: center;
+}
+
 /* The 24 px targets overhang their rows: the card without a top-down pane has to stay below the sight cone. */
 .hud-step .hud-uncouple,
 .hud-goal-head:has(.hud-step) .hud-goal-toggle {
@@ -1149,9 +1155,14 @@
   max-width: min(24rem, calc(100% - var(--hud-inset) - var(--hud-lever-clear)));
 }
 
-/* A free yard's swap-body card, which has no brief: at the lowest screen its longest step name reaches under the sight cone. */
+/* The free yard's card, without a pane: one row would reach the key legend, and at the lowest screen two of full padding reach under the sight cone. */
 .hud[data-mirrors] .hud-goal:has(> .hud-goal-brief:empty) {
   padding-block: var(--space-1);
+}
+
+/* A column, so the card is as wide as the step alone: a wrapped row keeps the width of both. */
+.hud[data-mirrors] .hud-goal:has(> .hud-goal-brief:empty) .hud-goal-head {
+  flex-direction: column;
 }
 
 /* The task row clips at the title's width rather than widening the folded card towards the key legend. */
