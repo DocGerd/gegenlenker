@@ -38,7 +38,7 @@ import type { GovernorTrace } from './governor';
 import { perfRequested } from './perf-overlay';
 import { createThreeSceneRenderer } from './three-renderer';
 import { createVehicleEnvironment } from './vehicle-pbr';
-import { KIT_SHADOW_SAMPLES, startYardKit } from './yard-kit';
+import { leafShadowSample, startYardKit } from './yard-kit';
 import { proceduralTrailer, proceduralTruck } from './vehicle-visual';
 
 export { chaseViewAvailable, lookAroundAvailable } from './quality';
@@ -163,7 +163,7 @@ export function createSceneRenderer(backend?: BackendRequest): SceneRenderer {
     (gpu) =>
       precompileGrade(gpu, [
         skylineGradeSample,
-        ...KIT_SHADOW_SAMPLES,
+        leafShadowSample,
         lampLitSample,
         () => lampLitSample(true),
         pbrGroundNightSample,
