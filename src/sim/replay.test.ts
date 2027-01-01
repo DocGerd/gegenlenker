@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { EXERCISE_IDS, ROLES, type EinweiserTrack, type InputLog } from '../contracts/exercise';
 import { SIGN_IDS } from '../contracts/einweiser';
@@ -466,8 +466,8 @@ describe('replay (property)', () => {
   const fingerprint = (r: RunIds): string =>
     [r.layoutId, r.exerciseId, r.truckId, r.trailerId, r.role].join('/');
 
-  it('a serialised input log parses back to itself, and only for its own fingerprint', () => {
-    fc.assert(
+  it('a serialised input log parses back to itself, and only for its own fingerprint', async () => {
+    await fc.assert(
       fc.property(log, (l) => {
         const raw = serializeInputLog(l, fingerprint);
         expect(parseInputLog(raw, fingerprint)).toEqual(l);
@@ -489,7 +489,7 @@ describe('replay (property)', () => {
     }
   });
 
-  it('any held control sequence replays to the live snapshots, and seeking agrees', () => {
+  it('any held control sequence replays to the live snapshots, and seeking agrees', async () => {
     const noContact: ContactQuery = () => null;
     const makeSim = () => createSimulation(params, start, noContact);
     const held = fc
@@ -498,7 +498,7 @@ describe('replay (property)', () => {
     const seek = fc.integer({ min: -2, max: 250 });
     const store = (): string => 'data-a';
     let deduped = false;
-    fc.assert(
+    await fc.assert(
       fc.property(held, fc.array(seek, { maxLength: 6 }), (controls, seeks) => {
         const sim = makeSim();
         const recorder = createInputRecorder();
