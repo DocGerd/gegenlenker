@@ -5,7 +5,13 @@ import { layouts } from '../content/registry';
 import { resolveLayout } from '../content/resolve-layout';
 import { perspectiveSunDirection } from './light-rig';
 import type { ShadowFocus } from './seams';
-import { CASTER_HEIGHT, fitSunShadow, SHADOW_MAP_SIZE, type SunShadowFit } from './sun-shadow';
+import {
+  CASTER_HEIGHT,
+  fitSunShadow,
+  includeInFocus,
+  SHADOW_MAP_SIZE,
+  type SunShadowFit,
+} from './sun-shadow';
 
 const SUN = perspectiveSunDirection();
 const HALF_LENGTH = 8;
@@ -134,5 +140,34 @@ describe('fitSunShadow', () => {
     expect(direction.distanceTo(SUN)).toBeLessThan(1e-9);
     expect(f.near).toBeGreaterThan(0);
     expect(f.far).toBeGreaterThan(f.near);
+  });
+});
+
+describe('includeInFocus', () => {
+  const rig: ShadowFocus = { x: 5, y: -3, radius: RADIUS };
+  const body = (distance: number): ShadowFocus => ({
+    x: rig.x - distance * Math.cos(0.7),
+    y: rig.y - distance * Math.sin(0.7),
+    radius: 4,
+  });
+
+  it('takes in a second caster the box would cut, at one box size', () => {
+    const sizes = new Set<number>();
+    for (const distance of [12, 16, 20]) {
+      const other = body(distance);
+      const focus = includeInFocus(rig, other);
+      expect(focus).not.toBe(rig);
+      sizes.add(fit(focus).half);
+      for (const { x, y, radius } of [rig, other])
+        expect(Math.hypot(x - focus.x, y - focus.y) + radius).toBeLessThanOrEqual(
+          focus.radius + 1e-9,
+        );
+    }
+    expect(sizes.size).toBe(1);
+  });
+
+  it('keeps to the rig when the caster is within its box already or too far off', () => {
+    expect(includeInFocus(rig, body(0))).toBe(rig);
+    expect(includeInFocus(rig, body(200))).toBe(rig);
   });
 });

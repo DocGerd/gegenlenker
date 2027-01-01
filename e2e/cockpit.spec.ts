@@ -222,6 +222,14 @@ test(
 const isYard = (p: number[] | undefined): boolean =>
   p !== undefined && !isSky(p) && p.reduce((a, b) => a + b, 0) > 450;
 
+/** Yard ground in the sun or, where the sun casts, in the shadow of the vehicle: dark, but still a near-neutral grey, unlike its blue body and black chassis. */
+const isShadedYard = (p: number[] | undefined): boolean =>
+  isYard(p) ||
+  (p !== undefined &&
+    !isSky(p) &&
+    p.reduce((a, b) => a + b, 0) > 240 &&
+    Math.max(...p) - Math.min(...p) < 40);
+
 /** Probe points in the lower half of a mirror, on three columns hugging its left or right edge. */
 function edgePoints(width: number, height: number, side: 'left' | 'right') {
   const columns = [0.03, 0.08, 0.13].map((f) => Math.round(width * (side === 'left' ? f : 1 - f)));
@@ -231,8 +239,8 @@ function edgePoints(width: number, height: number, side: 'left' | 'right') {
   return rows.flatMap((y) => columns.map((x) => [x, y] as const));
 }
 
-const yardShare = (pixels: (number[] | undefined)[]): number =>
-  pixels.filter(isYard).length / pixels.length;
+const yardShare = (pixels: (number[] | undefined)[], yard = isYard): number =>
+  pixels.filter(yard).length / pixels.length;
 
 /**
  * Probe points of one mirror: sky above ground at its centre column, then the edge columns. The
@@ -305,6 +313,7 @@ for (const pair of MIRROR_PAIRS) {
           width: Math.max(...boxes.map((b) => b.x + b.width)) - left,
           height: Math.max(...boxes.map((b) => b.y + b.height)) - top,
         };
+        const yard = QUALITY_FLAGS[preset].sunShadow ? isShadedYard : isYard;
         const sample = async () => {
           const probes = boxes.map((box) => {
             const dx = Math.round(box.x - area.x);
@@ -339,8 +348,8 @@ for (const pair of MIRROR_PAIRS) {
                 centre.slice(0, -1).some(pair.sky) &&
                 !ground.some(pair.sky) &&
                 ground.some(isGround),
-              outerYard: yardShare(edges[outer]),
-              innerYard: yardShare(edges[inner]),
+              outerYard: yardShare(edges[outer], yard),
+              innerYard: yardShare(edges[inner], yard),
             };
           });
         };

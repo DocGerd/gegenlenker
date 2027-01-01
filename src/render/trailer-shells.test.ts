@@ -416,6 +416,9 @@ describe.each(TURNTABLE_IDS)('trailer shell swap of %s', (id) => {
     const tokens = twins.map((t) => parts.find((m) => m !== t && m.geometry === t.geometry));
     // the dolly chassis token keeps the drawbar at rest: perspective copies or the shell always stand in for it
     const { dolly } = partsOf(visual);
+    // a swap body is a part of its own in the perspective views (`swap-body-visual.ts`)
+    const isSwapBody = (token: Mesh): boolean =>
+      isBox && new Box3().setFromObject(token).max.y > trailerFrame(spec).deck + 1;
     for (const shelled of [false, true]) {
       for (const night of [false, true]) {
         visual.setLook(
@@ -431,7 +434,7 @@ describe.each(TURNTABLE_IDS)('trailer shell swap of %s', (id) => {
           expect(topDown.includes(token), label).toBe(!night);
           for (const view of ['cockpit', 'mirror', 'chase'] as const) {
             expect(seenBy(visual.object, sees[view]).includes(token), `${label} ${view}`).toBe(
-              !shelled && token.parent !== dolly,
+              !shelled && token.parent !== dolly && !isSwapBody(token),
             );
             expect(sees[view].test(twin.layers)).toBe(false);
           }
@@ -442,7 +445,7 @@ describe.each(TURNTABLE_IDS)('trailer shell swap of %s', (id) => {
 
   it(
     isBox
-      ? 'replaces the detail by one without the swap body marking, and adds the shell'
+      ? 'replaces the detail by one without the side markers on the swap body, and adds the shell'
       : 'replaces the detail by one that follows the deck, and adds the shell',
     async () => {
       const shell = await load(id);
@@ -464,7 +467,7 @@ describe.each(TURNTABLE_IDS)('trailer shell swap of %s', (id) => {
       const full = vertices(removed[0] ?? shell.trailer.mesh);
       expect(added[0]?.castShadow).toBe(true);
       expect(detail).toBeGreaterThan(0);
-      // the swap body's marking drops out of the box trailer's detail
+      // the side markers over the swap body drop out of the box trailer's detail
       if (isBox) expect(detail).toBeLessThan(full);
     },
   );
