@@ -1,5 +1,5 @@
 import { DataTexture, DirectionalLight, SpotLight, type Texture } from 'three';
-import { WebGPURenderer } from 'three/webgpu';
+import { type MeshStandardNodeMaterial, WebGPURenderer } from 'three/webgpu';
 import { afterEach, describe, expect, it } from 'vitest';
 import { GRADE_SHADER_MARKER, setGradeDisabled } from './grade';
 import { GROUND_PBR_MARKER } from './ground-pbr-material';
@@ -11,6 +11,7 @@ import {
   SAMPLER_CEILING,
   SHADOW_SAMPLERS,
 } from './ground-pbr-spec';
+import { PlainOcclusionLightingModel } from './plain-occlusion';
 import { SkyLight } from './sky-light';
 import type { TextureMaps } from './texture-set';
 import { FLOOD_SHADOW } from './yard-lights';
@@ -120,6 +121,13 @@ describe('PBR ground precompile', () => {
   ])('rejects when %s', async (_, gl) => {
     await expect(precompileGroundPbr(gl, maps)).rejects.toThrow();
   });
+});
+
+it('lights the PBR ground with its authored occlusion', () => {
+  const sample = pbrGroundNightSample();
+  const material = sample.mesh.material as MeshStandardNodeMaterial;
+  expect(material.setupLightingModel()).toBeInstanceOf(PlainOcclusionLightingModel);
+  sample.dispose();
 });
 
 describe('the PBR ground at night', () => {

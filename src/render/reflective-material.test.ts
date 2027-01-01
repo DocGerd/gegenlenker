@@ -18,6 +18,10 @@ class LitMaterial extends ReflectiveNodeMaterial {
 afterEach(() => vi.restoreAllMocks());
 
 describe('reflective material', () => {
+  it('keeps the plain occlusion under its scaled reflections', () => {
+    expect(new LitMaterial().setupLightingModel()).toBeInstanceOf(PlainOcclusionLightingModel);
+  });
+
   it('relies on lighting internals this three still has', () => {
     for (const method of ['start', 'indirectDiffuse'] as const) {
       expect(Object.hasOwn(PhysicalLightingModel.prototype, method), method).toBe(true);
