@@ -4,7 +4,7 @@ import {
   type EinweiserResult,
 } from '../contracts/einweiser';
 import type { ExerciseDefinition, RunResult, Tolerances } from '../contracts/exercise';
-import { COUPLING_FAULTS, type CouplingFault } from '../contracts/sim';
+import { COUPLING_FAULTS, SWAP_FAULTS, type CouplingFault, type SwapFault } from '../contracts/sim';
 import { skippedAny } from '../sim/checklist';
 import { withinTolerance } from './score';
 
@@ -33,6 +33,10 @@ export const stepLines = (r: RunResult): readonly { fault: CouplingFault; count:
     ? []
     : COUPLING_FAULTS.map((fault) => ({ fault, count: faults[fault] }));
 };
+
+/** The steps a swap-body run drove off without, a line per kind. */
+export const swapLines = ({ swap }: RunResult): readonly { fault: SwapFault; count: number }[] =>
+  swap === undefined ? [] : SWAP_FAULTS.map((fault) => ({ fault, count: swap.faults[fault] }));
 
 /** A driver's run of a procedure exercise that missed its target for a skipped step. */
 export const stepsSkipped = (

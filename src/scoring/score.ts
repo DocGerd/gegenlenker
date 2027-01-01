@@ -6,7 +6,12 @@ import type {
   Tolerances,
 } from '../contracts/exercise';
 import type { LightingMode } from '../contracts/render';
-import type { ControlVector, SimSnapshot } from '../contracts/sim';
+import {
+  SWAP_FAULTS,
+  type ControlVector,
+  type SimSnapshot,
+  type SwapFaults,
+} from '../contracts/sim';
 import type { TrailerId, TruckId } from '../contracts/vehicle';
 import { wrapAngle } from '../sim/angle';
 import { NO_FAULTS, skippedAny } from '../sim/checklist';
@@ -26,10 +31,19 @@ export const DRIVE_AWAY = 3;
 /** Hashed into the fingerprint of a run that couples only, after `SCORING_THRESHOLDS`. */
 export const COUPLING_THRESHOLDS = { COUPLING_SPEED, DRIVE_AWAY } as const;
 
+/** The trailer's distance (m) from the body it set down at which it has pulled clear. */
+export const SWAP_CLEAR = 1;
+/** For the fingerprint of a swap-body run only, after `SCORING_THRESHOLDS`. */
+export const SWAP_THRESHOLDS = { SWAP_CLEAR } as const;
+const NO_SWAP_FAULTS: SwapFaults = { unlocked: 0, legsDown: 0, notLevel: 0 };
+
+/** Judged on the swap body where the run has one, which stays behind once set down; else on the trailer. */
 export function targetError(s: SimSnapshot, zone: TargetZone): { position: number; angle: number } {
+  const rear = s.swap?.body ?? s.trailerRear;
+  const { heading } = s.swap?.body ?? s.trailer;
   return {
-    position: Math.hypot(s.trailerRear.x - zone.pose.x, s.trailerRear.y - zone.pose.y),
-    angle: (Math.abs(wrapAngle(s.trailer.heading - zone.pose.heading)) * 180) / Math.PI,
+    position: Math.hypot(rear.x - zone.pose.x, rear.y - zone.pose.y),
+    angle: (Math.abs(wrapAngle(heading - zone.pose.heading)) * 180) / Math.PI,
   };
 }
 
@@ -58,7 +72,8 @@ function stoppedInTarget(s: SimSnapshot, exercise: ExerciseDefinition): boolean 
  * `inside`: the trailer is in tolerance, and `GoalCue.tasks` says what is left: in a driver's coupling run
  * uncoupling and driving away, else the stop that ends the run. A coupling run cues only once coupled; guided
  * by the Einweiser, only while coupled, and stopping coupled inside ends it. A procedure run that skipped a
- * step can no longer reach the target: it ends at tow-off (`RunTracker.ended`) and cues nothing.
+ * step can no longer reach the target: it ends at tow-off (`RunTracker.ended`) and cues nothing. A swap-body
+ * run does the same, and cues a pick-up only once the body is carried.
  */
 export type GoalState = 'away' | 'outside' | 'inside';
 
@@ -71,6 +86,10 @@ export type GoalTask =
   | 'angle'
   | 'uncouple'
   | 'driveAway'
+  | 'swapPickup'
+  | 'swapSetdown'
+  | 'clear'
+  | 'level'
   | 'stop'
   | 'halt';
 
@@ -78,12 +97,15 @@ export type GoalTask =
 export function goalTasks(exercise: ExerciseDefinition, role: Role = 'driver'): GoalTask[] {
   const couples = exercise.parkedTrailer !== undefined;
   const driver = role === 'driver';
+  const swap = exercise.swapBody?.task;
   const tasks: GoalTask[] = [];
+  if (swap === 'pickUp') tasks.push('swapPickup');
   if (couples) tasks.push('couple');
   if (couples && driver && exercise.procedure !== undefined) tasks.push('checks');
   if (exercise.waypoint !== null) tasks.push('waypoint');
   tasks.push('position', 'angle');
   if (couples && driver) tasks.push('uncouple', 'driveAway');
+  if (swap === 'setDown') tasks.push('swapSetdown', 'clear', 'level');
   tasks.push(driver ? 'stop' : 'halt');
   return tasks;
 }
@@ -103,7 +125,7 @@ export type GoalCue = {
 
 export type RunTracker = {
   update(s: SimSnapshot): boolean;
-  /** The run is over short of the target: a driver's procedure run towed off with a walk-round step skipped. */
+  /** The run is over short of the target: a driver's procedure or swap-body run drove off with a step skipped. */
   ended(s: SimSnapshot): boolean;
   goal(s: SimSnapshot): GoalState;
   /** `halted`: the Einweiser's latest reading was a recognised Halt (`EinweiserTracker.halted`); the driver's role ignores it. */
@@ -118,9 +140,19 @@ export function leftTrailer(s: SimSnapshot): boolean {
   return Math.hypot(s.coupling.x - hitch.eye.x, s.coupling.y - hitch.eye.y) >= DRIVE_AWAY;
 }
 
+/** The body is carried with every step done, or stands with the trailer clear of it and back at ride height. */
+function swapDone(s: SimSnapshot, task: 'pickUp' | 'setDown'): boolean {
+  const swap = s.swap;
+  if (swap === undefined || swap.height !== 'ride') return false;
+  return task === 'pickUp'
+    ? swap.carried && swap.locked && !swap.legsDown
+    : !swap.carried && swap.clear >= SWAP_CLEAR;
+}
+
 /**
  * The Einweiser guides a coupling run's trailer into the target coupled: there is no uncoupling to call. A
- * driver's procedure run reaches it only with no walk-round step skipped.
+ * driver's procedure run reaches it only with no walk-round step skipped, a swap-body run only with its
+ * task done and no step skipped.
  */
 export function createRunTracker(exercise: ExerciseDefinition, role: Role = 'driver'): RunTracker {
   const waypoint = exercise.waypoint;
@@ -129,9 +161,15 @@ export function createRunTracker(exercise: ExerciseDefinition, role: Role = 'dri
   const tows = couples && role === 'einweiser';
   const strict = couples && !tows && exercise.procedure !== undefined;
   const coupled = (s: SimSnapshot): boolean => s.hitch?.coupled === true;
-  const skipped = (s: SimSnapshot): boolean => strict && skippedAny(s.hitch?.faults ?? NO_FAULTS);
-  const left = (s: SimSnapshot): boolean =>
-    !couples || (tows ? coupled(s) : leftTrailer(s) && !skipped(s));
+  const swap = exercise.swapBody?.task;
+  const skipped = (s: SimSnapshot): boolean => {
+    if (swap !== undefined) return SWAP_FAULTS.some((fault) => (s.swap?.faults[fault] ?? 0) > 0);
+    return strict && skippedAny(s.hitch?.faults ?? NO_FAULTS);
+  };
+  const left = (s: SimSnapshot): boolean => {
+    if (swap !== undefined) return swapDone(s, swap) && !skipped(s);
+    return !couples || (tows ? coupled(s) : leftTrailer(s) && !skipped(s));
+  };
   const tasks = goalTasks(exercise, role);
   const cue = (s: SimSnapshot, halted = true): GoalCue => {
     const error = targetError(s, exercise.target);
@@ -140,13 +178,17 @@ export function createRunTracker(exercise: ExerciseDefinition, role: Role = 'dri
     // a coupling run cues the towed trailer, and the dropped one
     const hitch = s.hitch;
     const once = hitch !== undefined && hitch.couplingSpeed !== null;
-    const waiting = couples && (!once || skipped(s) || (tows && !coupled(s)));
+    const waiting =
+      swap === undefined
+        ? couples && (!once || skipped(s) || (tows && !coupled(s)))
+        : skipped(s) || (swap === 'pickUp' && s.swap?.carried !== true);
     if (waypointVisited && !waiting) {
       if (ok.position && ok.angle) state = 'inside';
       else if (error.position <= exercise.target.length) state = 'outside';
     }
-    // the parked trailer's pose counts only once the truck has coupled to it
-    const brought = !couples || (tows ? coupled(s) : once);
+    // the parked trailer's pose counts only once the truck has coupled to it, the standing body's once it is carried
+    const brought =
+      swap === 'pickUp' ? s.swap?.carried === true : !couples || (tows ? coupled(s) : once);
     const holds = (task: GoalTask): boolean => {
       switch (task) {
         case 'couple':
@@ -164,6 +206,15 @@ export function createRunTracker(exercise: ExerciseDefinition, role: Role = 'dri
           return once && !coupled(s);
         case 'driveAway':
           return leftTrailer(s);
+        case 'swapPickup':
+          return swapDone(s, 'pickUp');
+        case 'swapSetdown':
+          return s.swap?.carried === false;
+        case 'clear':
+          return s.swap?.carried === false && s.swap.clear >= SWAP_CLEAR;
+        case 'level':
+          // ride height before the set-down is no step done
+          return s.swap?.carried === false && s.swap.height === 'ride';
         case 'stop':
           return Math.abs(s.speed) < STOPPED_SPEED;
         case 'halt':
@@ -245,6 +296,14 @@ export function runResult(
             speed: s.hitch?.couplingSpeed ?? null,
             left: leftTrailer(s),
             faults: s.hitch?.faults ?? NO_FAULTS,
+          },
+        }),
+    ...(exercise.swapBody === undefined
+      ? {}
+      : {
+          swap: {
+            done: swapDone(s, exercise.swapBody.task),
+            faults: s.swap?.faults ?? NO_SWAP_FAULTS,
           },
         }),
   };

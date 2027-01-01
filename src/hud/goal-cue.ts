@@ -3,10 +3,13 @@ import type { MessageKey } from '../i18n/en';
 import { formatNumber, t } from '../i18n/i18n';
 import { setHidden } from './dom';
 
-/** In tolerance, the cue names the task left before the stop; only a driver's coupling run has one. */
+/** In tolerance, the cue names the task left before the stop; only a driver's coupling or set-down run has one. */
 const INSIDE_NEXT: Partial<Record<GoalTask, MessageKey>> = {
   uncouple: 'goalInsideUncouple',
   driveAway: 'goalInsideDriveAway',
+  // every step is taken at a standstill, so setting down starts with the stop
+  swapSetdown: 'goalInside',
+  clear: 'goalInsideDriveAway',
 };
 
 /**
@@ -71,6 +74,10 @@ const TASK_LABEL: Readonly<Record<GoalTask, MessageKey>> = {
   angle: 'taskAngle',
   uncouple: 'uncouple',
   driveAway: 'taskDriveAway',
+  swapPickup: 'taskSwapPickup',
+  swapSetdown: 'taskSwapSetdown',
+  clear: 'taskClear',
+  level: 'stepLevel',
   stop: 'taskStop',
   halt: 'signHalt',
 };

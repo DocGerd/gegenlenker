@@ -130,6 +130,11 @@ export type HudOptions = PivotOptions & {
   /** A coupling run: the goal card's head holds the uncouple button, which shows whether the truck is coupled. */
   hitch?: boolean;
   /**
+   * A driver's run with a swap body: the card's head holds the button for its next step. The free yard has
+   * no exercise to fill the card, so there it shows its title and the button alone.
+   */
+  swap?: 'exercise' | 'yard';
+  /**
    * Whose key legend it lists, the driver's when absent. The Einweiser's band holds the sign bar, and
    * the sight cue takes the cockpit label's place; he has no gear or speed readout, no gauges and no
    * target arrow.
@@ -184,6 +189,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   const role = opts.role ?? 'driver';
   const driver = role === 'driver';
   const solo = 'solo' in opts;
+  const steps = opts.swap !== undefined ? 'swap' : opts.hitch === true ? 'hitch' : null;
   root.insertAdjacentHTML(
     'beforeend',
     MARKUP(
@@ -193,7 +199,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
       opts.mirrorsOnly === true,
       role,
       solo,
-      opts.hitch === true,
+      steps,
       opts.signalling ?? 'tail',
     ),
   );
@@ -227,6 +233,9 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   if (opts.exercise !== null) {
     query(hud, 'goalTitle', HTMLElement).textContent = opts.exercise.title;
     query(hud, 'goalBrief', HTMLElement).textContent = opts.exercise.brief;
+    setHidden(goal, false);
+  } else if (opts.swap === 'yard') {
+    query(hud, 'goalTitle', HTMLElement).textContent = t('swapBody');
     setHidden(goal, false);
   }
   const mirrorsOnly = opts.mirrorsOnly === true;
@@ -307,7 +316,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   // On a short screen the brief and the key legend each have a state of their own; not persisted.
   let shortScreen = false;
   /** The brief folds away on the first drive input: on a short screen, and where it floats over the cockpit. */
-  const foldsBrief = (): boolean => shortScreen || mirrorsOnly;
+  const foldsBrief = (): boolean => opts.swap !== 'yard' && (shortScreen || mirrorsOnly);
   let briefOpen = true;
   let briefDone = false;
   let keysOpen = false;
@@ -774,7 +783,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
         next.look,
         mirrorsOnly,
         role,
-        opts.hitch === true,
+        steps,
         opts.signalling ?? 'tail',
       );
       applyMessages(keysList);

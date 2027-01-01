@@ -120,6 +120,8 @@ type LegendSpec = {
   readonly lookOnly?: boolean;
   /** Dropped unless the exercise couples. */
   readonly couplingOnly?: boolean;
+  /** Dropped unless the run has a swap body. */
+  readonly swapOnly?: boolean;
   /** Replaces term and desc where the outside view exists. */
   readonly withChase?: { readonly term: LegendTerm; readonly desc: MessageKey };
   /** Listed only in these signalling modes; in every mode when absent. */
@@ -186,6 +188,7 @@ const KEYMAP: readonly (Binding | LegendOnly)[] = [
     scope: 'drive',
     legend: { term: 'U', desc: 'couplingKey', couplingOnly: true },
   },
+  { legend: { term: 'U', desc: 'swapKey', swapOnly: true } },
   {
     action: 'lights',
     match: { by: 'code', values: ['KeyH'] },
@@ -381,6 +384,7 @@ export function legendRows(
   role: Role = 'driver',
   coupling = false,
   mode: SignallingMode = 'tail',
+  swap = false,
 ): LegendRow[] {
   return KEYMAP.filter((entry) => !hasMatch(entry) || inMode(entry, mode)).flatMap(
     ({ legend: spec }) => {
@@ -388,6 +392,7 @@ export function legendRows(
       if (!inMode(spec, mode)) return [];
       if ((spec.chaseOnly === true && !chase) || (spec.lookOnly === true && !look)) return [];
       if (spec.couplingOnly === true && !coupling) return [];
+      if (spec.swapOnly === true && !swap) return [];
       const { term, desc } = chase && spec.withChase !== undefined ? spec.withChase : spec;
       return [{ term, desc, viewOnly: spec.viewOnly ?? false }];
     },

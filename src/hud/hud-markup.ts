@@ -8,7 +8,7 @@ import { driveLegendRows, legendRowMarkup } from '../input/legend';
 import { signSlots } from '../input/keymap';
 import type { SightFlags } from '../render/scene-renderer';
 import { aidSwatch, sightSwatch } from './aid-swatches';
-import { HITCH_ICON } from './hitch-button';
+import { HITCH_ICON, SWAP_ICON } from './hitch-button';
 import { signPictogram } from './sign-pictogram';
 
 const VIEWS: readonly [TopDownMode, MessageKey][] = [
@@ -82,10 +82,18 @@ export const keyRows = (
   look: boolean,
   mirrorsOnly: boolean,
   role: Role,
-  coupling: boolean,
+  steps: 'hitch' | 'swap' | null,
   signalling: SignallingMode,
 ): string =>
-  driveLegendRows({ chase, look, mirrorsOnly, role, coupling, signalling })
+  driveLegendRows({
+    chase,
+    look,
+    mirrorsOnly,
+    role,
+    coupling: steps === 'hitch',
+    swap: steps === 'swap',
+    signalling,
+  })
     .map(legendRowMarkup)
     .join('');
 
@@ -98,6 +106,10 @@ const panelButtons = (gauged: boolean): string =>
 /** An eye, struck through while out of sight (hud.css). */
 const EYE_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /><path class="hud-sight-strike" d="M4 4l16 16" /></svg>';
+
+/** The goal card head's step button; a coupling run's also says whether the truck is coupled. */
+const stepButton = (steps: 'hitch' | 'swap'): string =>
+  `${steps === 'hitch' ? '<span class="hud-hitch" data-hud="hitch" role="status"></span>' : ''}<button type="button" class="hud-uncouple" data-hud="uncouple" aria-keyshortcuts="U" disabled>${steps === 'hitch' ? HITCH_ICON : SWAP_ICON}</button>`;
 
 /** One slot per sign of the mode, in its keys' order. */
 const signBar = (mode: SignallingMode): string => {
@@ -117,7 +129,7 @@ export const MARKUP = (
   mirrorsOnly: boolean,
   role: Role,
   solo: boolean,
-  hitch: boolean,
+  steps: 'hitch' | 'swap' | null,
   signalling: SignallingMode,
   driver = role === 'driver',
   gauged = driver && !solo,
@@ -129,7 +141,7 @@ export const MARKUP = (
     <div class="hud-legend" data-hud="legend" hidden>
       <button type="button" class="hud-legend-toggle" data-hud="keysToggle"><span class="hud-label" data-i18n="keys"></span>${CHEVRON_ICON}</button>
       <dl data-hud="keys">
-        ${keyRows(chase, look === true, mirrorsOnly, role, hitch, signalling)}
+        ${keyRows(chase, look === true, mirrorsOnly, role, steps, signalling)}
       </dl>
     </div>
     <div class="hud-band" data-hud="band">
@@ -143,7 +155,7 @@ export const MARKUP = (
   <div class="hud-mirror" data-hud="front" hidden></div>
   <div class="hud-mirror" data-hud="close" hidden></div>
   <div class="hud-topdown" data-hud="topDown">
-    <div class="hud-goal" data-hud="goal" data-chrome hidden><div class="hud-goal-head"><div class="hud-goal-title" data-hud="goalTitle"></div>${hitch && driver ? `<span class="hud-hitch" data-hud="hitch" role="status"></span><button type="button" class="hud-uncouple" data-hud="uncouple" aria-keyshortcuts="U" disabled>${HITCH_ICON}</button>` : ''}<button type="button" class="hud-goal-toggle" data-hud="briefToggle" aria-expanded="true" aria-controls="goal-brief" hidden>${CHEVRON_ICON}</button></div><div class="hud-goal-brief" id="goal-brief" data-hud="goalBrief"></div><ul class="hud-goal-tasks" data-hud="goalTasks"></ul></div>
+    <div class="hud-goal" data-hud="goal" data-chrome hidden><div class="hud-goal-head"><div class="hud-goal-title" data-hud="goalTitle"></div>${steps !== null && driver ? stepButton(steps) : ''}<button type="button" class="hud-goal-toggle" data-hud="briefToggle" aria-expanded="true" aria-controls="goal-brief" hidden>${CHEVRON_ICON}</button></div><div class="hud-goal-brief" id="goal-brief" data-hud="goalBrief"></div><ul class="hud-goal-tasks" data-hud="goalTasks"></ul></div>
     <div class="hud-toolbar" data-hud="toolbar">
       <div class="hud-group" data-hud="views" data-chrome>
         <div class="hud-segmented" role="group" aria-label="${t('labelView')}">${viewSegments()}</div><button type="button" class="hud-toggle hud-icon" data-hud="resetView" disabled>${RESET_VIEW_ICON}</button>${panelButtons(gauged)}</div>
