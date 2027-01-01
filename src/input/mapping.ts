@@ -1,4 +1,4 @@
-import type { ControlVector, Gear, HitchStep } from '../contracts/sim';
+import type { ControlVector, Gear, HitchStep, SwapTask } from '../contracts/sim';
 
 export type InputState = {
   steer: number;
@@ -10,7 +10,7 @@ export type InputState = {
   /** Lamp switches: not part of the control vector, so the sim and the input log never see them. */
   lights: boolean;
   hazard: boolean;
-  /** U or the coupling button: pending until the next control vector carries the step the coupling waits for, for one sim step. */
+  /** U or the coupling button: pending until the next control vector carries the step the coupling or swap body waits for, for one sim step. */
   couplingStep: boolean;
 };
 
@@ -110,11 +110,16 @@ export function steerDisplay(
   };
 }
 
-const stepControl = (next: HitchStep | null): Pick<ControlVector, 'uncouple' | 'task'> =>
+const stepControl = (
+  next: HitchStep | SwapTask | null,
+): Pick<ControlVector, 'uncouple' | 'task'> =>
   next === null ? {} : next === 'uncouple' ? { uncouple: true } : { task: next };
 
-/** `next`: the step the coupling waits for (`HitchState.next`), which a pending `couplingStep` takes. */
-export function toControlVector(s: InputState, next: HitchStep | null = null): ControlVector {
+/** `next`: the step the coupling or swap body waits for, which a pending `couplingStep` takes. */
+export function toControlVector(
+  s: InputState,
+  next: HitchStep | SwapTask | null = null,
+): ControlVector {
   return {
     steer: clamp(s.steer, -1, 1),
     lever: clamp(s.lever, 0, 1),

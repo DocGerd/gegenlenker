@@ -21,10 +21,12 @@ export const driveLegendRows = (opts: {
   readonly role?: Role;
   /** The exercise couples: lists the uncouple key. */
   readonly coupling?: boolean;
+  /** The run has a swap body: lists the key of its steps. */
+  readonly swap?: boolean;
   /** The Einweiser's sign keys; tail direction when absent. */
   readonly signalling?: SignallingMode;
 }): LegendRow[] =>
-  legendRows(opts.chase, opts.look, opts.role, opts.coupling, opts.signalling).filter(
+  legendRows(opts.chase, opts.look, opts.role, opts.coupling, opts.signalling, opts.swap).filter(
     (row) => !(opts.mirrorsOnly && TOP_DOWN_ROWS.includes(row.desc)),
   );
 

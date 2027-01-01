@@ -39,6 +39,15 @@ describe('driveLegendRows', () => {
     expect(terms(true, 'einweiser')).not.toContain('U');
   });
 
+  it('a swap-body run lists U once, as the swap body step', () => {
+    const rows = (swap: boolean): string[] =>
+      driveLegendRows({ chase: true, look: true, mirrorsOnly: false, swap })
+        .filter((r) => r.term === 'U')
+        .map((r) => r.desc);
+    expect(rows(false)).toEqual([]);
+    expect(rows(true)).toEqual(['swapKey']);
+  });
+
   it('look-around adds Q / E', () => {
     const terms = (look: boolean): unknown[] =>
       driveLegendRows({ chase: false, look, mirrorsOnly: false }).map((r) => r.term);

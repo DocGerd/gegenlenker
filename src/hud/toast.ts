@@ -1,4 +1,4 @@
-import type { BlockReason, BodyId, SimSnapshot, Strike } from '../contracts/sim';
+import type { BlockReason, BodyId, SimSnapshot, Strike, SwapStrike } from '../contracts/sim';
 import type { MessageKey } from '../i18n/en';
 import { t } from '../i18n/i18n';
 import type { Ahead } from '../sim/predict';
@@ -26,6 +26,13 @@ const STRIKE_KEY: Record<Strike, MessageKey> = {
   jawClosed: 'blockedJawClosed',
 };
 
+const SWAP_STRIKE_KEY: Record<SwapStrike, MessageKey> = {
+  notLowered: 'blockedNotLowered',
+  offCentre: 'blockedOffCentre',
+  leg: 'blockedLeg',
+  hardStop: 'blockedHardStop',
+};
+
 /** The Einweiser cannot drive: a blocked vehicle's advice to him is to signal the other direction. */
 const GUIDE_KEY: Partial<Record<MessageKey, MessageKey>> = {
   blockedContactTruck: 'blockedContactTruckGuide',
@@ -51,6 +58,8 @@ export function toastFor(
   started: boolean,
   driver: boolean,
 ): { key: MessageKey; level: ToastLevel } | null {
+  const swapStrike = s.swap?.strike ?? null;
+  if (swapStrike !== null) return { key: SWAP_STRIKE_KEY[swapStrike], level: 'danger' };
   if (s.blocked === 'contact') {
     const strike = s.hitch?.strike ?? null;
     return {
