@@ -3,6 +3,7 @@ import { pairedRun, resolveRun } from '../content/run';
 import type { Obstacle } from '../contracts/layout';
 import { TRAILER_IDS, TRUCK_IDS } from '../contracts/vehicle';
 import { SCORING_THRESHOLDS } from '../scoring/score';
+import { swapParamsOf } from '../vehicles/swap-body';
 import { dataFingerprint, type RunData } from './fingerprint';
 
 const ids = {
@@ -116,6 +117,24 @@ describe('data fingerprint', () => {
       { ...data, scoring: { ...data.scoring, WAYPOINT_RADIUS: 4 } },
     ];
     for (const variant of variants) expect(dataFingerprint(variant)).not.toBe(base);
+  });
+
+  it('hashes a swap body, where it stands and whether it is carried', () => {
+    const params = swapParamsOf('krone-azw-18');
+    if (params === null) throw new Error('the Krone carries a swap body');
+    const body = { x: 8, y: 20, heading: 0 };
+    const variants: RunData['swap'][] = [
+      undefined,
+      { params, body: null },
+      { params, body },
+      { params, body: { ...body, x: 8.01 } },
+      { params: { ...params, capture: params.capture + 0.01 }, body },
+    ];
+    const hashes = variants.map((swap) =>
+      dataFingerprint({ ...data, ...(swap === undefined ? {} : { swap }) }),
+    );
+    expect(hashes[0]).toBe(base);
+    expect(new Set(hashes).size).toBe(variants.length);
   });
 
   it('hashes which way the starting bend goes', () => {
