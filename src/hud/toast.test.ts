@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ParkedTrailer, SimSnapshot } from '../contracts/sim';
+import type { ParkedTrailer, SimSnapshot, SwapState, SwapStrike } from '../contracts/sim';
 import { createSimulation } from '../sim/simulation';
 import { trailerById, truckById } from '../vehicles/registry';
 import { resolveCombination, resolveCoupling } from '../vehicles/resolve';
@@ -47,5 +47,45 @@ describe('a struck eye', () => {
       key: 'blockedContactSelf',
       level: 'danger',
     });
+  });
+});
+
+describe('a struck swap body', () => {
+  const swap: SwapState = {
+    body: { x: 0, y: 0, heading: 0 },
+    carried: false,
+    under: false,
+    seated: false,
+    height: 'ride',
+    locked: false,
+    legsDown: true,
+    clear: 12,
+    strike: null,
+    next: 'lower',
+    faults: { unlocked: 0, legsDown: 0, notLevel: 0 },
+  };
+  const still = createSimulation(
+    params,
+    { truck: { x: 0, y: 0, heading: 0 }, couplingAngle: 0, turntableAngle: 0 },
+    () => null,
+  ).snapshot();
+  const at = (strike: SwapStrike | null): SimSnapshot => ({
+    ...still,
+    blocked: 'contact',
+    contact: { body: 'trailer', point: { x: 0, y: 0 }, self: false },
+    swap: { ...swap, strike },
+  });
+
+  it.each([
+    ['notLowered', 'blockedNotLowered'],
+    ['offCentre', 'blockedOffCentre'],
+    ['leg', 'blockedLeg'],
+    ['hardStop', 'blockedHardStop'],
+  ] as const)('%s is named', (strike, key) => {
+    expect(toastFor(at(strike), null, true, true)).toEqual({ key, level: 'danger' });
+  });
+
+  it('leaves any other contact as it was', () => {
+    expect(toastFor(at(null), null, true, true)?.key).toBe('blockedContactTrailer');
   });
 });

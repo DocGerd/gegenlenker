@@ -106,6 +106,7 @@ describe('keyboard', () => {
     expect(toControlVector(state, 'uncouple')).not.toHaveProperty('task');
     expect(toControlVector(state, 'check')).toMatchObject({ task: 'check' });
     expect(toControlVector(state, 'check')).not.toHaveProperty('uncouple');
+    expect(toControlVector(state, 'legsUp')).toMatchObject({ task: 'legsUp' });
     const none = toControlVector(state, null);
     expect([none.uncouple, none.task]).toEqual([undefined, undefined]);
   });
