@@ -6,7 +6,7 @@ import { de } from '../src/i18n/de';
 import { en } from '../src/i18n/en';
 import { seedStorage } from './menu-seed';
 import { heavyAt, SETTINGS_KEY } from './pinned-shoot';
-import { chooseSetting, settingValue, startExercise } from './menu-flow';
+import { chooseSetting, settingValue, startExercise, startYard } from './menu-flow';
 import {
   boxes,
   expectedViews,
@@ -22,7 +22,11 @@ import {
 } from './layout-helpers';
 
 /** The mirror-only drive: the cockpit takes the window, and the brief and counters stand in it clear of everything. */
-async function expectMirrorsOnlyClear(page: Page, size: Size): Promise<void> {
+async function expectMirrorsOnlyClear(
+  page: Page,
+  size: Size,
+  { countsRun = true } = {},
+): Promise<void> {
   const [cockpit] = await boxes(page.locator('.hud-cockpit'));
   expect(cockpit, 'the cockpit takes the whole window').toMatchObject({
     left: 0,
@@ -39,9 +43,11 @@ async function expectMirrorsOnlyClear(page: Page, size: Size): Promise<void> {
   const [pause] = await boxes(page.locator('.hud-action'));
   const [goal] = await boxes(page.locator('.hud-goal:not([hidden])'));
   const [counters] = await boxes(page.locator('.hud-counters'));
-  if (pause === undefined || goal === undefined || counters === undefined) {
+  if (pause === undefined || goal === undefined || (countsRun && counters === undefined)) {
     throw new Error('no pause button, brief or counters');
   }
+  // a free yard counts nothing
+  const counts = counters === undefined ? [] : [counters];
   const { right, left } = cockpit ?? { right: 0, left: 0 };
   const aspect = (right - left) / size.height;
   const halfWidth = (coneEdge(aspect, COCKPIT_FOV) * size.width) / 2;
@@ -58,10 +64,10 @@ async function expectMirrorsOnlyClear(page: Page, size: Size): Promise<void> {
     for (const o of others) expect(overlaps(box, o), `${name} overlaps ${o.name}`).toBe(false);
   };
   for (const m of mirrors)
-    against('a mirror', m, [...controls, pause, goal, counters, ...readouts]);
-  against('the brief', goal, [...controls, pause, counters, cone, ...readouts]);
-  against('the counters', counters, [...controls, pause, goal, cone]);
-  for (const box of [goal, counters, pause]) {
+    against('a mirror', m, [...controls, pause, goal, ...counts, ...readouts]);
+  against('the brief', goal, [...controls, pause, ...counts, cone, ...readouts]);
+  for (const c of counts) against('the counters', c, [...controls, pause, goal, cone]);
+  for (const box of [goal, ...counts, pause]) {
     expect(box.left, `${box.name} on screen`).toBeGreaterThanOrEqual(0);
     expect(box.right, `${box.name} on screen`).toBeLessThanOrEqual(size.width);
     expect(box.bottom, `${box.name} on screen`).toBeLessThanOrEqual(size.height);
@@ -116,6 +122,38 @@ for (const { id = 'straight-reverse', ...size } of [
           for (const o of others)
             expect(overlaps(list, o), `key list overlaps ${o.name}`).toBe(false);
         }
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}
+
+// The default trailer's swap body gives the free yard a card, which floats in the cockpit here.
+for (const size of [
+  { width: 620, height: 774 },
+  { width: 800, height: 585 },
+  { width: 800, height: 820 },
+  { width: 1366, height: 768 },
+]) {
+  for (const { locale, messages } of locales) {
+    test(`the mirror-only free yard holds the swap-body card clear at ${locale} ${size.width}x${size.height}`, async ({
+      browser,
+    }) => {
+      test.slow();
+      const context = await browser.newContext({ locale, viewport: size });
+      try {
+        const page = await context.newPage();
+        await page.goto('./');
+        await startYard(page, messages, 'depot', { driveView: 'mirrors' });
+        await expect(page.locator('.hud-goal [data-hud="uncouple"]')).toBeEnabled();
+        await expect(page.locator('.hud-goal [data-step="lower"]')).toBeVisible();
+        await expect
+          .poll(() => page.locator('.hud-mirror:not([hidden])').count())
+          .toBeGreaterThanOrEqual(2);
+        await settled(page);
+        await expectMirrorsClearControls(page, size);
+        await expectMirrorsOnlyClear(page, size, { countsRun: false });
       } finally {
         await context.close();
       }

@@ -39,6 +39,7 @@ import { drawnFootprints, drivenRig } from '../sim/hitch';
 import { NO_PREDICTION, predictCombination, warnAhead, type Ahead } from '../sim/predict';
 import { createInputRecorder } from '../sim/replay';
 import { createSimulation } from '../sim/simulation';
+import { swapRig } from '../sim/swap';
 import { measureChrome, measureDivider } from './chrome';
 import { startEinweiserDrive } from './einweiser-drive';
 import { EXERCISE_BRIEF, EXERCISE_TITLE } from './exercise-text';
@@ -108,7 +109,7 @@ export function startDrive(
   const recorder = createInputRecorder();
   const tracker = exercise === null ? null : createRunTracker(exercise, role);
   let snapshot = sim.snapshot();
-  const startHitch = snapshot.hitch;
+  const { hitch: startHitch, swap: startSwap } = snapshot;
 
   const stage = document.createElement('div');
   stage.className = 'drive';
@@ -213,7 +214,8 @@ export function startDrive(
   // With no progress nothing is thrown away: restart at once.
   const askRestart = (): void => {
     if (sheet !== null) return;
-    if (!restartAsks(stepper.startTime(), snapshot.hitch, startHitch)) {
+    const { hitch, swap } = snapshot;
+    if (!restartAsks(stepper.startTime(), hitch, startHitch, swap, startSwap)) {
       restart();
       return;
     }
@@ -260,7 +262,7 @@ export function startDrive(
   const { renderer } = view;
   // The pause sheet can change it during the drive.
   let graphics = view.graphics;
-  renderer.setScene(layout, truck, trailer);
+  renderer.setScene(layout, truck, trailer, start.swap?.params);
   // Set by anything visual besides a sim step; a frame with neither is not redrawn.
   let dirty = true;
   // An asset that lands while the run is paused must still show.
@@ -301,6 +303,7 @@ export function startDrive(
     fov: settings.fov,
   };
 
+  const pickUpOnly = exercise?.swapBody?.task === 'pickUp';
   // The Einweiser has no wheel, lever or driver keys.
   const controls =
     einweiser === null
@@ -308,6 +311,7 @@ export function startDrive(
           lockToLockTurns: truck.steering.lockToLockTurns.value,
           steerRate: params.steerRate,
           lights: lighting === 'night',
+          pickUpOnly,
         })
       : null;
   if (controls !== null) live.push(() => controls.dispose());
@@ -374,6 +378,10 @@ export function startDrive(
     signalling,
     ...(controls === null ? {} : { pedalsBox: () => controls.pedalsBox() }),
     hitch: exercise?.parkedTrailer !== undefined,
+    ...(start.swap === undefined
+      ? {}
+      : { swap: exercise === null ? ('yard' as const) : ('exercise' as const) }),
+    pickUpOnly,
   });
   cleanups.push(() => hud.dispose());
 
@@ -626,7 +634,10 @@ export function startDrive(
       dirty = false;
       if (clock.steps > 0 || pathStale) {
         pathStale = false;
-        const rig = drivenRig(params, snapshot, contacts, start.parked?.jaw);
+        const rig =
+          start.swap === undefined
+            ? drivenRig(params, snapshot, contacts, start.parked?.jaw)
+            : swapRig(params, snapshot, contacts, start.swap.params);
         frame.predicted = aids.path
           ? predictCombination(
               rig.params,

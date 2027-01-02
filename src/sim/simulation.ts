@@ -1,15 +1,17 @@
-import type {
-  BlockReason,
-  BodyFootprint,
-  BodyId,
-  ContactQuery,
-  ControlVector,
-  HitchTask,
-  SimContact,
-  Simulation,
-  SimSnapshot,
-  StartState,
-  Vec2,
+import {
+  HITCH_TASKS,
+  type BlockReason,
+  type BodyFootprint,
+  type BodyId,
+  type ContactQuery,
+  type ControlVector,
+  type HitchTask,
+  type SimContact,
+  type Simulation,
+  type SimSnapshot,
+  type StartState,
+  type SwapTask,
+  type Vec2,
 } from '../contracts/sim';
 import { hasTrailer, hasTurntable, type RigParams, type VehicleParams } from '../contracts/vehicle';
 import { wrapAngle } from './angle';
@@ -37,6 +39,16 @@ import {
   type Joints,
   type KinematicState,
 } from './kinematics';
+import {
+  guidedUnder,
+  standingContacts,
+  startSwap,
+  swapMoved,
+  swapStopped,
+  swapState,
+  takeSwapStep,
+  type SwapRun,
+} from './swap';
 
 const NEUTRAL: ControlVector = { steer: 0, lever: 0, brake: false, gear: 'P' };
 
@@ -49,6 +61,9 @@ function approach(current: number, target: number, maxDelta: number): number {
       : current + Math.sign(target - current) * maxDelta;
   return next === 0 ? 0 : next; // no −0 in snapshots
 }
+
+const isHitchTask = (task: HitchTask | SwapTask): task is HitchTask =>
+  (HITCH_TASKS as readonly string[]).includes(task);
 
 const isBraking = (control: ControlVector): boolean => control.brake || control.gear === 'P';
 
@@ -100,6 +115,16 @@ export function createSimulation(
     hasTrailer(params) && start.parked !== undefined
       ? { params, truck: truckOnly(params), ...start.parked }
       : null;
+  if (start.swap !== undefined && (!hasTurntable(params) || hitch !== null))
+    throw new Error('a swap body needs a turntable trailer, coupled from the start');
+  const swap =
+    hasTurntable(params) && start.swap !== undefined ? { params, body: start.swap.params } : null;
+  let swapRun: SwapRun | null = start.swap === undefined ? null : startSwap(start.swap);
+  /** `contacts`, with the swap body among them while it stands. */
+  const around: ContactQuery = (bodies) =>
+    swap === null || swapRun === null || swapRun.standing === null
+      ? contacts(bodies)
+      : standingContacts(swap.params, swap.body, swapRun.standing, swapRun, contacts)(bodies);
   type Parked = {
     readonly dolly: Vec2;
     /** The drawbar heading `contacts` stands at. */
@@ -151,6 +176,9 @@ export function createSimulation(
   let control = NEUTRAL;
   let steer = 0;
   let speed = 0;
+  /** The way the controls asked to go as the body was raised off the stop, which no longer holds the rig: it waits for them to ask otherwise, or for more lever than `raisedLever`. */
+  let raisedSign = 0;
+  let raisedLever = 0;
   let blocked: BlockReason | null = null;
   let blockedSign = 0;
   let blockedContact: SimContact | null = null;
@@ -195,7 +223,7 @@ export function createSimulation(
         const angle = pivot === 'coupling' ? couplingAngle(next) : turntableAngle(next);
         return { rejected: { reason: pivot, key: `${pivot}:${Math.sign(angle)}` }, soft: [] };
       }
-      yard = contacts(bodyFootprints(params, joints(params, next)));
+      yard = around(bodyFootprints(params, joints(params, next)));
       hit = stops(yard, solo ? 'truck' : 'trailer', v);
       soft = yard?.soft ?? [];
     } else {
@@ -213,7 +241,8 @@ export function createSimulation(
       return yard?.dock === true
         ? { rejected: null, soft: [], docked: true }
         : { rejected: null, soft };
-    const key = `contact:${hit.body}:${hit.obstacleId}`;
+    const kind = hit.swapStrike === undefined ? '' : `:${hit.swapStrike}`;
+    const key = `contact:${hit.body}:${hit.obstacleId}${kind}`;
     return { rejected: { reason: 'contact', key, contact: hit }, soft: [] };
   };
 
@@ -239,8 +268,16 @@ export function createSimulation(
       : null;
   };
 
-  /** Uncoupled, `next` with the drawbar yawed so the eye stays inside the funnel (`guided`); null where it jams. */
+  /**
+   * Uncoupled, `next` with the drawbar yawed so the eye stays inside the funnel (`guided`); null where it jams.
+   * Under a swap body, with the trailer yawed so its rear stays in the guide tunnel (`guidedUnder`).
+   */
   const guide = (next: KinematicState): KinematicState | null => {
+    if (swap !== null && swapRun !== null && swapRun.standing !== null && swapRun.under) {
+      const { dolly } = jointsOf(next);
+      const th2 = guidedUnder(swap.params, swap.body, swapRun.standing, dolly, next.th2);
+      return th2 === next.th2 ? next : { ...next, th2 };
+    }
     if (hitch === null || parked === null) return next;
     const pin = { ...jointsOf(next).coupling, heading: next.th0 };
     const th1 = guided(hitch.params, hitch.jaw, pin, parked.dolly, next.th1);
@@ -293,6 +330,25 @@ export function createSimulation(
     }
   };
 
+  /** A swap-body step at a standstill, where the order of work waits for it. */
+  const actSwap = (task: SwapTask): void => {
+    if (swap === null || swapRun === null) return;
+    const after = takeSwapStep(swap.body, swapRun, task, jointsOf(q));
+    if (after === swapRun) return;
+    // carrying, the raise only starts a set-down: nothing stood that held the rig
+    if (task === 'raise' && swapRun.standing !== null) {
+      raisedSign = Math.sign(targetSpeed(control));
+      raisedLever = control.lever;
+    }
+    swapRun = after;
+    // a strike whose cause the step removed no longer holds the truck
+    const strike = blocked === 'contact' ? blockedContact?.swapStrike : undefined;
+    if (strike === 'notLowered' || (strike !== undefined && after.standing === null)) {
+      blocked = null;
+      blockedContact = null;
+    }
+  };
+
   const snapshot = (): SimSnapshot => {
     const at = jointsOf(q);
     return {
@@ -338,6 +394,16 @@ export function createSimulation(
               faults: checklist.faults,
             },
           }),
+      ...(swap === null || swapRun === null
+        ? {}
+        : {
+            swap: swapState(
+              swap.body,
+              swapRun,
+              at,
+              (blocked === 'contact' ? blockedContact?.swapStrike : undefined) ?? null,
+            ),
+          }),
     };
   };
 
@@ -363,11 +429,16 @@ export function createSimulation(
         // a pivot stop belongs to the coupled rig
         if (blocked !== null && blocked !== 'contact') blocked = null;
       }
-      if (control.task !== undefined && speed === 0) act(control.task);
+      if (control.task !== undefined && speed === 0) {
+        if (isHitchTask(control.task)) act(control.task);
+        else actSwap(control.task);
+      }
       steer = approach(steer, control.steer, params.steerRate * DT);
       const delta = steer * params.maxRoadWheelAngle;
-      let held = false;
-      if (blocked !== null && Math.sign(targetSpeed(control)) === blockedSign) {
+      if (Math.sign(targetSpeed(control)) !== raisedSign || control.lever > raisedLever)
+        raisedSign = 0;
+      let held = raisedSign !== 0;
+      if (!held && blocked !== null && Math.sign(targetSpeed(control)) === blockedSign) {
         // A step ramping up from standstill is small enough to creep into the margin the rejected
         // step left and re-trigger, so the block lifts only when a full-speed step is valid and,
         // at a pivot, also eases the fold rather than merely slowing it.
@@ -395,6 +466,7 @@ export function createSimulation(
           blockedContact = rejected.contact ?? null;
           blockedSign = Math.sign(speed);
           speed = 0;
+          if (swapRun !== null) swapRun = swapStopped(swapRun);
         } else {
           const closing = joined === null ? 0 : closingRate(moved, speed, delta);
           if (parked !== null && joined === null && next.th1 !== parked.heading)
@@ -406,6 +478,8 @@ export function createSimulation(
             struck.add(id);
           }
           if (hitch !== null && parked === null) checklist = towOff(checklist, speed * DT);
+          if (swap !== null && swapRun !== null)
+            swapRun = swapMoved(swap.params, swap.body, swapRun, jointsOf(q), speed * DT);
           travelledSinceRejection += Math.abs(speed) * DT;
           if (travelledSinceRejection >= EVENT_CLEAR_DISTANCE) incident.clear();
           const sign = Math.sign(speed);

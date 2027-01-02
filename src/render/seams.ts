@@ -2,7 +2,7 @@ import type { Layers, Object3D, PerspectiveCamera } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { ResolvedLayout } from '../contracts/layout';
 import type { LampSwitches, Rect, RenderFrame, ScenePalette } from '../contracts/render';
-import type { SimSnapshot } from '../contracts/sim';
+import type { SimSnapshot, SwapParams } from '../contracts/sim';
 import type { TrailerSpec, TruckSpec } from '../contracts/vehicle';
 import type { GovernorTrace } from './governor';
 import type { GpuOffer } from './gpu-backend';
@@ -128,7 +128,14 @@ export type RendererParts = {
   /** A device to start WebGPU on, or none for WebGL 2; absent means WebGL 2. */
   readonly gpuDevice?: () => Promise<GpuOffer>;
   readonly truck: (spec: TruckSpec, palette: ScenePalette) => VehicleVisual;
-  readonly trailer: (spec: TrailerSpec, palette: ScenePalette) => VehicleVisual;
+  /** With `swap` the trailer is a bare carrier, whose frame follows the chassis height. */
+  readonly trailer: (spec: TrailerSpec, palette: ScenePalette, swap?: SwapParams) => VehicleVisual;
+  /** The swap body the trailer bears, null where it bears none; with `swap` it follows `snapshot.swap`. */
+  readonly swapBody?: (
+    spec: TrailerSpec,
+    palette: ScenePalette,
+    swap?: SwapParams,
+  ) => VehicleVisual | null;
   readonly environment: (layout: ResolvedLayout, palette: ScenePalette) => Environment;
   readonly interior: (truck: TruckSpec, palette: ScenePalette) => CockpitInterior;
   readonly aids: (

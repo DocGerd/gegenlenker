@@ -117,7 +117,7 @@ async function expectCountersInPane(page: Page): Promise<void> {
 
 /**
  * Straight reverse at every size; every other exercise, whose cards differ, where the pane leaves the least
- * room; the coupling card, which holds the uncouple button, also at the sizes beside it.
+ * room; the cards with a step button also at the sizes beside it.
  */
 const holdCases: readonly (Size & { id: ExerciseId })[] = sizes.flatMap((size) => {
   const at = `${size.width}x${size.height}`;
@@ -125,7 +125,7 @@ const holdCases: readonly (Size & { id: ExerciseId })[] = sizes.flatMap((size) =
     at === '800x585'
       ? EXERCISE_IDS.filter((id) => id !== 'straight-reverse')
       : ['800x820', '620x774'].includes(at)
-        ? (['coupling'] as const)
+        ? (['coupling', 'swap-pickup'] as const)
         : [];
   return [{ ...size, id: 'straight-reverse' as const }, ...others.map((id) => ({ ...size, id }))];
 });
@@ -260,6 +260,25 @@ for (const { locale, messages } of locales) {
       try {
         const page = await context.newPage();
         await startFreeYard(page, messages);
+        await expectToolbarClear(page);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}
+
+// A trailer without a swap body leaves the free yard without a card: the view row stands beside the button.
+for (const { locale, messages } of locales) {
+  for (const size of sizes.filter((s) => s.width <= 1024)) {
+    test(`the free yard toolbar without a card stays clear at ${locale} ${size.width}x${size.height}`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({ locale, viewport: size });
+      try {
+        const page = await context.newPage();
+        await startFreeYard(page, messages, { trailer: 'hueffermann-hpa-24-81-l' });
+        await expect(page.locator('.hud-goal')).toBeHidden();
         await expectToolbarClear(page);
       } finally {
         await context.close();

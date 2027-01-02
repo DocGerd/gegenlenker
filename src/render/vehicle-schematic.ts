@@ -28,7 +28,16 @@ const DRAWBAR_WIDTH = 0.2;
 const RING_WIDTH = 0.12;
 const INDEX_WIDTH = 0.16;
 
-/** Both draw below the aids overlay. */
+const LEG_LENGTH = 0.36;
+const LEG_DEPTH = 0.26;
+const OUTLINE_WIDTH = 0.12;
+const GUIDE_WIDTH = 0.12;
+const GUIDE_LENGTH = 6;
+const GUIDE_DASH = 0.6;
+const GUIDE_GAP = 0.4;
+
+/** All draw below the aids overlay. */
+const GUIDE_ORDER = 4;
 const DOLLY_ORDER = 5;
 const VEHICLE_ORDER = 6;
 
@@ -212,4 +221,50 @@ export function rigidTrailerSchematic(palette: ScenePalette, p: RigidTrailerSche
     ...p.arms.flatMap((arm) => polyline(arm, DRAWBAR_WIDTH)),
   ]);
   return { mesh: mesh(), dispose: s.dispose };
+}
+
+/** Trailer frame: the outline of the carrier without its swap body. */
+export function carrierSchematic(
+  palette: ScenePalette,
+  p: { readonly rearX: number; readonly frontX: number; readonly width: number },
+) {
+  const s = createSchematic(palette);
+  const half = (p.width - OUTLINE_WIDTH) / 2;
+  const [rear, front] = [p.rearX + OUTLINE_WIDTH / 2, p.frontX - OUTLINE_WIDTH / 2];
+  const mesh = s.mesh(VEHICLE_ORDER, [
+    ...[-half, half].map((y) => bar([rear, y], [front, y], OUTLINE_WIDTH)),
+    ...[rear, front].map((x) => bar([x, -half], [x, half], OUTLINE_WIDTH)),
+  ]);
+  return { mesh: mesh(), dispose: s.dispose };
+}
+
+export type SwapBodySchematicParams = {
+  readonly length: number;
+  /** Clear between the left and right legs. */
+  readonly legGap: number;
+  /** The legs' stations along the body. */
+  readonly legXs: readonly number[];
+};
+
+/**
+ * Body frame: the rear-end centre is the origin. The legs are drawn larger than they are, to be seen, but
+ * outwards only: the gap between them, which the trailer has to hit, stays true. `guide` is the dashed
+ * axis ahead of the front end, to line the trailer up with.
+ */
+export function swapBodySchematic(palette: ScenePalette, p: SwapBodySchematicParams) {
+  const s = createSchematic(palette);
+  const legs = s.mesh(
+    VEHICLE_ORDER,
+    p.legXs.flatMap((x) =>
+      [-1, 1].map((side) => rect(x, (side * (p.legGap + LEG_DEPTH)) / 2, LEG_LENGTH, LEG_DEPTH)),
+    ),
+  );
+  const pitch = GUIDE_DASH + GUIDE_GAP;
+  const guide = s.mesh(
+    GUIDE_ORDER,
+    Array.from({ length: GUIDE_LENGTH / pitch }, (_, i) =>
+      rect(p.length + GUIDE_GAP + i * pitch + GUIDE_DASH / 2, 0, GUIDE_DASH, GUIDE_WIDTH),
+    ),
+  );
+  return { legs: legs(), guide: guide(), dispose: s.dispose };
 }

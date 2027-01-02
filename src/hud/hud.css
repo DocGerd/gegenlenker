@@ -471,7 +471,7 @@
   stroke-width: 1.5;
 }
 
-/* In the head, so a collapsed card still offers it and the card is no taller: the row keeps the title's height. */
+/* A coupling run's stands in the head, so a collapsed card still offers it and the card is no taller: the row keeps the title's height. */
 .hud-uncouple {
   pointer-events: auto;
   flex: none;
@@ -489,6 +489,73 @@
   color: var(--color-text-secondary);
   cursor: pointer;
   touch-action: manipulation;
+}
+
+/* A swap-body run's button and the name of the step it takes, in every state of the card: beside the title, below it where both do not fit. */
+.hud-step {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+
+.hud-goal-head:has(.hud-step) {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0 var(--space-3);
+}
+
+/* Where the brief folds, its toggle keeps the title's row to itself. */
+.hud-goal[data-folds] .hud-goal-head:has(.hud-step) {
+  column-gap: var(--space-2);
+}
+
+.hud-goal[data-folds] .hud-goal-title:has(~ .hud-step) {
+  flex: 1 1 0;
+}
+
+.hud-goal[data-folds] .hud-step {
+  flex: 1 0 100%;
+}
+
+/* On a short screen the card takes the least height: the pane below it holds no more on the lowest. */
+.hud-topdown[data-short] .hud-goal:has(.hud-step) {
+  padding-block: var(--space-1);
+}
+
+/* A free yard's card has no brief or tasks: one row of it stands lower than the button beside it, which the view row would run under. */
+.hud-topdown .hud-goal:has(> .hud-goal-brief:empty) {
+  min-height: var(--size-target);
+  align-content: center;
+}
+
+/* The 24 px targets overhang their rows: the card without a top-down pane has to stay below the sight cone. */
+.hud-step .hud-uncouple,
+.hud-goal-head:has(.hud-step) .hud-goal-toggle {
+  margin-block: -2px;
+}
+
+.hud-step .hud-uncouple {
+  margin-inline: 0;
+}
+
+.hud-step-names {
+  display: grid;
+  align-items: center;
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-medium);
+  color: var(--color-text);
+}
+
+.hud-step-names > span {
+  grid-area: 1 / 1;
+}
+
+/* Not `visible` on the offered one: that would show it through a hidden HUD. */
+.hud-step-names > :not([data-offered]) {
+  visibility: hidden;
 }
 
 .hud-uncouple[data-coupled] {
@@ -1086,6 +1153,16 @@
   bottom: calc(var(--hud-band) + var(--space-3));
   width: max-content;
   max-width: min(24rem, calc(100% - var(--hud-inset) - var(--hud-lever-clear)));
+}
+
+/* The free yard's card, without a pane: one row would reach the key legend, and at the lowest screen two of full padding reach under the sight cone. */
+.hud[data-mirrors] .hud-goal:has(> .hud-goal-brief:empty) {
+  padding-block: var(--space-1);
+}
+
+/* A column, so the card is as wide as the step alone: a wrapped row keeps the width of both. */
+.hud[data-mirrors] .hud-goal:has(> .hud-goal-brief:empty) .hud-goal-head {
+  flex-direction: column;
 }
 
 /* The task row clips at the title's width rather than widening the folded card towards the key legend. */

@@ -18,6 +18,7 @@ import {
   type TopDownView,
   type WebgpuFallback,
 } from '../contracts/render';
+import type { SwapParams, SwapState } from '../contracts/sim';
 import type { TrailerSpec, TruckAnchors, TruckId, TruckSpec } from '../contracts/vehicle';
 import { truckAnchors } from '../vehicles/anchors';
 import {
@@ -43,7 +44,7 @@ import { createCockpitCamera, placeCockpitCamera } from './cockpit-camera';
 import { createEinweiserArms, placeViewModelCamera, type EinweiserArms } from './einweiser-arms';
 import { createEinweiserCamera, placeEinweiserCamera } from './einweiser-camera';
 import { createSightCones, type SightCones } from './sight-cones';
-import { followFraming, leadTarget, yardFraming } from './follow-framing';
+import { followFraming, leadTarget, yardFraming, type Circle } from './follow-framing';
 import { createFrameTimer } from './governor';
 import { createFrame, type Frame } from './frame-target';
 import { describeAdapter } from './gpu-backend';
@@ -72,8 +73,9 @@ import {
   type RendererParts,
   type VehicleVisual,
 } from './seams';
-import { isShadowCamera } from './sun-shadow';
+import { includeInFocus, isShadowCamera } from './sun-shadow';
 import { placeTopDownCamera } from './top-down-camera';
+import { SWAP_BODY_HEIGHT } from './trailer-dims';
 
 const FOLLOW_HALF_HEIGHT = 20;
 /** Time constant of the look-ahead shift, so a gear change glides instead of jumping. */
@@ -109,6 +111,8 @@ type Built = {
   readonly scene: Scene;
   readonly truck: VehicleVisual;
   readonly trailer: VehicleVisual | null;
+  readonly swapBody: VehicleVisual | null;
+  readonly swap: SwapParams | undefined;
   readonly environment: Environment;
   readonly aids: AidsLayer;
   readonly interior: CockpitInterior;
@@ -201,6 +205,36 @@ function fitBounds(layout: ResolvedLayout): Rect2 {
     maxY: Math.max(...rects.map((r) => r.maxY)) + YARD_MARGIN,
   };
 }
+
+/** The swap body as the eye and the sun meet it while it stands in the yard; null while it is carried or there is none. */
+function standingBody(
+  swap: SwapParams | undefined,
+  state: SwapState | undefined,
+): ChaseCollider | null {
+  if (swap === undefined || state === undefined || state.carried) return null;
+  const { x, y, heading } = state.body;
+  const halfLength = swap.length / 2;
+  return {
+    obb: {
+      cx: x + Math.cos(heading) * halfLength,
+      cy: y + Math.sin(heading) * halfLength,
+      halfLength,
+      halfWidth: swap.width / 2,
+      heading,
+    },
+    height: swap.standHeight + SWAP_BODY_HEIGHT,
+    liftOnly: true,
+  };
+}
+
+const bodyCircle = (body: ChaseCollider | null): Circle | null =>
+  body === null
+    ? null
+    : {
+        x: body.obb.cx,
+        y: body.obb.cy,
+        radius: Math.hypot(body.obb.halfLength, body.obb.halfWidth),
+      };
 
 const isDefault = (view: TopDownView): boolean =>
   view.zoom === DEFAULT_TOP_DOWN_VIEW.zoom &&
@@ -395,6 +429,7 @@ export function createThreeSceneRenderer(
     truck: TruckSpec,
     trailer: TrailerSpec | null,
     palette: ScenePalette,
+    swap?: SwapParams,
     kept?: AidsLayer,
   ): void {
     const scene = new Scene();
@@ -403,7 +438,8 @@ export function createThreeSceneRenderer(
       if (isShadowCamera(camera)) shadowPasses++;
     };
     const truckVisual = parts.truck(truck, palette);
-    const trailerVisual = trailer === null ? null : parts.trailer(trailer, palette);
+    const trailerVisual = trailer === null ? null : parts.trailer(trailer, palette, swap);
+    const swapBody = trailer === null ? null : (parts.swapBody?.(trailer, palette, swap) ?? null);
     const environment = parts.environment(nextLayout, palette);
     const aids = kept ?? parts.aids(truck, trailer, nextLayout, palette);
     const interior = parts.interior(truck, palette);
@@ -417,6 +453,7 @@ export function createThreeSceneRenderer(
       environment,
       truckVisual,
       ...(trailerVisual === null ? [] : [trailerVisual]),
+      ...(swapBody === null ? [] : [swapBody]),
       placed(aids, { keepOnRebuild: true }),
       arms,
       sight,
@@ -431,6 +468,8 @@ export function createThreeSceneRenderer(
       scene,
       truck: truckVisual,
       trailer: trailerVisual,
+      swapBody,
+      swap,
       environment,
       aids,
       interior,
@@ -470,6 +509,7 @@ export function createThreeSceneRenderer(
         vehicle: vehicleCentre(frame.snapshot, b.anchors.frontX),
         lead,
         radius: b.radius,
+        body: bodyCircle(standingBody(b.swap, frame.snapshot.swap)),
         pane: rect,
         clear: frame.topDownClear ?? rect,
         baseHalf: FOLLOW_HALF_HEIGHT,
@@ -502,11 +542,11 @@ export function createThreeSceneRenderer(
     const { snapshot, views } = frame;
     b.truck.update(snapshot, frame.lamps);
     b.trailer?.update(snapshot, frame.lamps);
+    b.swapBody?.update(snapshot);
     shadowPasses = 0;
-    b.environment.update(frame, {
-      ...vehicleCentre(snapshot, b.anchors.frontX),
-      radius: b.radius,
-    });
+    const rig = { ...vehicleCentre(snapshot, b.anchors.frontX), radius: b.radius };
+    const body = bodyCircle(standingBody(b.swap, snapshot.swap));
+    b.environment.update(frame, body === null ? rig : includeInFocus(rig, body));
     b.aids.update(frame);
     b.arms.update(views.cockpit === null ? undefined : frame.einweiser);
     b.sight.update(frame);
@@ -603,13 +643,14 @@ export function createThreeSceneRenderer(
       chaseArm.cut();
     }
     chaseView = view;
+    const body = standingBody(b.swap, snapshot.swap);
     const rig = {
       truck: snapshot.truck,
       centre: vehicleCentre(snapshot, b.anchors.frontX),
       extent: b.extent,
       ground: uncoupledGround(snapshot, b.reach),
       face: b.cabFront,
-      colliders: b.colliders,
+      colliders: body === null ? b.colliders : [...b.colliders, body],
     };
     const paneFrame = {
       width: topDown.width,
@@ -751,21 +792,21 @@ export function createThreeSceneRenderer(
       };
     },
 
-    setScene(nextLayout, truck, trailer) {
+    setScene(nextLayout, truck, trailer, swap) {
       disposeBuilt();
       timer.resetScale('scene');
       resetTiming('scene');
       leadAt = -1;
       chaseArm.cut();
-      build(nextLayout, truck, trailer, readScenePalette());
+      build(nextLayout, truck, trailer, readScenePalette(), swap);
     },
 
     rebuildScene() {
       if (built === null) return;
-      const { layout: nextLayout, truckSpec, trailerSpec, palette, aids } = built;
+      const { layout: nextLayout, truckSpec, trailerSpec, palette, swap, aids } = built;
       disposeBuilt({ keepRebuildParts: true });
       resetTiming('rebuild');
-      build(nextLayout, truckSpec, trailerSpec, palette, aids);
+      build(nextLayout, truckSpec, trailerSpec, palette, swap, aids);
     },
 
     onAttached(listener) {

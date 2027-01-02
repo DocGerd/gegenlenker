@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExerciseDefinition, InputLog, RunResult } from '../contracts/exercise';
-import type { SimSnapshot } from '../contracts/sim';
+import type { SimSnapshot, SwapState } from '../contracts/sim';
 import {
   bestKey,
   compareResults,
@@ -9,7 +9,7 @@ import {
   recordBest,
   serializeBestResults,
 } from './best';
-import { criteria, deltasToBest, endedMoving, stepLines, stepsSkipped } from './debrief';
+import { criteria, deltasToBest, endedMoving, stepLines, stepsSkipped, swapLines } from './debrief';
 import { NO_FAULTS } from '../sim/checklist';
 import { DT } from '../sim/constants';
 import { createEventScanner, runStartStep } from './replay-events';
@@ -162,6 +162,7 @@ describe('scoring', () => {
         { task: 'angle', done: true },
         { task: 'stop', done: false },
       ],
+      stopped: true,
     });
     const crooked = snap({ trailerRear: { x: 0, y: 0 }, trailer: { x: 0, y: 0, heading: 1 } });
     expect(tracker.goalCue(crooked)).toMatchObject({ positionOk: true, angleOk: false });
@@ -349,6 +350,122 @@ describe('scoring', () => {
     const tracker = createRunTracker(exercise());
     expect(tracker.update(snap({ ...INSIDE, speed: -0.01 }))).toBe(true);
     expect(tracker.update(snap({ ...INSIDE, speed: -0.2 }))).toBe(false);
+  });
+});
+
+describe('a swap-body run', () => {
+  const standing: SwapState = {
+    body: { x: 0, y: 0, heading: 0 },
+    carried: false,
+    under: false,
+    seated: false,
+    height: 'ride',
+    locked: false,
+    legsDown: true,
+    clear: 12,
+    strike: null,
+    next: 'lower',
+    faults: { unlocked: 0, legsDown: 0, notLevel: 0 },
+  };
+  const carried: SwapState = {
+    ...standing,
+    carried: true,
+    locked: true,
+    legsDown: false,
+    clear: 0,
+    next: null,
+  };
+  const at = { x: 0, y: 0, heading: -0.1 };
+  const away = { x: 40, y: 3, heading: 1 };
+  const pickUp: ExerciseDefinition = { ...exercise(), swapBody: { task: 'pickUp', body: away } };
+  const setDown: ExerciseDefinition = { ...exercise(), swapBody: { task: 'setDown' } };
+  /** The trailer stands at `trailer`, the body where `swap` has it. */
+  const stand = (swap: SwapState, trailer = at, over: Partial<SimSnapshot> = {}): SimSnapshot =>
+    snap({ trailerRear: trailer, trailer, swap, ...over });
+  const allDone = (s: SimSnapshot, e: ExerciseDefinition): boolean =>
+    createRunTracker(e)
+      .goalCue(s)
+      .tasks.every(({ done }) => done);
+  const resultOf = (s: SimSnapshot, e: ExerciseDefinition): RunResult =>
+    runResult(
+      s,
+      e,
+      'man-le-18-280',
+      'krone-azw-18',
+      createRunTracker(e).update(s),
+      true,
+      false,
+      0,
+      'day',
+      false,
+    );
+
+  it('judges a set-down on the body, not on the trailer that left it', () => {
+    const left = stand({ ...standing, body: at }, away);
+    expect(createRunTracker(setDown).update(left)).toBe(true);
+    expect(allDone(left, setDown)).toBe(true);
+    expect(resultOf(left, setDown)).toMatchObject({
+      reached: true,
+      positionError: 0,
+      angleError: 0,
+      swap: { done: true },
+    });
+    const missed = stand({ ...standing, body: away }, at);
+    expect(createRunTracker(setDown).update(missed)).toBe(false);
+    expect(resultOf(missed, setDown).positionError).toBeCloseTo(Math.hypot(40, 3));
+  });
+
+  it.each([
+    ['still carried', { ...carried, body: at }],
+    ['not clear of it', { ...standing, body: at, clear: 0.9 }],
+    ['not back at ride height', { ...standing, body: at, height: 'low' }],
+  ] satisfies [string, SwapState][])('does not reach a set-down %s', (_, swap) => {
+    const s = stand(swap, away);
+    expect(createRunTracker(setDown).update(s)).toBe(false);
+    expect(allDone(s, setDown)).toBe(false);
+    expect(resultOf(s, setDown).swap?.done).toBe(false);
+  });
+
+  it('reaches a pick-up with the body carried and every step done', () => {
+    const s = stand({ ...carried, body: at });
+    expect(createRunTracker(pickUp).update(s)).toBe(true);
+    expect(allDone(s, pickUp)).toBe(true);
+    expect(createRunTracker(pickUp).update(stand({ ...carried, body: at }, at, { speed: 1 }))).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    ['the locks open', { locked: false }],
+    ['the legs down', { legsDown: true }],
+    ['the chassis raised', { height: 'high' }],
+  ] satisfies [string, Partial<SwapState>][])('does not reach a pick-up with %s', (_, step) => {
+    const s = stand({ ...carried, body: at, ...step });
+    expect(createRunTracker(pickUp).update(s)).toBe(false);
+    expect(allDone(s, pickUp)).toBe(false);
+  });
+
+  it('ticks and cues nothing for a standing body that is still to be picked up', () => {
+    const cue = createRunTracker(pickUp).goalCue(stand({ ...standing, body: at }));
+    expect(cue.state).toBe('away');
+    expect(cue.tasks.filter(({ done }) => done)).toEqual([]);
+  });
+
+  it('ends unreached once it drove off with a step skipped, and lists the steps', () => {
+    for (const e of [pickUp, setDown]) {
+      const faults = { unlocked: 0, legsDown: 1, notLevel: 0 };
+      const s = stand({ ...carried, body: at, faults });
+      const tracker = createRunTracker(e);
+      expect(tracker.ended(stand({ ...carried, body: at }))).toBe(false);
+      expect(tracker.ended(s)).toBe(true);
+      expect(tracker.update(s)).toBe(false);
+      expect(tracker.goal(s)).toBe('away');
+      expect(swapLines(resultOf(s, e))).toEqual([
+        { fault: 'unlocked', count: 0 },
+        { fault: 'legsDown', count: 1 },
+        { fault: 'notLevel', count: 0 },
+      ]);
+    }
   });
 });
 

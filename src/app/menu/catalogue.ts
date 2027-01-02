@@ -12,7 +12,7 @@ import {
   LAYOUT_BRIEF,
   LAYOUT_NAME,
 } from '../entry-keys';
-import { runTrailer, type Settings } from '../settings';
+import { runTrailer, type Settings, type Towing } from '../settings';
 import type { OptionId } from './options';
 
 /** On the catalogue entry, not the exercise, so a later role can reuse an exercise definition. */
@@ -37,14 +37,17 @@ export const SETUP_STEPS: Readonly<Record<SetupStepId, readonly OptionId[]>> = {
   conditions: ['truck', 'trailer', 'lighting', 'driveView'],
 };
 
-/** An exercise that couples runs with the trailer it couples to (`resolveRun`). */
-export const couples = (ref: { readonly kind: EntryKind; readonly id: string }): boolean => {
+/** An exercise that couples or has a swap body needs a trailer for it (`resolveRun`). */
+export function towingOf(ref: { readonly kind: EntryKind; readonly id: string }): Towing {
   const id = ref.kind === 'exercise' ? EXERCISE_IDS.find((e) => e === ref.id) : undefined;
-  return id !== undefined && exerciseById(id).parkedTrailer !== undefined;
-};
+  if (id === undefined) return 'any';
+  const { parkedTrailer, swapBody } = exerciseById(id);
+  if (swapBody !== undefined) return 'swapBody';
+  return parkedTrailer === undefined ? 'any' : 'trailer';
+}
 
 const guided = (ref: { readonly kind: EntryKind; readonly id: string }): boolean =>
-  !couples(ref) || EINWEISER_COUPLING.has(ref.id);
+  towingOf(ref) === 'any' || EINWEISER_COUPLING.has(ref.id);
 
 const entries = (role: Role): readonly CatalogueEntry[] => [
   ...EXERCISE_IDS.filter((id) => role === 'driver' || guided({ kind: 'exercise', id })).map(
@@ -120,7 +123,7 @@ export function entryHeading(ref: EntryRef): string {
 export function runConfigOf(ref: EntryRef, settings: Settings): RunConfig {
   const { truckId } = settings;
   const { role } = ref;
-  const trailerId = couples(ref) ? settings.trailerId : runTrailer(settings);
+  const trailerId = runTrailer(settings, towingOf(ref));
   return ref.kind === 'exercise'
     ? { layoutId: entryOf(ref).layout, exercise: exerciseById(ref.id), truckId, trailerId, role }
     : { layoutId: ref.id, exercise: null, truckId, trailerId, role };

@@ -63,4 +63,16 @@ describe('goalCueTexts', () => {
     expect(goalCueTexts(inside(['driveAway', 'stop'])).state).toBe(en.goalInsideDriveAway);
     expect(goalCueTexts(inside(['stop'])).state).toBe(en.goalInside);
   });
+
+  it('asks a moving truck to stop for each set-down step, and names the step once it stands', () => {
+    const order = ['swapSetdown', 'clear', 'level', 'stop'] as const;
+    const states = (stopped: boolean): string[] =>
+      order.map((_, done) => {
+        const tasks = order.map((task, i) => ({ task, done: i < done }));
+        return goalCueTexts({ ...inside([]), tasks, stopped }).state;
+      });
+    const { goalInside, goalInsideDriveAway, taskSwapSetdown, stepLevel } = en;
+    expect(states(false)).toEqual([goalInside, goalInsideDriveAway, goalInside, goalInside]);
+    expect(states(true)).toEqual([taskSwapSetdown, goalInsideDriveAway, stepLevel, goalInside]);
+  });
 });

@@ -3,10 +3,18 @@ import { EXERCISE_IDS, ROLES } from '../../contracts/exercise';
 import { LAYOUT_IDS } from '../../contracts/layout';
 import { TRAILER_IDS } from '../../contracts/vehicle';
 import { loadSettings } from '../settings';
-import { entriesOf, nextExercise, offeredRoles, runConfigOf, SETUP_STEPS } from './catalogue';
+import {
+  entriesOf,
+  nextExercise,
+  offeredRoles,
+  runConfigOf,
+  SETUP_STEPS,
+  towingOf,
+} from './catalogue';
 import { CONTENT } from './content';
 import { GRAPH, screenOf, shownItems, type MenuState, type ScreenId } from './graph';
 import {
+  entryOption,
   OPTION_FIELDS,
   optionPatch,
   optionValue,
@@ -74,7 +82,13 @@ describe('menu options', () => {
       },
     );
     expect(offeredRoles(coupling)).toEqual(ROLES);
-    const driven = ['coupling-offcentre', 'coupling-angled', 'coupling-procedure'] as const;
+    const driven = [
+      'coupling-offcentre',
+      'coupling-angled',
+      'coupling-procedure',
+      'swap-pickup',
+      'swap-setdown',
+    ] as const;
     for (const id of driven) expect(offeredRoles({ ...coupling, id })).toEqual(['driver']);
     vi.unstubAllGlobals();
     expect(entriesOf('einweiser', 'exercise').map((e) => e.ref.id)).toEqual(
@@ -84,6 +98,23 @@ describe('menu options', () => {
     expect(nextExercise({ ...guided, id: 'reverse-corner' })).toEqual(guided);
     expect(nextExercise(guided)).toEqual({ ...guided, id: 'dock-ramp' });
     expect(nextExercise({ ...coupling, id: 'slalom' })).toBeNull();
+  });
+
+  it('runs the swap-body exercises with the kept trailer where it carries one, else with the Krone', () => {
+    const settings = loadSettings(null, 'en');
+    for (const id of ['swap-pickup', 'swap-setdown'] as const) {
+      const entry = { role: 'driver', kind: 'exercise', id } as const;
+      expect(towingOf(entry)).toBe('swapBody');
+      for (const trailerId of TRAILER_IDS) {
+        for (const solo of [false, true]) {
+          const kept = { ...settings, trailerId, solo };
+          expect(runConfigOf(entry, kept).trailerId).toBe('krone-azw-18');
+          const { field, value } = entryOption(kept, 'trailer', 'driver', towingOf(entry));
+          expect(value).toBe('krone-azw-18');
+          expect(field.choices.map((c) => c.value)).toEqual(['krone-azw-18']);
+        }
+      }
+    }
   });
 
   it('options apply where the spec says', () => {

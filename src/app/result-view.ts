@@ -1,7 +1,7 @@
 import { exerciseById } from '../content/registry';
 import type { EinweiserFault, EinweiserResult } from '../contracts/einweiser';
 import type { RunResult } from '../contracts/exercise';
-import type { CouplingFault } from '../contracts/sim';
+import type { CouplingFault, SwapFault } from '../contracts/sim';
 import { formatNumber, formatSeconds, t } from '../i18n/i18n';
 import type { MessageKey } from '../i18n/en';
 import { isAction } from '../input/keymap';
@@ -12,6 +12,7 @@ import {
   faultLines,
   stepLines,
   stepsSkipped,
+  swapLines,
   type Deltas,
   type FaultBasis,
 } from '../scoring/debrief';
@@ -141,6 +142,11 @@ const COUPLING_FAULT_LABEL: Readonly<Record<CouplingFault, MessageKey>> = {
   unchecked: 'towedUnchecked',
   unconnected: 'towedUnconnected',
 };
+const SWAP_FAULT_LABEL: Readonly<Record<SwapFault, MessageKey>> = {
+  unlocked: 'faultUnlocked',
+  legsDown: 'faultLegsDown',
+  notLevel: 'faultNotLevel',
+};
 const BASIS_LABEL: Readonly<Record<FaultBasis, MessageKey>> = {
   dguv70: 'basisDguv70',
   dguv70Coupling: 'basisDguv70Coupling',
@@ -205,6 +211,14 @@ export function showResult(
     header.append(element('p', 'result-reason', t('waypointMissed')));
   } else if (stepsSkipped(result, exercise)) {
     header.append(element('p', 'result-reason', t('stepsSkipped')));
+  } else if (!result.reached && result.swap?.done === false) {
+    header.append(
+      element(
+        'p',
+        'result-reason',
+        t(exercise.swapBody?.task === 'setDown' ? 'bodyNotSetDown' : 'bodyNotPickedUp'),
+      ),
+    );
   } else if (!result.reached && result.einweiser === undefined && result.coupling?.left === false) {
     header.append(element('p', 'result-reason', t('trailerNotLeft')));
   } else if (!result.reached && result.coupling?.speed === null) {
@@ -260,6 +274,9 @@ export function showResult(
     );
   }
   values.append(
+    ...swapLines(result).map(({ fault, count }) =>
+      row(SWAP_FAULT_LABEL[fault], formatNumber(count, 0), { bad: count > 0 }),
+    ),
     row('contacts', formatNumber(result.contacts, 0), {
       bad: result.contacts > 0,
       delta: delta('contacts', 0, ''),

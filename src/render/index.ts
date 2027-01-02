@@ -37,8 +37,9 @@ import { skylineGradeSample } from './skyline';
 import type { GovernorTrace } from './governor';
 import { perfRequested } from './perf-overlay';
 import { createThreeSceneRenderer } from './three-renderer';
+import { proceduralSwapBody } from './swap-body-visual';
 import { createVehicleEnvironment } from './vehicle-pbr';
-import { KIT_SHADOW_SAMPLES, startYardKit } from './yard-kit';
+import { leafShadowSample, startYardKit } from './yard-kit';
 import { proceduralTrailer, proceduralTruck } from './vehicle-visual';
 
 export { chaseViewAvailable, lookAroundAvailable } from './quality';
@@ -163,7 +164,7 @@ export function createSceneRenderer(backend?: BackendRequest): SceneRenderer {
     (gpu) =>
       precompileGrade(gpu, [
         skylineGradeSample,
-        ...KIT_SHADOW_SAMPLES,
+        leafShadowSample,
         lampLitSample,
         () => lampLitSample(true),
         pbrGroundNightSample,
@@ -187,8 +188,9 @@ export function createSceneRenderer(backend?: BackendRequest): SceneRenderer {
       gradeCheck.attach(gpu);
     },
     truck: (spec, palette) => proceduralTruck(spec, palette, shells, vehicleEnvironment),
-    trailer: (spec, palette) =>
-      proceduralTrailer(spec, palette, shells.trailer, vehicleEnvironment),
+    trailer: (spec, palette, swap) =>
+      proceduralTrailer(spec, palette, shells.trailer, vehicleEnvironment, swap),
+    swapBody: (spec, palette, swap) => proceduralSwapBody(spec, palette, vehicleEnvironment, swap),
     environment: (layout, palette) =>
       proceduralEnvironment(
         layout,

@@ -61,10 +61,13 @@ test.describe('the longest title footer', () => {
       const exerciseId = 'reverse-bay';
       // the Einweiser's lines are the longest: his exercise title or yard name, and his role
       const guides = [
-        // numbered in his own list, which leaves out the coupling exercises he does not guide
-        ...EXERCISE_IDS.filter(
-          (id) => exerciseById(id).parkedTrailer === undefined || EINWEISER_COUPLING.has(id),
-        ).map((id, index) => ({
+        // numbered in his own list, which leaves out the coupling and swap-body exercises he does not guide
+        ...EXERCISE_IDS.filter((id) => {
+          const { parkedTrailer, swapBody } = exerciseById(id);
+          return (
+            (parkedTrailer === undefined && swapBody === undefined) || EINWEISER_COUPLING.has(id)
+          );
+        }).map((id, index) => ({
           entry: { role: 'einweiser', kind: 'exercise', id },
           heading: `${String(index + 1)} ${messages[EXERCISE_TITLE.einweiser[id]]}`,
           context: messages[EXERCISE_TITLE.einweiser[id]],

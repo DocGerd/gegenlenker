@@ -3,3 +3,4 @@ pnpm-lock.yaml
 public/licenses
 docs/superpowers
 tools/blender/bake/
+.claude/code-review/eval/

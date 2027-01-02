@@ -87,6 +87,10 @@ export const MESSAGE_KEYS = {
     'blockedEyeHighGuide',
     'blockedEyeLowGuide',
     'blockedJawClosedGuide',
+    'blockedNotLowered',
+    'blockedOffCentre',
+    'blockedLeg',
+    'blockedHardStop',
   ],
   cue: [
     'goalInside',
@@ -96,6 +100,8 @@ export const MESSAGE_KEYS = {
     'goalAngleOk',
     'goalAngleOff',
     'goalPositionOk',
+    'taskSwapSetdown',
+    'stepLevel',
   ],
   /** The Einweiser's sight cue (`sightCueBox`), not part of the stack. */
   sight: [

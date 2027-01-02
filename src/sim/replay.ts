@@ -10,6 +10,7 @@ import { LAYOUT_IDS } from '../contracts/layout';
 import { DEFAULT_LIGHTING, LIGHTING_MODES } from '../contracts/render';
 import {
   HITCH_TASKS,
+  SWAP_TASKS,
   type ControlVector,
   type Gear,
   type InputChange,
@@ -145,6 +146,9 @@ export function createReplayCursor(
 const isMember = <T extends string>(ids: readonly T[], v: unknown): v is T =>
   typeof v === 'string' && (ids as readonly string[]).includes(v);
 
+const isTask = (v: unknown): v is NonNullable<ControlVector['task']> =>
+  isMember(HITCH_TASKS, v) || isMember(SWAP_TASKS, v);
+
 const isStep = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -152,14 +156,14 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 
 const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-/** `tasks`: whether the log's version has the coupling's walk-round steps (5 on). */
+/** `tasks`: whether the log's version has the walk-round and swap-body steps (5 on). */
 function parseControl(v: unknown, tasks: boolean): ControlVector | null {
   if (!isRecord(v)) return null;
   const { steer, lever, brake, gear, uncouple, task } = v;
   if (!isFiniteNumber(steer) || !isFiniteNumber(lever)) return null;
   if (typeof brake !== 'boolean' || !isMember(GEARS, gear)) return null;
   if (uncouple !== undefined && uncouple !== true) return null;
-  if (task !== undefined && !(tasks && isMember(HITCH_TASKS, task))) return null;
+  if (task !== undefined && !(tasks && isTask(task))) return null;
   return {
     steer,
     lever,

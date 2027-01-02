@@ -12,12 +12,8 @@ import {
 } from 'three';
 import {
   AttributeNode,
-  LightingContextNode,
-  LightingModel,
-  LightsNode,
   MeshLambertNodeMaterial,
   type Node,
-  PhysicalLightingModel,
   VertexColorNode,
   type WebGPURenderer,
 } from 'three/webgpu';
@@ -40,6 +36,7 @@ import { KEYS } from './palette';
 import { lookFor } from './look';
 import { QUALITY_FLAGS } from './quality';
 import { REALISM_HUES } from './realism-hues';
+import { VehicleLightingModel } from './reflective-material';
 import { AIDS_LAYER, CAB_LAYER, PERSPECTIVE_LAYER } from './seams';
 import {
   createVehicleEnvironment,
@@ -49,7 +46,6 @@ import {
   type VehicleEnvironment,
   type VehicleEnvironmentState,
   VEHICLE_SHADER_MARKER,
-  VehicleLightingModel,
   VehicleNodeMaterial,
   vehicleShaderCompiles,
 } from './vehicle-pbr';
@@ -95,20 +91,6 @@ describe('vehicle material', () => {
     }
     expect(material.setupLightingModel()).toBeInstanceOf(VehicleLightingModel);
     expect(material.type).toBe('VehicleNodeMaterial');
-  });
-
-  it('relies on lighting internals this three still has', () => {
-    for (const method of ['start', 'indirectSpecular'] as const) {
-      expect(Object.hasOwn(PhysicalLightingModel.prototype, method), method).toBe(true);
-    }
-    expect(Object.hasOwn(LightingModel.prototype, 'indirect')).toBe(true);
-    const context = new LightingContextNode(new LightsNode()).getContext() as unknown as Record<
-      string,
-      unknown
-    >;
-    expect(context).toHaveProperty('iblIrradiance');
-    expect(context['reflectedLight']).toHaveProperty('directSpecular');
-    expect(context['reflectedLight']).toHaveProperty('indirectSpecular');
   });
 });
 

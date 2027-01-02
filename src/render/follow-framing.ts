@@ -10,6 +10,10 @@ const LOOK_AHEAD = 4;
 /** Below this speed the gear decides the travel direction. */
 const STANDSTILL = 0.05;
 
+/** Metres between the vehicle's circle and the swap body's up to which the framing holds both, and from which it holds the vehicle alone. */
+const BODY_NEAR = 17;
+const BODY_FAR = 23;
+
 const overlaps = (a: Rect, b: Rect): boolean =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
@@ -80,6 +84,27 @@ export function leadTarget(
   return { x: dir * Math.cos(heading), y: dir * Math.sin(heading) };
 }
 
+export type Circle = Vec2 & { readonly radius: number };
+
+/**
+ * The circle round `vehicle` and the swap body standing at `body`, which the trainee reverses to, easing back
+ * to `vehicle` as it leaves the body behind, and no larger than `limit`.
+ */
+function withBody(vehicle: Circle, body: Circle, limit: number): Circle {
+  const [dx, dy] = [body.x - vehicle.x, body.y - vehicle.y];
+  const distance = Math.hypot(dx, dy);
+  const gap = distance - vehicle.radius - body.radius;
+  const share = Math.min(1, Math.max(0, (BODY_FAR - gap) / (BODY_FAR - BODY_NEAR)));
+  const wanted = (share * (distance + body.radius - vehicle.radius)) / 2;
+  const grown = Math.min(wanted, limit - vehicle.radius);
+  if (grown <= 0) return vehicle;
+  return {
+    x: vehicle.x + (dx / distance) * grown,
+    y: vehicle.y + (dy / distance) * grown,
+    radius: vehicle.radius + grown,
+  };
+}
+
 export type FollowInput = {
   /** Sim-plane point the vehicle's extent is centred on. */
   readonly vehicle: Vec2;
@@ -87,6 +112,8 @@ export type FollowInput = {
   readonly lead: Vec2;
   /** Metres from `vehicle` that bound the whole vehicle. */
   readonly radius: number;
+  /** A swap body standing in the yard: held in view too, as far as the zoom reaches. */
+  readonly body?: Circle | null;
   readonly pane: Rect;
   /** Inside `pane`, same space. */
   readonly clear: Rect;
@@ -95,14 +122,20 @@ export type FollowInput = {
 };
 
 /**
- * Camera centre and half-height that keep the vehicle's bounding circle inside `clear`, shifted
+ * Camera centre and half-height that keep the vehicle's bounding circle, and a near `body`, inside `clear`, shifted
  * away from the travel direction by the slack so that more of the way ahead shows. The zoom
  * reserves `LOOK_AHEAD` of that slack, so a tight clear rect still shows the way ahead.
  */
 export function followFraming(i: FollowInput): { centre: Vec2; half: number } {
-  const { pane, clear, radius } = i;
+  const { pane, clear, body } = i;
+  const side = Math.min(clear.width, clear.height);
   const wanted = pane.height / (2 * i.baseHalf);
-  const fit = Math.min(clear.width, clear.height) / (2 * (radius + LOOK_AHEAD));
+  const alone = { ...i.vehicle, radius: i.radius };
+  // the most the clear rect holds at the widest zoom: a body beyond it must not crowd the vehicle out
+  const limit = (side * MAX_ZOOM_OUT) / (2 * wanted) - LOOK_AHEAD;
+  const focus = body ? withBody(alone, body, limit) : alone;
+  const { radius } = focus;
+  const fit = side / (2 * (radius + LOOK_AHEAD));
   const half = Math.min(i.baseHalf * MAX_ZOOM_OUT, pane.height / (2 * Math.min(wanted, fit)));
   const scale = pane.height / (2 * half);
   const slackX = Math.max(0, clear.width / 2 - radius * scale);
@@ -110,7 +143,7 @@ export function followFraming(i: FollowInput): { centre: Vec2; half: number } {
   // Screen offsets from the pane centre; screen y runs down, the sim plane's up.
   const dx = clear.x + clear.width / 2 - pane.x - pane.width / 2 - i.lead.x * slackX;
   const dy = clear.y + clear.height / 2 - pane.y - pane.height / 2 + i.lead.y * slackY;
-  return { centre: { x: i.vehicle.x - dx / scale, y: i.vehicle.y + dy / scale }, half };
+  return { centre: { x: focus.x - dx / scale, y: focus.y + dy / scale }, half };
 }
 
 export type YardInput = {

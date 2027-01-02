@@ -2,7 +2,6 @@ import {
   DataTexture,
   DirectionalLight,
   Float32BufferAttribute,
-  LightProbe,
   LinearFilter,
   Mesh,
   PerspectiveCamera,
@@ -33,6 +32,7 @@ import {
 import { createWornMarkingMaterial, MARK_BOX, MARKING_WEAR_MARKER } from './marking-wear';
 import { COCKPIT_LAYERS, enableLayers, gpuLost, PERSPECTIVE_LAYER } from './seams';
 import { verifyShader } from './shader-check';
+import { SkyLight } from './sky-light';
 import { prepareShadow } from './sun-shadow';
 import { FLOOD_SHADOW } from './yard-lights';
 import {
@@ -82,7 +82,7 @@ export async function precompileGroundPbr(
       const sun = new DirectionalLight();
       sun.castShadow = shadow;
       if (shadow) prepareShadow(sun);
-      const lights = [sun, new LightProbe()];
+      const lights = [sun, new SkyLight()];
       for (const light of lights) light.layers.set(PERSPECTIVE_LAYER);
       scene.add(mesh, wornMesh, ...lights, sun.target);
       const camera = new PerspectiveCamera();
@@ -142,7 +142,7 @@ const YARD_MASTS = 4;
 
 /**
  * The PBR ground on stand-in maps under the whole light set High has at night: the HDRI sun
- * without a shadow, the sky probe, the yard's mast lights, two of them casting, and the lamp lights, the beam and the
+ * without a shadow, the sky light, the yard's mast lights, two of them casting, and the lamp lights, the beam and the
  * trailer's light mapped and casting. Rejects when its fragment shader declares more than `SAMPLER_CEILING` samplers.
  */
 export function pbrGroundNightSample(): GradeSample {
@@ -172,7 +172,7 @@ export function pbrGroundNightSample(): GradeSample {
   });
   return {
     mesh,
-    lights: [new DirectionalLight(), new LightProbe(), ...lamps.lights, ...masts],
+    lights: [new DirectionalLight(), new SkyLight(), ...lamps.lights, ...masts],
     markers: [GROUND_PBR_MARKER, GRADE_SHADER_MARKER],
     maxSamplers: SAMPLER_CEILING,
     dispose: () => {

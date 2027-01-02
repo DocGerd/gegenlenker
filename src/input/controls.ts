@@ -1,7 +1,8 @@
 import type { ControlSource } from '../contracts/control';
 import type { LampSwitches } from '../contracts/render';
-import type { Gear, HitchStep, SimSnapshot } from '../contracts/sim';
+import type { Gear, HitchStep, SimSnapshot, SwapTask } from '../contracts/sim';
 import { applyMessages, t } from '../i18n/i18n';
+import { offeredStep } from '../sim/swap';
 import { leverPercent, leverValueText, steerPercent, steerValueText } from './control-text';
 import { createKeyboard } from './keyboard';
 import './controls.css';
@@ -20,10 +21,10 @@ import {
 
 /** The manual source; `tick` draws the snapshot's rate-limited steer, which the centred cue waits for. */
 export type Controls = Omit<ControlSource, 'tick'> & {
-  tick(dt: number, snapshot: Pick<SimSnapshot, 'steer' | 'hitch'>): void;
+  tick(dt: number, snapshot: Pick<SimSnapshot, 'steer' | 'hitch' | 'swap'>): void;
   /** The stop button and the lever column, for the HUD to keep its toolbar clear of. */
   pedalsBox(): DOMRect;
-  /** Asks for the coupling's next step on the next sim step, as U does. */
+  /** Asks for the coupling's or swap body's next step on the next sim step, as U does. */
   couplingStep(): void;
   dispose(): void;
 };
@@ -153,7 +154,13 @@ const query = <T extends Element>(
 
 export function createControls(
   root: HTMLElement,
-  opts: { lockToLockTurns: number; steerRate: number; lights?: boolean },
+  opts: {
+    lockToLockTurns: number;
+    steerRate: number;
+    lights?: boolean;
+    /** The run ends with the swap body carried (`offeredStep`). */
+    pickUpOnly?: boolean;
+  },
 ): Controls {
   const state = createInputState(opts.lights ?? false);
   const abort = new AbortController();
@@ -345,8 +352,8 @@ export function createControls(
   let shownLever = '';
   let shownBrake = false;
   let shownGear: Gear | null = null;
-  /** The step the coupling waits for at the last tick, which U and the coupling button take. */
-  let next: HitchStep | null = null;
+  /** The step the coupling or swap body waits for at the last tick, which U and the coupling button take. */
+  let next: HitchStep | SwapTask | null = null;
   let lamps: LampSwitches = { lights: state.lights, hazard: state.hazard };
   const syncLamps = (): void => {
     if (state.lights === lamps.lights && state.hazard === lamps.hazard) return;
@@ -422,7 +429,7 @@ export function createControls(
       syncBrake();
       keyboard.tick(dt);
       stepReset(state, opts.steerRate, dt);
-      next = snapshot.hitch?.next ?? null;
+      next = offeredStep(snapshot, opts.pickUpOnly);
       render(snapshot.steer);
     },
     pedalsBox() {

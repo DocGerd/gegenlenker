@@ -3,10 +3,16 @@ import type { MessageKey } from '../i18n/en';
 import { formatNumber, t } from '../i18n/i18n';
 import { setHidden } from './dom';
 
-/** In tolerance, the cue names the task left before the stop; only a driver's coupling run has one. */
+/** In tolerance, the cue names the task left before the stop; only a driver's coupling or set-down run has one. */
 const INSIDE_NEXT: Partial<Record<GoalTask, MessageKey>> = {
   uncouple: 'goalInsideUncouple',
   driveAway: 'goalInsideDriveAway',
+  clear: 'goalInsideDriveAway',
+};
+/** Tasks done at a standstill only: a moving truck is asked to stop first. */
+const INSIDE_STANDING: Partial<Record<GoalTask, MessageKey>> = {
+  swapSetdown: 'taskSwapSetdown',
+  level: 'stepLevel',
 };
 
 /**
@@ -15,8 +21,14 @@ const INSIDE_NEXT: Partial<Record<GoalTask, MessageKey>> = {
  */
 export function goalCueTexts(cue: GoalCue): { state: string; distance: string } {
   if (cue.state === 'inside') {
-    const next = cue.tasks.find(({ task, done }) => !done && INSIDE_NEXT[task] !== undefined);
-    return { state: t((next && INSIDE_NEXT[next.task]) ?? 'goalInside'), distance: '' };
+    const next = cue.tasks.find(
+      ({ task, done }) => !done && (INSIDE_NEXT[task] ?? INSIDE_STANDING[task]) !== undefined,
+    )?.task;
+    const key =
+      next === undefined
+        ? undefined
+        : (INSIDE_NEXT[next] ?? (cue.stopped === true ? INSIDE_STANDING[next] : undefined));
+    return { state: t(key ?? 'goalInside'), distance: '' };
   }
   if (cue.positionOk) return { state: t('goalPositionOk'), distance: '' };
   return {
@@ -71,6 +83,10 @@ const TASK_LABEL: Readonly<Record<GoalTask, MessageKey>> = {
   angle: 'taskAngle',
   uncouple: 'uncouple',
   driveAway: 'taskDriveAway',
+  swapPickup: 'taskSwapPickup',
+  swapSetdown: 'taskSwapSetdown',
+  clear: 'taskClear',
+  level: 'stepLevel',
   stop: 'taskStop',
   halt: 'signHalt',
 };

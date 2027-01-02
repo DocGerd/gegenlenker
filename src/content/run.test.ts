@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SignId } from '../contracts/einweiser';
-import type { RunResult } from '../contracts/exercise';
-import type { ControlVector } from '../contracts/sim';
+import type { ExerciseId, RunResult } from '../contracts/exercise';
+import type { ControlVector, SwapTask } from '../contracts/sim';
 import type { TrailerId } from '../contracts/vehicle';
 import { EINWEISER_REVISION } from '../einweiser/fingerprint';
 import { layoutOccluders, sightGeometry } from '../einweiser/sight';
@@ -10,7 +10,7 @@ import { createTrackCursor } from '../einweiser/track';
 import { startWalker } from '../einweiser/walk';
 import { createEinweiserReplay } from '../scoring/einweiser';
 import { createRunTracker, runResult } from '../scoring/score';
-import { SIM_REVISION } from '../sim/fingerprint';
+import { SIM_REVISION, SWAP_REVISION } from '../sim/fingerprint';
 import { createReplayCursor, parseInputLog, replaySnapshots, type RunIds } from '../sim/replay';
 import { createSimulation } from '../sim/simulation';
 import { resolveRun } from './run';
@@ -77,6 +77,60 @@ const PROCEDURE_LOG = {
   ],
 } as const;
 
+/** `control` from `from` on with each of `steers` in turn, held for `HOLD` steps. */
+const HOLD = 90;
+const steered = (from: number, control: Partial<ControlVector>, steers: readonly number[]) =>
+  steers.map((steer, i) => ({ step: from + i * HOLD, control: ctl({ ...control, steer }) }));
+const swapSteps = (from: number, ...tasks: readonly SwapTask[]) =>
+  tasks.map((task, i) => ({ step: from + i, control: { ...ctl({ brake: true }), task } }));
+
+// Lowers, reverses onto the body's axis and under it, picks it up and pulls into the bay.
+const SWAP_PICKUP_LOG = {
+  version: 5,
+  role: 'driver',
+  lighting: 'day',
+  mirrorsOnly: false,
+  steps: 5100,
+  changes: [
+    ...swapSteps(0, 'lower'),
+    { step: 1, control: ctl({ gear: 'R', lever: 0.3 }) },
+    ...steered(
+      90,
+      { gear: 'R', lever: 0.3 },
+      [
+        -0.75, -0.2, 0.7, 1, 0.7, 0, -0.65, -0.75, -0.4, 0, 0.1, 0, -0.15, -0.1, -0.05, -0.1, -0.05,
+        0, 0, 0, 0.05, 0, 0, 0, 0, 0.05, 0.05, 0.25, 0, -0.2, -0.15, -0.05, 0.05, 0.1, 0.1, 0.05,
+        0.1, 0,
+      ],
+    ),
+    { step: 3440, control: ctl({ brake: true }) },
+    ...swapSteps(3447, 'raise', 'lock', 'legsUp', 'level'),
+    { step: 3451, control: ctl({ lever: 0.6 }) },
+    { step: 5075, control: ctl({ brake: true }) },
+  ],
+} as const;
+
+// Pulls the body into the bay, sets it down and drives out from under it.
+const SWAP_SETDOWN_LOG = {
+  ...SWAP_PICKUP_LOG,
+  steps: 3440,
+  changes: [
+    ...steered(
+      0,
+      { lever: 0.6 },
+      [
+        1, 1, 0.6, 0.25, 0.1, 0, -0.25, -0.35, -0.35, -0.35, -0.35, -0.25, -0.2, -0.15, -0.15, -0.1,
+        -0.05, 0, -0.05, 0,
+      ],
+    ),
+    { step: 2721, control: ctl({ brake: true }) },
+    ...swapSteps(2742, 'raise', 'legsDown', 'unlock', 'lower'),
+    { step: 2746, control: ctl({ lever: 0.6 }) },
+    { step: 3404, control: ctl({ brake: true }) },
+    ...swapSteps(3425, 'level'),
+  ],
+} as const;
+
 // Straight down the slalom lane.
 const CONES_LOG = {
   version: 5,
@@ -98,7 +152,7 @@ const fnv = (text: string): string => {
 
 function pinned(
   layoutId: 'depot' | 'logistics',
-  exerciseId: 'slalom' | 'reverse-bay' | 'coupling' | 'coupling-procedure',
+  exerciseId: ExerciseId,
   trailerId: TrailerId | null = 'krone-azw-18',
   fixed: object = FIXED_LOG,
 ) {
@@ -191,6 +245,26 @@ describe('run behaviour pin', () => {
     expect(pinned('depot', 'coupling-procedure', 'krone-azw-18', PROCEDURE_LOG)).toEqual({
       SIM_REVISION: 5,
       digest: 'afd33bbe',
+    });
+  });
+
+  // reached: the body carried into the bay with no step skipped
+  it('depot swap body picked up', () => {
+    const run = pinned('depot', 'swap-pickup', 'krone-azw-18', SWAP_PICKUP_LOG);
+    expect({ ...run, SWAP_REVISION }).toEqual({
+      SIM_REVISION: 5,
+      SWAP_REVISION: 1,
+      digest: '59c7fd80',
+    });
+  });
+
+  // reached: the body left in the bay, the trailer clear of it and level again
+  it('depot swap body set down', () => {
+    const run = pinned('depot', 'swap-setdown', 'krone-azw-18', SWAP_SETDOWN_LOG);
+    expect({ ...run, SWAP_REVISION }).toEqual({
+      SIM_REVISION: 5,
+      SWAP_REVISION: 1,
+      digest: '4f00c3d9',
     });
   });
 });

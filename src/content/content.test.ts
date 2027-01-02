@@ -13,6 +13,7 @@ import { targetError, WAYPOINT_RADIUS } from '../scoring/score';
 import { hasTrailer, hasTurntable, type RigParams } from '../contracts/vehicle';
 import { resolveCombination, resolveCoupling, resolveRig } from '../vehicles/resolve';
 import { trailers, trucks } from '../vehicles/registry';
+import { swapParamsOf } from '../vehicles/swap-body';
 import { BARRIER_X, LANE } from './exercises/slalom';
 import { exercises, layouts } from './registry';
 import { resolveLayout } from './resolve-layout';
@@ -39,9 +40,12 @@ const cases = [
     start: e.start,
     ids: { layoutId: e.layout, exerciseId: e.id },
     exercise: e,
-    // a coupling exercise needs its trailer (`resolveRun` refuses it solo)
-    pairs:
-      e.parkedTrailer === undefined ? pairs : pairs.filter(([, trailerId]) => trailerId !== null),
+    // `resolveRun` refuses a coupling exercise solo, and one with a swap body without a trailer for it
+    pairs: pairs.filter(
+      ([, trailerId]) =>
+        (e.parkedTrailer === undefined || trailerId !== null) &&
+        (e.swapBody === undefined || (trailerId !== null && swapParamsOf(trailerId) !== null)),
+    ),
   })),
 ];
 
@@ -250,8 +254,9 @@ describe.each(cases)('$name', ({ resolved, start, ids, exercise, pairs }) => {
     // The model is time-reversible, so a forward drive out of the target that ends near the reverse
     // run's origin shows a reverse run from there into the target exists. It starts from the
     // straight pose on the target, not from the exact start pose. A coupling run tows forward into
-    // its target instead: `coupling.test.ts` drives it whole.
-    if (exercise.parkedTrailer === undefined) {
+    // its target instead, as does one with a swap body: `coupling.test.ts` and `swap-exercises.test.ts`
+    // drive them whole.
+    if (exercise.parkedTrailer === undefined && exercise.swapBody === undefined) {
       it.each(pairs)(
         '%s + %s reaches the reverse-run origin by driving out of the target',
         (_t, _tr, truck, trailer) => {
@@ -621,6 +626,8 @@ it('orders exercises as a curriculum, straight reverse first and slalom last', (
     'coupling-offcentre',
     'coupling-angled',
     'coupling-procedure',
+    'swap-pickup',
+    'swap-setdown',
     'dock-ramp',
     'slalom',
   ]);

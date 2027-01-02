@@ -29,6 +29,7 @@ import { TRAILER_IDS, TRUCK_IDS, type TrailerId, type TruckId } from '../contrac
 import type { Lang } from '../i18n/i18n';
 import type { EntryRef } from './menu/catalogue';
 import type { SightFlags } from '../render/scene-renderer';
+import { swapParamsOf } from '../vehicles/swap-body';
 import { SETTINGS_KEY, writeText } from './storage';
 
 export type Settings = {
@@ -153,9 +154,19 @@ export function loadSettings(raw: string | null, detected: Lang): Settings {
   };
 }
 
-/** The trailer a run starts with; null: the truck solo. */
-export const runTrailer = (settings: Settings): TrailerId | null =>
-  settings.solo ? null : settings.trailerId;
+/** Which trailers an entry runs with: any or none, always one, or one that carries a swap body. */
+export type Towing = 'any' | 'trailer' | 'swapBody';
+
+/** The trailers an entry offers. */
+export const towable = (towing: Towing): readonly TrailerId[] =>
+  towing === 'swapBody' ? TRAILER_IDS.filter((id) => swapParamsOf(id) !== null) : TRAILER_IDS;
+
+/** The trailer a run starts with; null: the truck solo. Where the entry does not take the stored choice, its first one. */
+export function runTrailer(settings: Settings, towing: Towing): TrailerId | null {
+  if (towing === 'any' && settings.solo) return null;
+  const offered = towable(towing);
+  return offered.includes(settings.trailerId) ? settings.trailerId : (offered[0] ?? null);
+}
 
 // Held in memory as well, so choices survive the session when storage is unavailable.
 let current: Settings | null = null;
