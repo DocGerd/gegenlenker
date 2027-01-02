@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.13.0",
+    "date": "2027-01-01",
+    "entries": [
+      {
+        "id": "821.changed",
+        "category": "changed",
+        "prs": [821],
+        "en": "Whenever the Krone trailer is loaded, its swap body now also shows in the cockpit, mirrors and outside views, not only from above."
+      },
+      {
+        "id": "826.added",
+        "category": "added",
+        "prs": [826, 832],
+        "en": "Two new exercises with the Krone swap-body trailer: \"Pick up a swap body\" has you lower the chassis, reverse under the body on its legs and carry it into the bay, and \"Set down a swap body\" has you leave it standing there, with every step taken at the button or with U. When you drive it in the free yard, that trailer now starts empty, and a swap body stands there to pick up and set down as you like."
+      }
+    ]
+  },
+  {
     "version": "1.12.0",
     "date": "2026-12-03",
     "entries": [
