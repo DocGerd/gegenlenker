@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { KitDecor, KitPiece } from '../contracts/layout';
 import { KIT_FOOTPRINTS, kitFootprint } from '../content/kit';
-import { kitPiecesFrom, mergeKit, parseKitGlb, type KitPieces } from './yard-kit-pieces';
+import { kitPiecesFrom, mergeKit, parseKitGlb } from './yard-kit-pieces';
 import { YARD_KIT_NODES } from './yard-kit-dims';
 import { KIT_NORMAL_SCALE } from './yard-kit';
 
@@ -11,7 +11,7 @@ import { KIT_NORMAL_SCALE } from './yard-kit';
 const TOLERANCE = 5e-3;
 
 const data = readFileSync(join(import.meta.dirname, 'assets/yard-kit.glb'));
-const pieces: KitPieces = await parseKitGlb(
+const pieces = await parseKitGlb(
   data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
 );
 

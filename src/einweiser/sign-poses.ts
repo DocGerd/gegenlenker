@@ -40,7 +40,7 @@ const SIDEWAYS = arm(seg(90, 0));
 const both = (pose: ArmPose): BodyPose => ({ left: pose, right: pose });
 
 /** Arms down: no sign. */
-export const ARMS_DOWN: BodyPose = both(DOWN);
+export const ARMS_DOWN = both(DOWN);
 
 const beckon = (fore: Segment): BodyPose => both(arm(seg(30, -20), fore));
 const steer = (fore: Segment): ArmPose => arm(seg(80, 0), fore);

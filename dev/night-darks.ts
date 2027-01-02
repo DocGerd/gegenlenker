@@ -49,7 +49,7 @@ import { startGroundTextures } from '../src/render/ground-texture';
 import { readScenePalette } from '../src/render/palette';
 import { lookFor } from '../src/render/look';
 import { QUALITY_FLAGS, type QualityFlags } from '../src/render/quality';
-import { enableLayers, PERSPECTIVE_LAYER, type Environment } from '../src/render/seams';
+import { enableLayers, PERSPECTIVE_LAYER } from '../src/render/seams';
 
 /*
  * Night darks spike (#201): which 8-bit intermediate keeps the dark tones of a night look.
@@ -258,7 +258,7 @@ async function groundSubject(name: 'balanced' | 'high', share: number): Promise<
   });
   groundTextures.attach(renderer);
   groundPbr.attach(renderer);
-  const environment: Environment = proceduralEnvironment(
+  const environment = proceduralEnvironment(
     resolved,
     readScenePalette(),
     groundTextures,
@@ -351,7 +351,7 @@ copy.width = WIDTH;
 copy.height = HEIGHT;
 const context2d = copy.getContext('2d', { willReadFrequently: true });
 if (context2d === null) throw new Error('no 2d context');
-const copyContext: CanvasRenderingContext2D = context2d;
+const copyContext = context2d;
 
 /** Copies the canvas; must run in the task that drew it. */
 function readCanvas(): ImageData {

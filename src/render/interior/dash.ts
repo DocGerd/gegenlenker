@@ -39,7 +39,7 @@ export function dashEdgeNdc(across: number): number {
 
 /** Half the binnacle's width in metres across the view: where the hump's edge meets the flank's. */
 const HOOD_HALF = (() => {
-  let low: number = 0;
+  let low = 0;
   let high: number = HUMP.halfWidth;
   for (let i = 0; i < 40; i++) {
     const mid = (low + high) / 2;

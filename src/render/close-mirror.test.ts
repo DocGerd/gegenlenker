@@ -13,7 +13,6 @@ import { extraMirrors } from './index';
 import {
   CLASS_V_MIRROR,
   createMirror,
-  type MirrorSpec,
   mirrorAnchor,
   mirrorFacing,
   MIRRORS,
@@ -31,7 +30,7 @@ import {
 
 const STRAIGHT: Pose2 = { x: 0, y: 0, heading: 0 };
 const GRID = 0.1;
-const SPEC: MirrorSpec = CLASS_V_MIRROR;
+const SPEC = CLASS_V_MIRROR;
 
 /** The class V camera of `truck` placed on the straight pose as the renderer does, at the mirror's aspect. */
 function closeCamera(truck: TruckSpec) {

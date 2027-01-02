@@ -14,7 +14,7 @@ import {
 import { dot, float, max, normalMap, sqrt, texture, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { type Node, NodeMaterial, type WebGPURenderer } from 'three/webgpu';
 import { isKitDecor, type KitPlacement, type ResolvedLayout } from '../contracts/layout';
-import { DEFAULT_LIGHTING, type LightingMode, type ScenePalette } from '../contracts/render';
+import { DEFAULT_LIGHTING, type ScenePalette } from '../contracts/render';
 import atlasAUrl from './assets/yard-kit-atlas-a.ktx2?url';
 import atlasBUrl from './assets/yard-kit-atlas-b.ktx2?url';
 import leavesUrl from './assets/yard-kit-leaves.ktx2?url';
@@ -333,7 +333,7 @@ export function createYardKitLayer(
   /** Casters for the floodlights' maps: the kit's geometry and material on a layer no camera draws. */
   const proxies: Mesh[] = [];
   const shown: Mesh[] = [];
-  let mode: LightingMode = DEFAULT_LIGHTING;
+  let mode = DEFAULT_LIGHTING;
   let drawn = false;
 
   const sync = (): void => {

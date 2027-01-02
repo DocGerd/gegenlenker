@@ -95,7 +95,7 @@ function drive(ids: (typeof runs)[number], dropAt: number, uncouple = true, role
   const maxRoad = run.params.maxRoadWheelAngle;
   const tracker = createRunTracker(exercise, role);
   const cues = cueLog(tracker);
-  let s: SimSnapshot = sim.snapshot();
+  let s = sim.snapshot();
   let phase: Phase = 'couple';
   let reached = false;
   const stopsBy = (x: number): boolean => x + (s.speed * s.speed) / (2 * BRAKE_DECEL) >= dropAt;
@@ -276,7 +276,7 @@ function walkRound(ids: (typeof procedures)[number], skip: readonly HitchTask[] 
   const dropAt = exercise.target.pose.x;
   const unless = (tasks: readonly HitchTask[]) => tasks.filter((t) => !skip.includes(t));
   const pending = unless(['open', 'height']);
-  let s: SimSnapshot = sim.snapshot();
+  let s = sim.snapshot();
   let phase: Phase = 'couple';
   let reached = false;
   const stopsBy = (x: number): boolean => x + (s.speed * s.speed) / (2 * BRAKE_DECEL) >= dropAt;

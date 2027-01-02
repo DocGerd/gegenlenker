@@ -12,7 +12,7 @@ import {
 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { describe, expect, it, vi } from 'vitest';
-import type { Rect } from '../contracts/render';
+import type { Rect, ScenePalette } from '../contracts/render';
 import { trucks } from '../vehicles/registry';
 import { truckAnchors } from '../vehicles/anchors';
 import { cabShellParams } from './cab-dims';
@@ -391,7 +391,7 @@ describe.each(trucks)('steering wheel of $id', (spec) => {
 
 describe.each(trucks)('lit interior of $id', (spec) => {
   const day = (flags: typeof QUALITY_FLAGS.high) => lookFor(flags, 'day');
-  const palette = {} as never;
+  const palette = {} as ScenePalette;
 
   it('wears the lit node material and takes the sun shadow on High, casting none', async () => {
     const interior = createGlbInterior(spec);
